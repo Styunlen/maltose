@@ -6,20 +6,25 @@ import { CommentComposer } from "@/components/comment/Composer";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { CommentTooltipProvider } from "@/components/comment/CommentTooltipProvider";
-import { MessageGroup } from "@/components/ui/message";
 import {
-  useEditStore,
-  startEdit,
-  cancelEdit,
+  useCommentEditing,
+  startCommentEdit,
+  cancelCommentEdit,
   type EditScope,
-} from "@/stores/edit-store";
+} from "@/stores/comment-ui-store";
 import {
   buildCommentMap,
-  groupByAuthor,
   type FlatComment,
 } from "@/components/comment/types";
-import { ChatBubble } from "@/components/comment/ChatBubble";
+import CommentDiscussion from "@/components/comment/CommentDiscussion";
+import { CommentUiProvider } from "@/components/comment/CommentUiContext";
 import { ReplyPopupModal } from "@/components/comment/ReplyPopupModal";
+import {
+  closeCommentDiscussion,
+  commentDiscussionStore,
+  openCommentDiscussion,
+  refreshCommentDiscussion,
+} from "@/stores/comment-ui-store";
 // Client-side markdown rendering for dynamic comment refresh
 import { marked } from "marked";
 import DOMPurify from "dompurify";
@@ -42,6 +47,8 @@ interface Props {
   siteOwnerUserIds?: number[];
   /** All block clientIds in the article (ADR-0036 P3 orphan detection). */
   blockClientIds?: string[];
+  /** Site-level default for comment edit-history visibility. */
+  historyPublicDefault?: boolean;
 }
 
 /* ─── Main Component ─── */
@@ -55,14 +62,11 @@ export default function CommentSection({
   currentUserId,
   siteOwnerUserIds,
   blockClientIds,
+  historyPublicDefault = false,
 }: Props) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
-  const [popup, setPopup] = React.useState<{
-    commentDbId: number;
-    parentDbId: number;
-    parentName: string;
-    childrenIds: number[];
-  } | null>(null);
+  const sectionRef = React.useRef<HTMLElement>(null);
+  const [composerDocked, setComposerDocked] = React.useState(false);
   const [parentId, setParentId] = React.useState<number | null>(null);
   const [replyingTo, setReplyingTo] = React.useState<string | null>(null);
   // 待确认的编辑切换目标（当前有编辑态时点其他评论的编辑按钮 → 弹确认）
@@ -70,9 +74,7 @@ export default function CommentSection({
     id: string;
     scope: EditScope;
   } | null>(null);
-  // 待确认的弹窗关闭（弹窗内有编辑态时点关闭 → 弹确认）
-  const [pendingPopupClose, setPendingPopupClose] = React.useState(false);
-  const { editingId, scope, isEditing } = useEditStore();
+  const { editingId } = useCommentEditing();
   const [localComments, setLocalComments] = React.useState(rawComments);
   // Live comment count, adjusted on add/delete so the badge matches the list.
   const [liveCount, setLiveCount] = React.useState(commentCount);
@@ -220,6 +222,7 @@ export default function CommentSection({
     [localComments, commentMap],
   );
 
+
   React.useEffect(() => {
     if (scrollRef.current)
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -228,8 +231,37 @@ export default function CommentSection({
   // Reset the global edit store on unmount so an in-progress edit never
   // leaks into the next page's comment section (see review #9).
   React.useEffect(() => {
-    return () => cancelEdit();
+    return () => cancelCommentEdit();
   }, []);
+
+  // Mobile dock (ADR-0046): while the comment section is on screen, keep the
+  // composer pinned above the Tabbar so a reply is always one tap away.
+  React.useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setComposerDocked(entry.isIntersecting),
+      { rootMargin: "0px 0px -15% 0px", threshold: 0 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  // Do not leave a store-driven popup behind when ClientRouter swaps pages.
+  React.useEffect(() => {
+    return () => {
+      if (commentDiscussionStore.get()?.surface === "main") {
+        closeCommentDiscussion();
+      }
+    };
+  }, []);
+
+  // Keep an open reply modal in sync with local edits/refetches.
+  React.useEffect(() => {
+    if (commentDiscussionStore.get()?.surface === "main") {
+      refreshCommentDiscussion();
+    }
+  }, [localComments]);
 
   // Paragraph-comment sync (ADR-0036 P3): a comment posted from the inline
   // paragraph panel dispatches `maltose:comment-posted`. Reload the comment
@@ -278,19 +310,6 @@ export default function CommentSection({
     return () => window.removeEventListener("maltose:comment-posted", onPosted);
   }, [postUri]);
 
-  const openPopup = React.useCallback((id, n, ids) => {
-    const t = document.getElementById(`chat-comment-${id}`);
-    if (!t) return;
-    setPopup({
-      commentDbId: id,
-      parentDbId: id,
-      parentName: n,
-      childrenIds: ids,
-    });
-    t.classList.add("chat-highlight");
-    setTimeout(() => t.classList.remove("chat-highlight"), 2000);
-  }, []);
-
   // 请求进入编辑态。若已有其他评论处于编辑态（不同 id/scope），先弹确认
   // 丢弃草稿再切换，避免未保存的编辑被静默丢弃。
   const onEditRequest = React.useCallback(
@@ -299,7 +318,7 @@ export default function CommentSection({
         setPendingEdit({ id, scope: nextScope });
         return;
       }
-      startEdit(id, nextScope);
+      startCommentEdit(id, nextScope);
       // 编辑框渲染在气泡下方，若不在可视区则平滑滚动到编辑框
       setTimeout(() => {
         const c = scrollRef.current;
@@ -318,15 +337,6 @@ export default function CommentSection({
     },
     [editingId],
   );
-
-  // 关闭弹窗。若弹窗内有编辑态，先弹确认：确认则清编辑态并关闭，取消则阻止。
-  const requestClosePopup = React.useCallback(() => {
-    if (scope === "popup" && editingId) {
-      setPendingPopupClose(true);
-      return;
-    }
-    setPopup(null);
-  }, [scope, editingId]);
 
   const startReply = React.useCallback((id, n) => {
     setParentId(id);
@@ -380,12 +390,87 @@ export default function CommentSection({
     setTimeout(() => el.classList.remove("block-ref-highlight"), 2000);
   }, []);
 
+  const openReplies = React.useCallback(
+    (comment: FlatComment) => {
+      const target = document.getElementById(
+        `chat-comment-${comment.databaseId}`,
+      );
+      target?.classList.add("chat-highlight");
+      if (target) {
+        setTimeout(() => target.classList.remove("chat-highlight"), 2000);
+      }
+      openCommentDiscussion(comment, "main", () => commentMap);
+    },
+    [commentMap],
+  );
+
+  const handleEditSave = React.useCallback(
+    (commentId: string, md: string) => {
+      setLocalComments((prev) =>
+        prev.map((cc: any) =>
+          cc.id === commentId
+            ? {
+                ...cc,
+                content: renderMd(md),
+                editedAt: new Date().toISOString(),
+              }
+            : cc,
+        ),
+      );
+      cancelCommentEdit();
+    },
+    [renderMd],
+  );
+
+  const handleStartReply = React.useCallback(
+    (comment: FlatComment) => {
+      cancelCommentEdit();
+      startReply(comment.databaseId, comment.author.node.name);
+    },
+    [startReply],
+  );
+
+  const uiValue = React.useMemo(
+    () => ({
+      currentUserId,
+      currentUserEmail: user?.email,
+      siteOwnerUserIds,
+      blockClientIds,
+      historyPublicDefault,
+      openReplies,
+      startReply: handleStartReply,
+      onMention: scrollTo,
+      onEditRequest,
+      onEditSave: handleEditSave,
+      onEditCancel: cancelCommentEdit,
+      onDelete: (commentId: string) => setDeleteTarget(commentId),
+      onRebind: startRebind,
+      onBlockRefClick: scrollToBlock,
+    }),
+    [
+      currentUserId,
+      user?.email,
+      siteOwnerUserIds,
+      blockClientIds,
+      historyPublicDefault,
+      openReplies,
+      handleStartReply,
+      scrollTo,
+      onEditRequest,
+      handleEditSave,
+      startRebind,
+      scrollToBlock,
+    ],
+  );
+
   return (
     <CommentTooltipProvider>
       <ErrorBoundary>
-        <section
-          id="comments-section"
-          className="comments-section-global"
+        <CommentUiProvider value={uiValue}>
+          <section
+            ref={sectionRef}
+            id="comments-section"
+            className="comments-section-global"
           style={{
             width: "100%",
             ...(rebinding
@@ -472,72 +557,11 @@ export default function CommentSection({
                 scrollBehavior: "smooth",
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "0.25rem",
-                }}
-              >
-                {groupByAuthor(sorted).map((group, gi) => (
-                  <MessageGroup key={`group-${gi}`}>
-                    {group.map((c, ci) => (
-                      <ChatBubble
-                        key={c.id}
-                        comment={c}
-                        onReply={openPopup}
-                        onStartReply={(id, name) => {
-                          cancelEdit();
-                          startReply(id, name);
-                        }}
-                        onMention={scrollTo}
-                        showAvatar={ci === 0}
-                        isOwn={
-                          (currentUserId != null &&
-                            c.author?.node?.databaseId === currentUserId) ||
-                          (!!user?.email &&
-                            c.author?.node?.email === user.email)
-                        }
-                        isOwner={
-                          siteOwnerUserIds?.includes(
-                            c.author?.node?.databaseId,
-                          ) ?? false
-                        }
-                        isOrphan={
-                          !!c.blockReference?.clientId &&
-                          !(blockClientIds ?? []).includes(
-                            c.blockReference.clientId,
-                          )
-                        }
-                        canRebind={
-                          currentUserId != null &&
-                          c.author?.node?.databaseId === currentUserId
-                        }
-                        currentUserIsOwner={
-                          currentUserId != null &&
-                          (siteOwnerUserIds ?? []).includes(currentUserId)
-                        }
-                        onRebind={startRebind}
-                        onBlockRefClick={scrollToBlock}
-                        editing={isEditing(c.id, "main")}
-                        onEdit={(commentId) => onEditRequest(commentId, "main")}
-                        onEditSave={(commentId, md) => {
-                          setLocalComments((prev) =>
-                            prev.map((cc: any) =>
-                              cc.id === commentId
-                                ? { ...cc, content: renderMd(md) }
-                                : cc,
-                            ),
-                          );
-                          cancelEdit();
-                        }}
-                        onEditCancel={cancelEdit}
-                        onDelete={(commentId) => setDeleteTarget(commentId)}
-                      />
-                    ))}
-                  </MessageGroup>
-                ))}
-              </div>
+              <CommentDiscussion
+                comments={sorted}
+                scope="main"
+                label="文章评论"
+              />
             </div>
           ) : (
             <div style={{ textAlign: "center", padding: "2rem 1rem" }}>
@@ -554,12 +578,13 @@ export default function CommentSection({
           )}
 
           {/* ─── Comment Form ─── */}
+          {isOpen && composerDocked && (
+            <div className="comments-composer-spacer" aria-hidden="true" />
+          )}
           <div
-            style={{
-              marginTop: "1rem",
-              paddingTop: "1rem",
-              borderTop: "1px solid var(--border)",
-            }}
+            className={`comments-composer-dock${
+              isOpen && composerDocked ? " is-docked" : ""
+            }`}
           >
             {isOpen ? (
               user ? (
@@ -616,47 +641,8 @@ export default function CommentSection({
             )}
           </div>
 
-          {/* Popup */}
-          {popup && (
-            <ReplyPopupModal
-              parentDbId={popup.parentDbId}
-              children={
-                popup.childrenIds
-                  .map((id) => commentMap.get(id))
-                  .filter(Boolean) as FlatComment[]
-              }
-              commentMap={commentMap}
-              onClose={requestClosePopup}
-              onReplyToComment={(id, name) => {
-                cancelEdit();
-                setPopup(null);
-                startReply(id, name);
-              }}
-              onMentionClick={scrollTo}
-              isEditing={isEditing}
-              onEditRequest={onEditRequest}
-              onEditSave={(commentId, md) => {
-                setLocalComments((prev) =>
-                  prev.map((cc: any) =>
-                    cc.id === commentId ? { ...cc, content: renderMd(md) } : cc,
-                  ),
-                );
-                cancelEdit();
-              }}
-              onEditCancel={cancelEdit}
-              currentUserId={currentUserId}
-              siteOwnerUserIds={siteOwnerUserIds}
-              blockClientIds={blockClientIds}
-              onRebind={startRebind}
-              onBlockRefClick={scrollToBlock}
-              onDeleteComment={(dbId) => {
-                const c = localComments.find(
-                  (cc: any) => String(cc.databaseId) === dbId,
-                );
-                if (c) setDeleteTarget(c.id);
-              }}
-            />
-          )}
+          {/* Store-driven reply discussion modal; only this surface renders it. */}
+          <ReplyPopupModal surface="main" />
 
           {/* 编辑切换确认（主区/弹窗跨作用域丢弃草稿） */}
           <ConfirmDialog
@@ -672,24 +658,7 @@ export default function CommentSection({
               if (!pendingEdit) return;
               const { id, scope } = pendingEdit;
               setPendingEdit(null);
-              startEdit(id, scope);
-            }}
-          />
-
-          {/* 弹窗关闭确认（弹窗内有编辑态） */}
-          <ConfirmDialog
-            open={pendingPopupClose}
-            onOpenChange={(o) => {
-              if (!o) setPendingPopupClose(false);
-            }}
-            title="关闭弹窗？"
-            description="当前有正在编辑的评论，关闭弹窗将丢弃未保存的内容。"
-            confirmLabel="关闭并丢弃"
-            cancelLabel="取消"
-            onConfirm={() => {
-              setPendingPopupClose(false);
-              cancelEdit();
-              setPopup(null);
+              startCommentEdit(id, scope);
             }}
           />
 
@@ -719,6 +688,7 @@ export default function CommentSection({
             }}
           />
         </section>
+        </CommentUiProvider>
       </ErrorBoundary>
     </CommentTooltipProvider>
   );

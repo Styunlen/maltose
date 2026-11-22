@@ -1,0 +1,52 @@
+---
+/**
+ * Shared heading shell for the /categories and /tags indexes (ADR-0045).
+ * Page-specific content (category tree / tag cloud) is slotted in by the page,
+ * so its markup and scoped styles stay with the page that owns them.
+ */
+interface Props {
+  kicker: string;
+  title: string;
+  description: string;
+}
+
+const { kicker, title, description } = Astro.props;
+---
+
+<div class="terms-page">
+  <header class="terms-head">
+    <div class="terms-kicker">{kicker}</div>
+    <h1 class="terms-title">{title}</h1>
+    <p class="terms-sub">{description}</p>
+  </header>
+  <slot />
+</div>
+
+<style>
+  .terms-page {
+    max-width: 44rem;
+    margin: 0 auto;
+  }
+  .terms-head {
+    margin-bottom: 1.25rem;
+  }
+  .terms-kicker {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--mint-700);
+  }
+  .terms-title {
+    margin: 0.25rem 0 0;
+    font-size: 1.4rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--foreground);
+  }
+  .terms-sub {
+    margin: 0.3rem 0 0;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+</style>

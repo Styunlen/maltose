@@ -156,7 +156,7 @@ export default function SiteHeader({
         data-homepage-header={homepageIntroChrome ? "true" : undefined}
         data-header-state={headerModel.state}
         style={headerStyle}
-        className="fixed top-0 z-50 flex w-full flex-col border-b bg-background/95 backdrop-blur-sm transition-[background-color,backdrop-filter] duration-200 motion-reduce:transition-none md:border-b-0 md:bg-[var(--site-header-bg)] md:[backdrop-filter:var(--site-header-filter)]"
+        className="fixed top-0 z-50 hidden w-full flex-col border-b bg-background/95 backdrop-blur-sm transition-[background-color,backdrop-filter] duration-200 motion-reduce:transition-none md:flex md:border-b-0 md:bg-[var(--site-header-bg)] md:[backdrop-filter:var(--site-header-filter)]"
       >
         <div
           className={`flex h-(--header-height) w-full items-center gap-2 px-4 transition-[height] duration-200 motion-reduce:transition-none${isBanner ? " md:h-20" : ""}`}

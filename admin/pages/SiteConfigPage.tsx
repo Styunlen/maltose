@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, Card, Field, PageHeader, Toast } from "../components";
+import { Button, Card, Field, PageHeader, Switch, Toast } from "../components";
 import { useSettingsForm } from "../lib/useSettingsForm";
 import type { SocialLink } from "../lib/api";
 
@@ -14,12 +14,15 @@ export function SiteConfigPage() {
 
   if (!form) {
     return (
-      <PageHeader title="站点配置" description="作者卡社交链接与博主账号" />
+      <PageHeader title="站点配置" description="作者卡、页面入口与评论设置" />
     );
   }
 
   const links = form.social_links;
   const ownerIds = form.owner_user_ids;
+  const friendsPageUrl = form.friends_page_url ?? "";
+  const aboutPageUrl = form.about_page_url ?? "";
+  const commentHistoryPublic = form.comment_history_public === 1;
   const knownUsers = new Map(users.map((user) => [user.id, user.name]));
 
   const updateLink = (index: number, patch: Partial<SocialLink>) => {
@@ -49,13 +52,16 @@ export function SiteConfigPage() {
     <>
       <PageHeader
         title="站点配置"
-        description="作者卡社交链接与博主账号（前台侧栏作者卡、评论博主徽章共用）"
+        description="作者卡、页面入口与评论设置"
         actions={
           <Button
             onClick={() =>
               save({
                 social_links: links,
                 owner_user_ids: ownerIds,
+                friends_page_url: friendsPageUrl,
+                about_page_url: aboutPageUrl,
+                comment_history_public: commentHistoryPublic ? 1 : 0,
               })
             }
             disabled={saving}
@@ -234,6 +240,50 @@ export function SiteConfigPage() {
               )}
             </div>
           </div>
+        </Field>
+      </Card>
+
+      <Card>
+        <div className="mb-1">
+          <div className="text-sm font-semibold">页面入口</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            移动端「我的」页的友链 / 关于入口。可填站内路径（以
+            <code>/</code> 开头）或 http(s) 完整地址；留空使用默认
+            <code> /warp-gate</code> 与 <code> /me-comments</code>。
+          </div>
+        </div>
+        <Field
+          label="友链页面地址"
+          description="默认 /warp-gate（友链传送门页面，经 [...uri].astro 渲染）。"
+        >
+          <input
+            value={friendsPageUrl}
+            placeholder="/warp-gate"
+            onChange={(e) => set("friends_page_url", e.target.value)}
+          />
+        </Field>
+        <Field
+          label="关于页面地址"
+          description="默认 /me-comments（关于＆留言页面，经 [...uri].astro 渲染）。"
+        >
+          <input
+            value={aboutPageUrl}
+            placeholder="/me-comments"
+            onChange={(e) => set("about_page_url", e.target.value)}
+          />
+        </Field>
+      </Card>
+
+      <Card>
+        <Field
+          label="编辑历史默认公开"
+          description="开启后，所有读者都能查看评论的编辑历史；关闭时仅评论作者与博主/管理员可见。评论作者仍可在自己的历史弹窗中逐条覆盖此默认值（跟随站点 / 公开 / 私密）。"
+        >
+          <Switch
+            checked={commentHistoryPublic}
+            onChange={(v) => set("comment_history_public", v ? 1 : 0)}
+            label="编辑历史默认公开"
+          />
         </Field>
       </Card>
 

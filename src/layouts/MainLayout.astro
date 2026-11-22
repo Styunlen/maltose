@@ -3,6 +3,7 @@ import "@/styles/tailwind.css";
 import "@/styles/global.scss";
 import { ClientRouter } from "astro:transitions";
 import SiteFooter from "../components/SiteFooter.astro";
+import MobileSplash from "../components/MobileSplash.astro";
 import LayoutShell from "./LayoutShell";
 import { announcementsQuery, layoutQuery, siteConfigQuery } from "@api/api.ts";
 import { logger } from "@/lib/logger";
@@ -84,7 +85,10 @@ const pageTitle = `${title} | ${generalSettings.title}`;
     </style>
     <meta charset="utf-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <meta name="generator" content={Astro.generator} />
     <title>{`${title} | ${generalSettings.title}`}</title>
     <meta name="description" content={description} />
@@ -143,6 +147,9 @@ const pageTitle = `${title} | ${generalSettings.title}`;
     <ClientRouter fallback="swap" />
   </head>
   <body>
+    {/* Launch Splash (ADR-0045): plain SSR element, mobile-only, removed after
+        the first ClientRouter swap — never replayed on in-app navigation. */}
+    <MobileSplash siteName={generalSettings.title} />
     {
       sidebarStartsAfterIntro && (
         <div class="homepage-intro" data-homepage-intro>
@@ -295,6 +302,12 @@ const pageTitle = `${title} | ${generalSettings.title}`;
   .homepage-intro {
     position: relative;
     width: 100%;
+  }
+  /* Mobile WebApp: the full-viewport banner is desktop-only. */
+  @media (max-width: 767px) {
+    .homepage-intro {
+      display: none;
+    }
   }
   html[data-mc-avatar="hidden"] [data-mc-avatar-root] {
     display: none !important;

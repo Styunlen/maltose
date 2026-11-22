@@ -1,0 +1,66 @@
+---
+import MainLayout from "@/layouts/MainLayout.astro";
+import MePage from "@/components/MePage";
+import { layoutQuery, meStatsQuery, siteConfigQuery, sitePageLinksQuery } from "@api/api";
+import { stripHtml } from "@/lib/site-config";
+import { logger } from "@/lib/logger";
+
+export const prerender = false;
+
+// "我的" tab (ADR-0045): auth state is fetched client-side by MePage
+// (/api/auth/me); this page only supplies the site identity + pulse stats so
+// the first paint is complete without a loading flash.
+const [cfg, layout, statsData, pageLinks] = await Promise.allSettled([
+  siteConfigQuery(),
+  layoutQuery(),
+  meStatsQuery(),
+  sitePageLinksQuery(),
+]);
+
+const owner =
+  cfg.status === "fulfilled" ? (cfg.value.siteConfig?.owner ?? null) : null;
+const generalSettings =
+  layout.status === "fulfilled"
+    ? (layout.value.generalSettings ?? null)
+    : null;
+
+let stats = { posts: 0, categories: 0, since: "" };
+if (statsData.status === "fulfilled") {
+  const data: any = statsData.value;
+  const nodes: Array<{ count?: number }> = data?.categories?.nodes ?? [];
+  const earliest: string | undefined = data?.posts?.nodes?.[0]?.date;
+  stats = {
+    posts: data?.posts?.pageInfo?.offsetPagination?.total ?? 0,
+    categories: nodes.length,
+    since: earliest ? String(new Date(earliest).getFullYear()) : "",
+  };
+} else {
+  logger.warn({ err: statsData.reason, module: "MePage" }, "Me stats failed");
+}
+
+const siteName = owner?.name || generalSettings?.title || "Blog";
+const slogan = stripHtml(
+  stripHtml(owner?.description || generalSettings?.description || "", 200),
+  80,
+);
+
+// Admin-configurable entries (WP 站点配置); fall back to the existing pages.
+const links =
+  pageLinks.status === "fulfilled" ? (pageLinks.value.siteConfig ?? null) : null;
+const friendsUrl = links?.friendsPageUrl || "/warp-gate";
+const aboutUrl = links?.aboutPageUrl || "/me-comments";
+
+Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
+---
+
+<MainLayout title="我的" description={`${siteName} · 个人中心`}>
+  <MePage
+    client:load
+    siteName={siteName}
+    slogan={slogan}
+    avatarUrl={owner?.avatar?.url ?? ""}
+    stats={stats}
+    friendsUrl={friendsUrl}
+    aboutUrl={aboutUrl}
+  />
+</MainLayout>

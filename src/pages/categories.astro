@@ -1,0 +1,91 @@
+---
+import MainLayout from "@/layouts/MainLayout.astro";
+import TermsIndex from "@/components/TermsIndex.astro";
+import CategoryTree, {
+  type CategoryNode,
+} from "@/components/CategoryTree";
+import { termsIndexQuery } from "@api/api";
+import { logger } from "@/lib/logger";
+
+export const prerender = false;
+
+// "我的 → 分类" index (ADR-0045). Categories are rendered as a full tree
+// (roots + descendants, arbitrary depth); term archives themselves stay
+// WordPress-driven (`/archives/post-category/{slug}`).
+let roots: CategoryNode[] = [];
+let total = 0;
+let hasError = false;
+
+try {
+  const data = await termsIndexQuery();
+  const raw: any[] = data.categories?.nodes ?? [];
+
+  const byId = new Map<string, CategoryNode>();
+  for (const node of raw) {
+    const id = String(node.databaseId ?? node.id ?? node.name);
+    byId.set(id, {
+      id,
+      name: String(node.name ?? ""),
+      uri: String(node.uri ?? ""),
+      count: Number(node.count ?? 0),
+      children: [],
+    });
+  }
+
+  const sortNodes = (nodes: CategoryNode[]): CategoryNode[] =>
+    nodes.sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh"),
+    );
+
+  for (const node of raw) {
+    const id = String(node.databaseId ?? node.id ?? node.name);
+    const item = byId.get(id);
+    if (!item || !item.name || !item.uri) continue;
+    const parentId = node.parent?.node?.databaseId
+      ? String(node.parent.node.databaseId)
+      : null;
+    const parent =
+      parentId && parentId !== id ? byId.get(parentId) : undefined;
+    if (parent) parent.children.push(item);
+    else roots.push(item);
+  }
+
+  const sortTree = (nodes: CategoryNode[]): CategoryNode[] => {
+    sortNodes(nodes);
+    for (const node of nodes) sortTree(node.children);
+    return nodes;
+  };
+
+  sortTree(roots);
+  total = raw.length;
+} catch (err) {
+  logger.warn({ err, module: "CategoriesPage" }, "Failed to load categories");
+  hasError = true;
+}
+---
+
+<MainLayout title="分类" description="按分类浏览全部文章">
+  <TermsIndex
+    kicker="Categories"
+    title="分类"
+    description={`共 ${total} 个分类 · 按层级与文章数排序`}
+  >
+    {
+      hasError ? (
+        <p class="terms-empty">加载失败，请稍后重试。</p>
+      ) : roots.length === 0 ? (
+        <p class="terms-empty">暂无分类。</p>
+      ) : (
+        <CategoryTree nodes={roots} />
+      )
+    }
+  </TermsIndex>
+</MainLayout>
+
+<style>
+  .terms-empty {
+    padding: 2rem 0;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+</style>

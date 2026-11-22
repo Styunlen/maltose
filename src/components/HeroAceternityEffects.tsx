@@ -6,6 +6,9 @@ import { DottedGlowBackground } from "@/components/ui/dotted-glow-background";
 
 function getInitialEnabled(): boolean {
   if (typeof window === "undefined") return false;
+  // The banner (and its effects) is desktop-only (ADR-0045) — never start the
+  // canvas loops on phones where the hero is display:none.
+  if (window.matchMedia("(max-width: 767px)").matches) return false;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     return false;
   }
@@ -20,7 +23,8 @@ export default function HeroAceternityEffects() {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => {
       setEnabled(
-        !media.matches &&
+        window.matchMedia("(min-width: 768px)").matches &&
+          !media.matches &&
           document.documentElement.dataset.maltoseHomeEffects !== "off",
       );
     };

@@ -1,0 +1,109 @@
+---
+import MainLayout from "@/layouts/MainLayout.astro";
+import TermsIndex from "@/components/TermsIndex.astro";
+import { termsIndexQuery } from "@api/api";
+import { logger } from "@/lib/logger";
+
+export const prerender = false;
+
+// "我的 → 标签" index (ADR-0045). Tags render as a chip cloud; each chip opens
+// the WordPress tag archive (`/archives/post-tag/{slug}`).
+let items: Array<{ id: string; name: string; uri: string; count: number }> = [];
+let hasError = false;
+
+try {
+  const data = await termsIndexQuery();
+  items = (data.tags?.nodes ?? [])
+    .map((node: any) => ({
+      id: String(node.id ?? node.name),
+      name: String(node.name ?? ""),
+      uri: String(node.uri ?? ""),
+      count: Number(node.count ?? 0),
+    }))
+    .filter((item: any) => item.name && item.uri && item.count > 0)
+    .sort(
+      (a: any, b: any) =>
+        b.count - a.count || a.name.localeCompare(b.name, "zh"),
+    );
+} catch (err) {
+  logger.warn({ err, module: "TagsPage" }, "Failed to load tags");
+  hasError = true;
+}
+---
+
+<MainLayout title="标签" description="按标签浏览全部文章">
+  <TermsIndex
+    kicker="Tags"
+    title="标签"
+    description={`共 ${items.length} 个标签 · 按文章数排序`}
+  >
+    {
+      hasError ? (
+        <p class="terms-empty">加载失败，请稍后重试。</p>
+      ) : items.length === 0 ? (
+        <p class="terms-empty">暂无标签。</p>
+      ) : (
+        <div class="term-cloud">
+          {items.map((item) => (
+            <a href={item.uri} class="term-chip">
+              <span>{item.name}</span>
+              <span class="term-chip-count">{item.count}</span>
+            </a>
+          ))}
+        </div>
+      )
+    }
+  </TermsIndex>
+</MainLayout>
+
+<style>
+  .terms-empty {
+    padding: 2rem 0;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+  .term-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .term-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--foreground);
+    text-decoration: none;
+    transition:
+      border-color 0.2s ease,
+      transform 0.15s ease;
+  }
+  .term-chip:hover {
+    border-color: var(--mint-300);
+  }
+  :global(.dark) .term-chip:hover {
+    border-color: var(--mint-700);
+  }
+  .term-chip:active {
+    transform: scale(0.97);
+  }
+  .term-chip-count {
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    background: var(--mint-100);
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--mint-700);
+    font-variant-numeric: tabular-nums;
+  }
+  :global(.dark) .term-chip-count {
+    background: var(--mint-900);
+    color: var(--mint-300);
+  }
+</style>

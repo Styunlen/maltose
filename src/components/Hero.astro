@@ -111,6 +111,9 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
 
 <script data-astro-rerun>
   (() => {
+    // The banner is desktop-only (ADR-0045): on phones the whole
+    // .homepage-intro is display:none, so skip the scroll work entirely.
+    if (window.matchMedia("(max-width: 767px)").matches) return;
     const backdrop = document.querySelector("[data-brand-backdrop]");
     if (!(backdrop instanceof HTMLElement)) return;
 
@@ -163,6 +166,8 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
 
 <script data-astro-rerun>
   (() => {
+    // Banner carousel is desktop-only (ADR-0045); skip on phones.
+    if (window.matchMedia("(max-width: 767px)").matches) return;
     const carousel = document.querySelector("[data-brand-carousel]");
     const slides =
       carousel instanceof HTMLElement

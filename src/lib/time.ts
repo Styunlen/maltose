@@ -43,6 +43,60 @@ export function commentDateTime(input: CommentTimestamp): string {
 }
 
 /**
+ * Calendar-day key in the visitor's local timezone. Used to split the comment
+ * thread into sticky date sections.
+ */
+export function commentLocalDayKey(input: CommentTimestamp): string {
+  return parseCommentDate(input).local().format("YYYY-MM-DD");
+}
+
+/** HH:mm in the visitor's local timezone (the date is shown by the section pill). */
+export function formatCommentClock(input: CommentTimestamp): string {
+  return parseCommentDate(input).local().format("HH:mm");
+}
+
+/**
+ * Label for a sticky date section: 今天 / 昨天 / N 天前 for the last 6 days,
+ * then the absolute YYYY-MM-DD date.
+ */
+export function formatCommentDayLabel(
+  dayKey: string,
+  now: Date = new Date(),
+): string {
+  const day = dayjs(dayKey);
+  if (!day.isValid()) return dayKey;
+  const today = dayjs(now).startOf("day");
+  const diff = today.diff(day.startOf("day"), "day");
+  if (diff === 0) return "今天";
+  if (diff === 1) return "昨天";
+  if (diff > 1 && diff < 7) return `${diff} 天前`;
+  return dayKey;
+}
+
+/**
+ * Edited timestamp label. The date pill only covers the original send day, so
+ * an edit on another day/year carries enough date context to disambiguate:
+ *   same day  → "edited HH:mm"
+ *   same year → "edited MM-DD HH:mm"
+ *   other year → "edited YYYY-MM-DD HH:mm"
+ */
+export function formatCommentEdited(
+  editedAt: CommentTimestamp,
+  original: CommentTimestamp,
+): string {
+  const edited = parseCommentDate({ dateGmt: typeof editedAt === "string" ? editedAt : editedAt.dateGmt ?? editedAt.date ?? "" }).local();
+  const sent = parseCommentDate(original).local();
+  if (!edited.isValid()) return "";
+  if (edited.format("YYYY-MM-DD") === sent.format("YYYY-MM-DD")) {
+    return `edited ${edited.format("HH:mm")}`;
+  }
+  if (edited.year() === sent.year()) {
+    return `edited ${edited.format("MM-DD HH:mm")}`;
+  }
+  return `edited ${edited.format("YYYY-MM-DD HH:mm")}`;
+}
+
+/**
  * Format a WP comment timestamp for display:
  *  - <7 days -> relative ("刚刚" / "X 分钟前" / "X 小时前" / "昨天 HH:mm" / "X 天前 HH:mm")
  *  - >=7 days -> absolute visitor-local time; cross-year includes the year

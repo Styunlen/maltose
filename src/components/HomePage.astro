@@ -79,19 +79,37 @@ Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
     >
       {currentPage === 1 && <Hero slot="before-shell" />}
       <div class="home-page">
-        {currentPage === 1 && <StickyCarousel posts={stickyPosts} />}
+        {/* Desktop-only discovery modules (mobile keeps the reading feed). */}
+        {currentPage === 1 && (
+          <div class="hidden md:block">
+            <StickyCarousel posts={stickyPosts} />
+          </div>
+        )}
 
-        {currentPage === 1 && <PopularPosts first={8} posts={popularPosts} />}
+        {currentPage === 1 && (
+          <div class="hidden md:block">
+            <PopularPosts first={8} posts={popularPosts} />
+          </div>
+        )}
 
-        <h2 style="font-weight: 700; font-size: 1.25rem; color: var(--foreground); margin-top: 2.5rem; margin-bottom: 1rem; letter-spacing: 0.02em;">
-          {currentPage === 1 ? "Recent Posts" : `Page ${currentPage}`}
+        <h2 class="feed-title" style="font-weight: 700; font-size: 1.25rem; color: var(--foreground); margin-top: 2.5rem; margin-bottom: 1rem; letter-spacing: 0.02em;">
+          {currentPage === 1 ? (
+            <>
+              <span class="md:hidden">最新文章</span>
+              <span class="hidden md:inline">Recent Posts</span>
+            </>
+          ) : (
+            `Page ${currentPage}`
+          )}
         </h2>
 
         {currentPage === 1 && (
-          <CategoryTabs
-            categories={sidebarData?.categories ?? []}
-            currentUri={Astro.url.pathname}
-          />
+          <div class="hidden md:block">
+            <CategoryTabs
+              categories={sidebarData?.categories ?? []}
+              currentUri={Astro.url.pathname}
+            />
+          </div>
         )}
 
         <div class="post-grid">
@@ -117,6 +135,14 @@ Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
 <style>
   .home-page {
     min-width: 0;
+  }
+
+  /* Mobile feed: the section title sits right under the announcement bar. */
+  @media (max-width: 767px) {
+    .home-page :global(.feed-title) {
+      margin-top: 0.75rem !important;
+      margin-bottom: 0.75rem !important;
+    }
   }
 
   .post-grid {

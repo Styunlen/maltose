@@ -12,6 +12,8 @@ import HoverPreviewProvider from "@/components/HoverPreviewProvider";
 import LazyLive2DAvatar from "@/components/LazyLive2DAvatar";
 import BackToTop from "@/components/BackToTop";
 import RailChromeBridge from "@/components/RailChromeBridge";
+import MobileChrome from "@/components/MobileChrome";
+import AnnouncementBar from "@/components/AnnouncementBar";
 import SidebarLeft from "./SidebarLeft";
 import SidebarRight from "./SidebarRight";
 import type { Announcement, SiteConfig } from "@/lib/site-config";
@@ -89,6 +91,12 @@ export default function LayoutShell({
             active={sidebarStartsAfterIntro}
             targetRef={railRootRef}
           />
+          {/* Mobile WebApp chrome (ADR-0045): AppBar + Tabbar + Splash (<768px) */}
+          <MobileChrome
+            pathname={pathname}
+            siteName={generalSettings?.title || "Blog"}
+            siteDescription={generalSettings?.description || ""}
+          />
           <SiteHeader
             menu={menu}
             generalSettings={generalSettings}
@@ -100,9 +108,9 @@ export default function LayoutShell({
               siteConfig={siteConfig}
               announcements={announcements}
             />
-            <SidebarInset className="bg-transparent top-(--header-height) max-w-5xl mx-auto">
-              <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/30 bg-background/50 px-4">
-                <SidebarTrigger className="size-8 rounded-xl hover:bg-primary/20 hover:text-primary transition-all duration-200" />
+            <SidebarInset className="bg-transparent md:top-(--header-height) max-w-5xl mx-auto">
+              <header className="hidden h-14 shrink-0 items-center gap-2 border-b border-border/30 bg-background/50 px-4 md:flex">
+                <SidebarTrigger className="hidden size-8 rounded-xl hover:bg-primary/20 hover:text-primary transition-all duration-200 md:inline-flex" />
                 <Separator
                   orientation="vertical"
                   className="mr-2 h-4 bg-border/50"
@@ -117,7 +125,12 @@ export default function LayoutShell({
                   </BreadcrumbList>
                 </Breadcrumb>
               </header>
-              <div className="flex flex-1 flex-col max-w-5xl mx-auto w-full p-4 md:p-6">
+              <div className="flex flex-1 flex-col max-w-5xl mx-auto w-full p-4 pt-[calc(3.5rem+env(safe-area-inset-top,0px)+1rem)] pb-[calc(4rem+env(safe-area-inset-bottom,0px)+1rem)] md:p-6 md:pt-6 md:pb-6">
+                {(pathname === "/" || pathname === "/index.html") &&
+                  announcements &&
+                  announcements.length > 0 && (
+                    <AnnouncementBar announcements={announcements} />
+                  )}
                 {children}
               </div>
             </SidebarInset>

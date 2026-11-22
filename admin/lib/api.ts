@@ -14,6 +14,9 @@ export interface MaltoseSettings {
   site_birthday: string;
   social_links: SocialLink[];
   owner_user_ids: number[];
+  friends_page_url: string;
+  about_page_url: string;
+  comment_history_public: 0 | 1;
 }
 
 export interface SocialLink {

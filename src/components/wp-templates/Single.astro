@@ -11,6 +11,7 @@ import {
   getAdjacentPosts,
   layoutQuery,
   countContentWords,
+  commentUiMetaQuery,
 } from "@api/api";
 import { renderCommentMd } from "@lib/markdown";
 import CommentSection from "../CommentSection";
@@ -55,6 +56,38 @@ const renderedComments = (node.comments?.nodes ?? []).map((c: any) => ({
     content: renderCommentMd(child.content || ""),
   })),
 }));
+
+// Comment UI metadata (ADR-0046): editedAt / history visibility / site default.
+// Separate fail-soft query so an older WordPress theme cannot break the page.
+let historyPublicDefault = false;
+try {
+  const meta = await commentUiMetaQuery(uri);
+  historyPublicDefault = Boolean(meta?.siteConfig?.commentHistoryPublic);
+  const metaNodes = meta?.nodeByUri?.comments?.nodes ?? [];
+  const metaMap = new Map<number, any>();
+  for (const entry of metaNodes) {
+    metaMap.set(entry.databaseId, entry);
+  }
+  for (const comment of renderedComments as any[]) {
+    const entry = metaMap.get(comment.databaseId);
+    if (!entry) continue;
+    comment.editedAt = entry.editedAt ?? null;
+    comment.historyVisibility = entry.historyVisibility ?? "inherit";
+    comment.historyPublic = Boolean(entry.historyPublic);
+    for (const child of comment.children ?? []) {
+      const childEntry = metaMap.get(child.databaseId);
+      if (!childEntry) continue;
+      child.editedAt = childEntry.editedAt ?? null;
+      child.historyVisibility = childEntry.historyVisibility ?? "inherit";
+      child.historyPublic = Boolean(childEntry.historyPublic);
+    }
+  }
+} catch (err) {
+  logger.debug(
+    { err, module: "Single" },
+    "Comment UI metadata unavailable (theme deploy lag)",
+  );
+}
 
 // Paragraph-comment aggregation (ADR-0036 P3): clientId → comment count,
 // SSR-computed from the fetched comment list (zero extra requests). The WP
@@ -568,6 +601,7 @@ if (isPost && node.date) {
           currentUserId={Astro.locals.wpUserId}
           siteOwnerUserIds={siteOwnerUserIds}
           blockClientIds={blockClientIds}
+          historyPublicDefault={historyPublicDefault}
         />
 
         <CommentSection 
@@ -581,6 +615,7 @@ if (isPost && node.date) {
           currentUserId={Astro.locals.wpUserId}
           siteOwnerUserIds={siteOwnerUserIds}
           blockClientIds={blockClientIds}
+          historyPublicDefault={historyPublicDefault}
         />
 
         {
@@ -672,6 +707,7 @@ if (isPost && node.date) {
           currentUserId={Astro.locals.wpUserId}
           siteOwnerUserIds={siteOwnerUserIds}
           blockClientIds={blockClientIds}
+          historyPublicDefault={historyPublicDefault}
         />
 
         <CommentSection 
@@ -685,6 +721,7 @@ if (isPost && node.date) {
           currentUserId={Astro.locals.wpUserId}
           siteOwnerUserIds={siteOwnerUserIds}
           blockClientIds={blockClientIds}
+          historyPublicDefault={historyPublicDefault}
         />
       </article>
 

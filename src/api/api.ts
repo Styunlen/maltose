@@ -1240,6 +1240,63 @@ export async function siteConfigQuery() {
   return data;
 }
 
+/**
+ * Admin-configurable page entries for the mobile "我的" surface (ADR-0045).
+ * Queried separately from `siteConfigQuery` so the rest of the chrome keeps
+ * working on a WordPress theme that predates these fields (fail-soft).
+ */
+export async function sitePageLinksQuery() {
+  const query = gql`
+    query SitePageLinks {
+      siteConfig {
+        friendsPageUrl
+        aboutPageUrl
+      }
+    }
+  `;
+  const { data } = await client.query({ query, variables: {} });
+  return data;
+}
+
+/**
+ * Comment UI metadata (ADR-0046): edited timestamps, per-comment history
+ * visibility and the site default. Queried separately from the main node query
+ * so pages keep rendering on a WordPress theme that predates these fields.
+ */
+export async function commentUiMetaQuery(uri: string) {
+  const query = gql`
+    query CommentUiMeta($uri: String!) {
+      nodeByUri(uri: $uri) {
+        ... on Post {
+          comments(first: 100) {
+            nodes {
+              databaseId
+              editedAt
+              historyVisibility
+              historyPublic
+            }
+          }
+        }
+        ... on Page {
+          comments(first: 100) {
+            nodes {
+              databaseId
+              editedAt
+              historyVisibility
+              historyPublic
+            }
+          }
+        }
+      }
+      siteConfig {
+        commentHistoryPublic
+      }
+    }
+  `;
+  const { data } = await client.query({ query, variables: { uri } });
+  return data;
+}
+
 export async function announcementsQuery() {
   const query = gql`
     query Announcements {
@@ -1249,6 +1306,71 @@ export async function announcementsQuery() {
         modified
         content
         sticky
+      }
+    }
+  `;
+  const { data } = await client.query({ query, variables: {} });
+  return data;
+}
+
+/**
+ * Lightweight site pulse for the mobile "我的" page: total post count,
+ * category count and the earliest post date (used as the "since" year).
+ */
+export async function meStatsQuery() {
+  const query = gql`
+    query MeStats {
+      posts(first: 1, where: { orderby: { field: DATE, order: ASC } }) {
+        pageInfo {
+          offsetPagination {
+            total
+          }
+        }
+        nodes {
+          date
+        }
+      }
+      categories(first: 100) {
+        nodes {
+          count
+        }
+      }
+    }
+  `;
+  const { data } = await client.query({ query, variables: {} });
+  return data;
+}
+
+/**
+ * Categories + tags index for the mobile "我的" entry pages (/categories,
+ * /tags). Term archive routes themselves stay WordPress-driven via the
+ * catch-all (`/archives/post-category/{slug}`, `/archives/post-tag/{slug}`).
+ */
+export async function termsIndexQuery() {
+  const query = gql`
+    query TermsIndex {
+      categories(first: 100) {
+        nodes {
+          id
+          databaseId
+          name
+          uri
+          count
+          parent {
+            node {
+              databaseId
+              name
+            }
+          }
+        }
+      }
+      tags(first: 100) {
+        nodes {
+          id
+          name
+          uri
+          count
+        }
       }
     }
   `;

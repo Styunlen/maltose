@@ -1,22 +1,27 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { MessageGroup } from "@components/ui/message";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { commentDateValue } from "@lib/time";
 import {
-  useEditStore,
-  startEdit,
-  cancelEdit,
-  editTargetStore,
+  useCommentEditing,
+  startCommentEdit,
+  cancelCommentEdit,
+  commentEditingStore,
   type EditScope,
-} from "@/stores/edit-store";
+} from "@/stores/comment-ui-store";
 import {
   buildCommentMap,
-  groupByAuthor,
   type FlatComment,
 } from "@/components/comment/types";
-import { ChatBubble } from "@/components/comment/ChatBubble";
+import CommentDiscussion from "@/components/comment/CommentDiscussion";
+import { CommentUiProvider } from "@/components/comment/CommentUiContext";
 import { ReplyPopupModal } from "@/components/comment/ReplyPopupModal";
+import {
+  closeCommentDiscussion,
+  commentDiscussionStore,
+  openCommentDiscussion,
+  refreshCommentDiscussion,
+} from "@/stores/comment-ui-store";
 import { CommentComposer } from "@/components/comment/Composer";
 import { CommentTooltipProvider } from "@/components/comment/CommentTooltipProvider";
 // Client-side markdown rendering for dynamic comment refresh
@@ -33,6 +38,7 @@ interface ParagraphCommentsProps {
   currentUserId?: number | null;
   siteOwnerUserIds?: number[];
   blockClientIds?: string[];
+  historyPublicDefault?: boolean;
 }
 
 /**
@@ -51,21 +57,25 @@ export default function ParagraphComments({
   currentUserId,
   siteOwnerUserIds,
   blockClientIds = [],
+  historyPublicDefault = false,
 }: ParagraphCommentsProps) {
   const [activeBlockId, setActiveBlockId] = React.useState<string | null>(null);
   const [comments, setComments] = React.useState<any[]>(initialComments);
-  const { editingId, scope, isEditing } = useEditStore();
+  const { editingId, scope } = useCommentEditing();
   const [rebinding, setRebinding] = React.useState<FlatComment | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<string | null>(null);
-  const [pendingEdit, setPendingEdit] = React.useState<string | null>(null);
+  const [pendingEdit, setPendingEdit] = React.useState<{
+    id: string;
+    scope: EditScope;
+  } | null>(null);
   const [confirmClose, setConfirmClose] = React.useState(false);
 
   // Cancel any panel-scoped edit when the island unmounts so an in-progress
   // edit never leaks across pages (mirrors CommentSection's unmount cleanup).
   React.useEffect(() => {
     return () => {
-      const t = editTargetStore.get();
-      if (t?.scope === "panel") cancelEdit();
+      const t = commentEditingStore.get();
+      if (t?.scope === "panel") cancelCommentEdit();
     };
   }, []);
 
@@ -337,17 +347,14 @@ export default function ParagraphComments({
   }, []);
 
   // 请求进入编辑态。若已有其他评论处于编辑态（不同 id），先弹确认
-  // 丢弃草稿再切换，避免未保存的编辑被静默丢弃。scope 默认 "panel"；
-  // ReplyPopupModal（子回复弹窗）以 "popup" scope 请求时也转到这里，但
-  // 确认对话框本身只认 pendingEdit 的目标 id，切换后统一落回 "panel"，
-  // 与面板内其它编辑共用同一编辑态（ADR-0036）。
+  // 丢弃草稿再切换。scope 由调用方传入（panel 或 popup），确认后沿用。
   const onEditRequest = React.useCallback(
-    (id: string, _scope?: EditScope) => {
+    (id: string, nextScope: EditScope = "panel") => {
       if (editingId && editingId !== id) {
-        setPendingEdit(id);
+        setPendingEdit({ id, scope: nextScope });
         return;
       }
-      startEdit(id, "panel");
+      startCommentEdit(id, nextScope);
     },
     [editingId],
   );
@@ -355,10 +362,10 @@ export default function ParagraphComments({
   const onEditSave = React.useCallback((commentId: string, md: string) => {
     setComments((prev) =>
       prev.map((c: any) =>
-        c.id === commentId ? { ...c, content: renderMd(md) } : c,
+        c.id === commentId ? { ...c, content: renderMd(md), editedAt: new Date().toISOString() } : c,
       ),
     );
-    cancelEdit();
+    cancelCommentEdit();
     // Keep the footer section in sync with the paragraph panel.
     window.dispatchEvent(new CustomEvent("maltose:comment-posted"));
   }, []);
@@ -396,10 +403,10 @@ export default function ParagraphComments({
             onBlockRefClick={scrollToBlock}
             onMention={onMention}
             onEditRequest={onEditRequest}
-            isEditing={isEditing}
             onEditSave={onEditSave}
-            onEditCancel={cancelEdit}
+            onEditCancel={cancelCommentEdit}
             onDelete={onDelete}
+            historyPublicDefault={historyPublicDefault}
           />
         )}
 
@@ -415,8 +422,9 @@ export default function ParagraphComments({
           cancelLabel="取消"
           onConfirm={() => {
             if (!pendingEdit) return;
+            const { id, scope } = pendingEdit;
             setPendingEdit(null);
-            startEdit(pendingEdit, "panel");
+            startCommentEdit(id, scope);
           }}
         />
 
@@ -432,7 +440,7 @@ export default function ParagraphComments({
           cancelLabel="取消"
           onConfirm={() => {
             setConfirmClose(false);
-            cancelEdit();
+            cancelCommentEdit();
             cancelRebind();
             setActiveBlockId(null);
           }}
@@ -482,10 +490,10 @@ function ParagraphCommentPanel({
   onBlockRefClick,
   onMention,
   onEditRequest,
-  isEditing,
   onEditSave,
   onEditCancel,
   onDelete,
+  historyPublicDefault = false,
 }: {
   blockId: string;
   comments: FlatComment[];
@@ -500,27 +508,35 @@ function ParagraphCommentPanel({
   onRebind?: (comment: FlatComment) => void;
   onBlockRefClick?: (clientId: string) => void;
   onMention: (targetId: string) => void;
-  onEditRequest: (id: string) => void;
-  isEditing: (id: string, scope: EditScope) => boolean;
+  onEditRequest: (id: string, scope?: EditScope) => void;
   onEditSave: (commentId: string, md: string) => void;
   onEditCancel: () => void;
   onDelete: (commentId: string) => void;
+  historyPublicDefault?: boolean;
 }) {
   const [pos, setPos] = React.useState<{ top: number } | null>(null);
   const [replyTarget, setReplyTarget] = React.useState<{
     id: number;
     name: string;
   } | null>(null);
-  // Sub-reply popup: when a comment with children has its "↳ N" chip clicked,
-  // open the shared ReplyPopupModal (same behaviour as the footer section).
-  const [subReply, setSubReply] = React.useState<{
-    parent: FlatComment;
-    children: FlatComment[];
-  } | null>(null);
   const [blockRef, setBlockRef] = React.useState<{
     clientId: string;
     snippet: string;
   } | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (commentDiscussionStore.get()?.surface === "panel") {
+        closeCommentDiscussion();
+      }
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (commentDiscussionStore.get()?.surface === "panel") {
+      refreshCommentDiscussion();
+    }
+  }, [comments]);
 
   React.useLayoutEffect(() => {
     const host = document.querySelector<HTMLElement>(
@@ -549,13 +565,60 @@ function ParagraphCommentPanel({
     setReplyTarget({ id, name });
   }, []);
 
+  const openReplies = React.useCallback(
+    (comment: FlatComment) => {
+      openCommentDiscussion(comment, "panel", () => commentMap);
+    },
+    [commentMap],
+  );
+
+  const handleStartReply = React.useCallback(
+    (comment: FlatComment) => {
+      startReply(comment.databaseId, comment.author.node.name);
+    },
+    [startReply],
+  );
+
+  const uiValue = React.useMemo(
+    () => ({
+      currentUserId,
+      siteOwnerUserIds,
+      blockClientIds,
+      historyPublicDefault,
+      openReplies,
+      startReply: handleStartReply,
+      onMention,
+      onEditRequest,
+      onEditSave,
+      onEditCancel,
+      onDelete,
+      onRebind,
+      onBlockRefClick,
+    }),
+    [
+      currentUserId,
+      siteOwnerUserIds,
+      blockClientIds,
+      historyPublicDefault,
+      openReplies,
+      handleStartReply,
+      onMention,
+      onEditRequest,
+      onEditSave,
+      onEditCancel,
+      onDelete,
+      onRebind,
+      onBlockRefClick,
+    ],
+  );
+
   if (!pos) return null;
 
   // Portal to body + absolute positioning keeps the panel visually anchored
   // under the clicked block without moving React-rendered DOM (insertAdjacent
   // on a React node desyncs the virtual DOM on re-render).
   return createPortal(
-    <>
+    <CommentUiProvider value={uiValue}>
       <div
         className="paragraph-comment-panel paragraph-comment-panel--floating"
         style={{ top: pos.top }}
@@ -591,63 +654,11 @@ function ParagraphCommentPanel({
             还没有评论，来说两句？
           </p>
         ) : (
-          <ul className="paragraph-comment-panel__list">
-            {groupByAuthor(comments).map((group, gi) => (
-              <li key={`panel-group-${gi}`} className="paragraph-comment-item">
-                <MessageGroup>
-                  {group.map((c, ci) => (
-                    <ChatBubble
-                      key={c.id}
-                      comment={c}
-                      onReply={(id, name, childrenIds) => {
-                        const parent = commentMap.get(id);
-                        if (!parent) return;
-                        setSubReply({
-                          parent,
-                          children: childrenIds
-                            .map((cid) => commentMap.get(cid))
-                            .filter(Boolean) as FlatComment[],
-                        });
-                      }}
-                      onStartReply={(id, name) => startReply(id, name)}
-                      onMention={onMention}
-                      showAvatar={ci === 0}
-                      isOwn={
-                        currentUserId != null &&
-                        c.author?.node?.databaseId === currentUserId
-                      }
-                      isOwner={
-                        siteOwnerUserIds?.includes(
-                          c.author?.node?.databaseId,
-                        ) ?? false
-                      }
-                      isOrphan={
-                        !!c.blockReference?.clientId &&
-                        !(blockClientIds ?? []).includes(
-                          c.blockReference.clientId,
-                        )
-                      }
-                      canRebind={
-                        currentUserId != null &&
-                        c.author?.node?.databaseId === currentUserId
-                      }
-                      currentUserIsOwner={
-                        currentUserId != null &&
-                        (siteOwnerUserIds ?? []).includes(currentUserId)
-                      }
-                      onRebind={onRebind}
-                      onBlockRefClick={onBlockRefClick}
-                      editing={isEditing(c.id, "panel")}
-                      onEdit={(id) => onEditRequest(id)}
-                      onEditSave={onEditSave}
-                      onEditCancel={onEditCancel}
-                      onDelete={onDelete}
-                    />
-                  ))}
-                </MessageGroup>
-              </li>
-            ))}
-          </ul>
+          <CommentDiscussion
+            comments={comments}
+            scope="panel"
+            label="这段的评论"
+          />
         )}
         <div className="paragraph-comment-panel__compose">
           {canComment ? (
@@ -668,33 +679,8 @@ function ParagraphCommentPanel({
           )}
         </div>
       </div>
-      {subReply && (
-        <ReplyPopupModal
-          parentDbId={subReply.parent.databaseId}
-          children={subReply.children}
-          commentMap={commentMap}
-          onClose={() => setSubReply(null)}
-          onReplyToComment={(id, name) => {
-            setSubReply(null);
-            startReply(id, name);
-          }}
-          onMentionClick={onMention}
-          isEditing={isEditing}
-          onEditRequest={onEditRequest}
-          onEditSave={onEditSave}
-          onEditCancel={onEditCancel}
-          currentUserId={currentUserId}
-          siteOwnerUserIds={siteOwnerUserIds}
-          blockClientIds={blockClientIds}
-          onRebind={onRebind}
-          onBlockRefClick={onBlockRefClick}
-          onDeleteComment={(dbId) => {
-            setSubReply(null);
-            onDelete(dbId);
-          }}
-        />
-      )}
-    </>,
+      <ReplyPopupModal surface="panel" />
+    </CommentUiProvider>,
     document.body,
   );
 }

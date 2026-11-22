@@ -39,7 +39,7 @@ export default function BackToTop() {
       aria-label="回到顶部"
       onClick={handleClick}
       className={[
-        "fixed right-4 bottom-4 z-[70] flex h-10 w-10 items-center justify-center",
+        "fixed right-4 bottom-4 z-[70] flex h-10 w-10 items-center justify-center max-md:hidden",
         "rounded-full bg-(--primary) text-black",
         "transition-all duration-200 ease-out",
         "hover:-translate-y-0.5 hover:shadow-lg",

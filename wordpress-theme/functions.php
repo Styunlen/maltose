@@ -24,6 +24,7 @@ require_once $theme_dir . '/includes/class-data-registry.php';
 require_once $theme_dir . '/includes/class-block-reference.php';
 require_once $theme_dir . '/includes/class-announcements.php';
 require_once $theme_dir . '/includes/class-site-config.php';
+require_once $theme_dir . '/includes/class-comment-history.php';
 require_once $theme_dir . '/includes/class-rest-controller.php';
 require_once $theme_dir . '/includes/class-admin-app.php';
 
@@ -45,6 +46,8 @@ add_action('graphql_register_types', [MaltoseBlockReference::class, 'register'])
 add_action('graphql_register_types', [MaltoseBlockReference::class, 'registerRebind']);
 add_action('graphql_register_types', [MaltoseAnnouncements::class, 'register']);
 add_action('graphql_register_types', [MaltoseSiteConfig::class, 'register']);
+add_action('graphql_register_types', [MaltoseCommentHistory::class, 'register']);
+add_action('init', [MaltoseCommentHistory::class, 'init']);
 
 // 记录最近登录时间（password / Authentik / OTP 统一走 wp_login hook；
 // OTP 路径在 verifyEmailOtp 内已单独记录，此处覆盖其余登录方式）。

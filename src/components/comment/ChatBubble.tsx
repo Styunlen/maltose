@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { commentDateTime, formatCommentTime } from "@lib/time";
+import {
+  commentDateTime,
+  formatCommentClock,
+  formatCommentEdited,
+} from "@lib/time";
 import IconChrome from "virtual:icons/tabler/brand-chrome";
 import IconFirefox from "virtual:icons/tabler/brand-firefox";
 import IconSafari from "virtual:icons/tabler/brand-safari";
@@ -17,17 +21,12 @@ import {
   MessageAvatar,
   MessageContent,
   MessageHeader,
-  MessageFooter,
 } from "@/components/ui/message";
 import { Bubble, BubbleContent, BubbleReactions } from "@/components/ui/bubble";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import type { FlatComment } from "./types";
 import { InlineEditBox } from "./InlineEditBox";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@components/animate-ui/components/tooltip";
+import { CommentHistoryDialog } from "./CommentHistoryDialog";
 
 function UaBrowser({ name }: { name: string }) {
   if (name.startsWith("Chrome")) return <IconChrome className="size-3" />;
@@ -50,14 +49,16 @@ function UaOs({ name }: { name: string }) {
 /* ─── Chat Bubble ─── */
 export function ChatBubble({
   comment,
+  onOpenReplies,
   onReply,
-  onStartReply,
   onMention,
   isOwn = false,
   isOwner = false,
   onEdit,
   onDelete,
   showAvatar = true,
+  showHeader = true,
+  historyPublicDefault = false,
   editing = false,
   onEditSave,
   onEditCancel,
@@ -68,14 +69,20 @@ export function ChatBubble({
   onBlockRefClick,
 }: {
   comment: FlatComment;
-  onReply: (id: number, name: string, ids: number[]) => void;
-  onStartReply?: (id: number, name: string) => void;
+  /** Open the reply list (reply-count chip; in a popup: next level). */
+  onOpenReplies: (id: number, name: string, ids: number[]) => void;
+  /** Start composing a reply to this comment. */
+  onReply?: (id: number, name: string) => void;
   onMention: (targetId: string) => void;
   isOwn?: boolean;
   isOwner?: boolean;
   onEdit?: (commentId: string) => void;
   onDelete?: (commentId: string) => void;
   showAvatar?: boolean;
+  /** False for grouped follow-up messages: no avatar/name/meta header. */
+  showHeader?: boolean;
+  /** Site-level default when the comment payload has no historyPublic. */
+  historyPublicDefault?: boolean;
   editing?: boolean;
   onEditSave?: (commentId: string, md: string) => void;
   onEditCancel?: () => void;
@@ -89,10 +96,23 @@ export function ChatBubble({
   /** Click the paragraph-quote chip → scroll & flash the anchor block. */
   onBlockRefClick?: (clientId: string) => void;
 }) {
-  const timeInfo = formatCommentTime(comment);
+  const clock = formatCommentClock(comment);
   const dateTime = commentDateTime(comment);
+  const editedLabel = comment.editedAt
+    ? formatCommentEdited(comment.editedAt, comment)
+    : "";
+  const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [historyPublic, setHistoryPublic] = React.useState(
+    comment.historyPublic ?? historyPublicDefault,
+  );
+  const [historyVisibility, setHistoryVisibility] = React.useState<
+    "public" | "private" | "inherit"
+  >(comment.historyVisibility ?? "inherit");
+  const canOpenHistory =
+    !!editedLabel && (historyPublic || isOwn || currentUserIsOwner);
   return (
-    <Message
+    <>
+      <Message
       align={isOwn ? "end" : "start"}
       className="chat-bubble"
       id={`chat-comment-${comment.databaseId}`}
@@ -119,7 +139,10 @@ export function ChatBubble({
         ) : null}
       </MessageAvatar>
       <MessageContent>
-        <MessageHeader>
+        {showHeader && (
+          <MessageHeader
+            className={isOwn ? "self-end justify-end text-right" : undefined}
+          >
           {comment.author.node.url ? (
             <a
               href={comment.author.node.url}
@@ -145,34 +168,11 @@ export function ChatBubble({
             </span>
           )}
           {isOwn && <span className="chat-badge chat-badge--self">我</span>}
-          <Tooltip>
-            <TooltipTrigger>
-              <span className="chat-time-trigger">
-                <time dateTime={dateTime} className="chat-time chat-time--full">
-                  {timeInfo.display}
-                </time>
-                <time
-                  dateTime={dateTime}
-                  className="chat-time chat-time--short"
-                >
-                  {timeInfo.display}
-                </time>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              <div className="flex flex-col items-center leading-tight">
-                <span className="text-[0.8rem] font-semibold">
-                  {timeInfo.title}
-                </span>
-                <span className="text-[0.68rem] opacity-70">
-                  {timeInfo.relative}
-                </span>
-              </div>
-            </TooltipContent>
-          </Tooltip>
           {(comment.ua || comment.commentGeo) && (
             <span
-              className="chat-meta-line inline-flex items-center gap-1 opacity-60"
+              className={`chat-meta-line inline-flex items-center gap-1 opacity-60${
+                isOwn ? " justify-end" : ""
+              }`}
               title={
                 comment.ua
                   ? comment.ua.browser +
@@ -211,7 +211,8 @@ export function ChatBubble({
               )}
             </span>
           )}
-        </MessageHeader>
+          </MessageHeader>
+        )}
 
         {isOrphan && !editing && (
           <div className="chat-orphan-bar">
@@ -357,6 +358,87 @@ export function ChatBubble({
                 )}
                 <span dangerouslySetInnerHTML={{ __html: comment.content }} />
               </span>
+              <span
+                className={`chat-bubble-meta${
+                  editedLabel ? " chat-bubble-meta--edited" : ""
+                }`}
+              >
+                <span className="chat-bubble-actions">
+                  <button
+                    type="button"
+                    className="chat-action-btn chat-reply-btn"
+                    title="回复"
+                    onClick={() =>
+                      onReply
+                        ? onReply(
+                            comment.databaseId,
+                            comment.author.node.name,
+                          )
+                        : onOpenReplies(
+                            comment.databaseId,
+                            comment.author.node.name,
+                            (comment.children || []).map(
+                              (c: any) => c.databaseId,
+                            ),
+                          )
+                    }
+                    aria-label="回复"
+                  >
+                    <MessageSquare className="size-3.5" />
+                    <span>回复</span>
+                  </button>
+                  {isOwn && (
+                    <>
+                      <button
+                        type="button"
+                        className="chat-action-btn chat-edit-btn"
+                        title="编辑"
+                        onClick={() => onEdit?.(comment.id)}
+                        aria-label="编辑"
+                      >
+                        <Edit2 className="size-3.5" />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="chat-action-btn chat-delete-btn"
+                        title="删除"
+                        onClick={() => onDelete?.(comment.id)}
+                        aria-label="删除"
+                      >
+                        <Trash2 className="size-3.5" />
+                        <span>删除</span>
+                      </button>
+                    </>
+                  )}
+                </span>
+                <span className="chat-bubble-stamp">
+                  <time dateTime={dateTime} title={comment.date}>
+                    {clock}
+                  </time>
+                  {editedLabel && (
+                    <>
+                      <span className="chat-time-sep" aria-hidden="true">
+                        ·
+                      </span>
+                      {canOpenHistory ? (
+                        <button
+                          type="button"
+                          className="chat-edited-link"
+                          title="查看编辑记录"
+                          onClick={() => setHistoryOpen(true)}
+                        >
+                          {editedLabel}
+                        </button>
+                      ) : (
+                        <span className="chat-edited-static">
+                          {editedLabel}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </span>
+              </span>
             </BubbleContent>
             {comment.children.length > 0 && (
               <BubbleReactions
@@ -370,7 +452,7 @@ export function ChatBubble({
                   .join(",")}
                 aria-label={`${comment.children.length} 条回复`}
                 onClick={() =>
-                  onReply(
+                  onOpenReplies(
                     comment.databaseId,
                     comment.author.node.name,
                     comment.children.map((c) => c.databaseId),
@@ -383,52 +465,6 @@ export function ChatBubble({
             )}
           </Bubble>
         )}
-        {!editing && (
-          <MessageFooter>
-            <button
-              type="button"
-              className="chat-reply-btn"
-              title="回复"
-              onClick={() =>
-                onStartReply
-                  ? onStartReply(comment.databaseId, comment.author.node.name)
-                  : onReply(
-                      comment.databaseId,
-                      comment.author.node.name,
-                      (comment.children || []).map((c: any) => c.databaseId),
-                    )
-              }
-              aria-label="回复"
-            >
-              <MessageSquare className="size-3.5" />
-              <span>回复</span>
-            </button>
-            {isOwn && (
-              <>
-                <button
-                  type="button"
-                  className="chat-edit-btn"
-                  title="编辑"
-                  onClick={() => onEdit?.(comment.id)}
-                  aria-label="编辑"
-                >
-                  <Edit2 className="size-3.5" />
-                  <span>编辑</span>
-                </button>
-                <button
-                  type="button"
-                  className="chat-delete-btn"
-                  title="删除"
-                  onClick={() => onDelete?.(comment.id)}
-                  aria-label="删除"
-                >
-                  <Trash2 className="size-3.5" />
-                  <span>删除</span>
-                </button>
-              </>
-            )}
-          </MessageFooter>
-        )}
         {editing && (
           <InlineEditBox
             comment={comment}
@@ -437,6 +473,21 @@ export function ChatBubble({
           />
         )}
       </MessageContent>
-    </Message>
+      </Message>
+      {historyOpen && (
+        <CommentHistoryDialog
+          comment={comment}
+          canManage={isOwn || currentUserIsOwner}
+          canSetVisibility={isOwn}
+          visibility={historyVisibility}
+          historyPublic={historyPublic}
+          onVisibilityChange={(next, nextPublic) => {
+            setHistoryVisibility(next);
+            setHistoryPublic(nextPublic);
+          }}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
+    </>
   );
 }

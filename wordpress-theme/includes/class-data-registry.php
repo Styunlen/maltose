@@ -164,6 +164,43 @@ class MaltoseDataRegistry {
             'exportable' => true,
             'label' => '博主账号 (option: maltose_owner_user_ids)',
         ]);
+        // 「我的」页可配置入口：友链页 / 关于页地址。
+        self::register([
+            'key' => 'maltose_friends_page_url',
+            'medium' => self::MEDIUM_OPTION,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '友链页面地址 (option: maltose_friends_page_url)',
+        ]);
+        self::register([
+            'key' => 'maltose_about_page_url',
+            'medium' => self::MEDIUM_OPTION,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '关于页面地址 (option: maltose_about_page_url)',
+        ]);
+        self::register([
+            'key' => 'maltose_comment_history_public',
+            'medium' => self::MEDIUM_OPTION,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '编辑历史默认公开 (option: maltose_comment_history_public)',
+        ]);
+        // 评论编辑历史与逐条可见性：comment_meta，随评论级联删除。
+        self::register([
+            'key' => 'maltose_comment_edit_history',
+            'medium' => self::MEDIUM_COMMENT_META,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '评论编辑历史 (comment_meta: maltose_comment_edit_history)',
+        ]);
+        self::register([
+            'key' => 'maltose_history_visibility',
+            'medium' => self::MEDIUM_COMMENT_META,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '评论编辑历史可见性 (comment_meta: maltose_history_visibility)',
+        ]);
     }
 
     public static function items(): array {

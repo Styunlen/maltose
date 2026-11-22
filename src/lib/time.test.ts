@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { commentDateTime, commentDateValue, formatCommentTime } from "./time";
+import {
+  commentDateTime,
+  commentDateValue,
+  commentLocalDayKey,
+  formatCommentClock,
+  formatCommentDayLabel,
+  formatCommentEdited,
+  formatCommentTime,
+} from "./time";
 
 function localClock(utcTimestamp: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
+  }).format(new Date(utcTimestamp));
+}
+
+function localDay(utcTimestamp: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
   }).format(new Date(utcTimestamp));
 }
 
@@ -64,5 +80,39 @@ describe("comment timestamps", () => {
       display: `3 天前 ${localClock("2026-09-06T04:34:00.000Z")}`,
       relative: `3 天前 ${localClock("2026-09-06T04:34:00.000Z")}`,
     });
+  });
+
+  it("formats bubble clock, day key and sticky labels in local time", () => {
+    const timestamp = { dateGmt: "2026-09-08T04:34:00" };
+    const today = localDay(new Date().toISOString());
+    const old = "2020-01-02";
+
+    expect(formatCommentClock(timestamp)).toBe(
+      localClock("2026-09-08T04:34:00.000Z"),
+    );
+    expect(commentLocalDayKey(timestamp)).toBe(
+      localDay("2026-09-08T04:34:00.000Z"),
+    );
+    expect(formatCommentDayLabel(today)).toBe("今天");
+    expect(formatCommentDayLabel(old)).toBe(old);
+  });
+
+  it("formats edited timestamps with day/year context", () => {
+    const sent = { dateGmt: "2026-09-07T04:00:00" };
+
+    const sameDay = "2026-09-07T10:20:00Z";
+    expect(formatCommentEdited(sameDay, sent)).toBe(
+      `edited ${localClock(sameDay)}`,
+    );
+
+    const sameYear = "2026-09-09T10:20:00Z";
+    expect(formatCommentEdited(sameYear, sent)).toBe(
+      `edited ${localDay(sameYear).slice(5)} ${localClock(sameYear)}`,
+    );
+
+    const otherYear = "2027-09-09T10:20:00Z";
+    expect(formatCommentEdited(otherYear, sent)).toBe(
+      `edited ${localDay(otherYear)} ${localClock(otherYear)}`,
+    );
   });
 });

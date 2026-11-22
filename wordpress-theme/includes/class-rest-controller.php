@@ -128,6 +128,9 @@ class MaltoseRestController {
                 'site_birthday'        => (string) get_option('maltose_site_birthday', ''),
                 'social_links'         => MaltoseSiteConfig::socialLinks(),
                 'owner_user_ids'       => MaltoseSiteConfig::ownerUserIds(),
+                'friends_page_url'     => MaltoseSiteConfig::friendsPageUrl(),
+                'about_page_url'       => MaltoseSiteConfig::aboutPageUrl(),
+                'comment_history_public' => MaltoseSiteConfig::commentHistoryPublicDefault() ? 1 : 0,
             ],
             'users' => $users,
         ]);
@@ -155,6 +158,31 @@ class MaltoseRestController {
             update_option(
                 MaltoseSiteConfig::OPTION_OWNER_USER_IDS,
                 MaltoseSiteConfig::sanitizeOwnerUserIds($body['owner_user_ids'])
+            );
+        }
+        $pageUrlKeys = [
+            'friends_page_url' => MaltoseSiteConfig::OPTION_FRIENDS_PAGE_URL,
+            'about_page_url'   => MaltoseSiteConfig::OPTION_ABOUT_PAGE_URL,
+        ];
+        foreach ($pageUrlKeys as $field => $option) {
+            if (!array_key_exists($field, $body)) {
+                continue;
+            }
+            $raw = (string) $body[$field];
+            $clean = MaltoseSiteConfig::sanitizePageUrl($raw);
+            if (trim($raw) !== '' && $clean === '') {
+                return new WP_Error(
+                    'invalid_page_url',
+                    sprintf('%s 必须是站内路径（/ 开头）或 http(s) 完整地址。', $field),
+                    ['status' => 400]
+                );
+            }
+            update_option($option, $clean);
+        }
+        if (array_key_exists('comment_history_public', $body)) {
+            update_option(
+                MaltoseSiteConfig::OPTION_COMMENT_HISTORY_PUBLIC,
+                absint($body['comment_history_public']) ? 1 : 0
             );
         }
 

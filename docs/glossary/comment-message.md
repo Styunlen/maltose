@@ -1,5 +1,9 @@
 # 术语表 (Glossary)
 
+## 评论讨论串（CommentDiscussion）
+
+一条根评论及其全部回复组成的讨论单位。对应的英文术语是 discussion（不是操作系统的 thread/“线程”）。三处评论表面（底部评论区、子回复弹窗、段落评论面板）共用 `CommentDiscussion` 组件与同一套 `comment-ui-store` 的回复导航 slice。
+
 ## Message（消息组件）
 
 shadcn/ui 的对话消息布局组件。本项目的评论区用它重构单条评论，负责行布局（头像、对齐、头部、尾部）。架构为：`Message`（行）→ `MessageAvatar` + `MessageContent`（`MessageHeader` + `Bubble` + `MessageFooter`）。
@@ -10,15 +14,39 @@ shadcn/ui 的对话消息布局组件。本项目的评论区用它重构单条�
 
 ## MessageGroup（消息组）
 
-将同一发送者的**连续**消息堆叠的容器。组内第一条显示头像，后续条用空头像占位保持对齐。主评论区与回复弹窗均使用它做发送者分组。
+将**同一发送者、同一设备/地域签名、同一自然日**的连续消息堆叠的容器。组内第一条显示头像、作者/徽章/UA/地域，后续条只显示气泡与发送时间，并用空头像占位保持对齐。主评论区、回复弹窗与段落评论面板共用这套分组。
 
 ## MessageAvatar / MessageContent / MessageHeader / MessageFooter
 
 Message 组件的子部件：
 - `MessageAvatar`：头像槽位，底部对齐
 - `MessageContent`：包裹头部、气泡、尾部
-- `MessageHeader`：头部内容（作者名、@父评论、时间、UA）
-- `MessageFooter`：尾部内容（回复/编辑/删除操作按钮、回复数）
+- `MessageHeader`：组内首条的作者名、徽章、UA/地域（不再放时间）
+- `MessageFooter`：通用尾部操作槽；评论气泡已改用气泡内的 `chat-bubble-meta` 行（操作为左、时间为右）
+
+## 气泡操作行（Bubble Meta Row）
+
+气泡底部一行：左侧回复/编辑/删除，右侧发送时间与 edited 标记（`justify-content: space-between`）。移动端编辑过的气泡会隐藏操作文字只留图标，保证不换行。
+
+## 日期胶囊（Sticky Date Pill）
+
+按自然日切分评论的日期标记：`今天 / 昨天 / N 天前`（最近 6 天），7 天及以上显示 `YYYY-MM-DD`。主评论区在桌面 600px 滚动框内、移动端 AppBar 下方 sticky；子回复弹窗在自己的滚动区域 sticky；段落评论面板同样 sticky，移动端使用相同 AppBar 偏移。
+
+## 气泡操作行（Bubble Meta Row）
+
+气泡底部一行：左侧回复/编辑/删除，右侧发送时间与 edited 标记（`justify-content: space-between`）。自己发的评论 header 与 UA/地域整体右对齐；移动端编辑过的气泡会隐藏操作文字只留图标，保证不换行。
+
+## 气泡时间（Bubble Time）
+
+发送时间 `HH:mm` 显示在气泡右下角；编辑过的评论追加 `edited HH:mm`（跨日 `edited MM-DD HH:mm`，跨年 `edited YYYY-MM-DD HH:mm`）。日期由日期胶囊提供。
+
+## 移动端评论框（Composer Dock）
+
+评论框在移动端默认位于评论列表末尾；当评论区进入视口时，通过 IntersectionObserver 加上 `is-docked`，固定在 Tabbar 上方（`bottom: 4rem + safe-area`），离开评论区后恢复文档流。固定时显示占位高度，避免最后几条评论被遮挡。
+
+## 评论编辑历史（Comment Edit History）
+
+自有 comment meta `maltose_comment_edit_history`：`[{ id, time, content?, initial? }]`。最后一条代表当前版本、不存 content（正文即 `comment_content`）；下一次编辑时先把上一条补上旧 content，再追加新的无 content 版本。原始版本与当前版本不可删，中间版本可按 id 删除。Argon 的 `comment_edit_history` 仅作只读兼容，首次由作者/博主打开时惰性导入。
 
 ## 回复弹窗（Reply Popup Modal）
 
@@ -38,7 +66,7 @@ Message 组件的子部件：
 
 ## 编辑状态 store（Edit Store）
 
-基于 **nanostores**（框架无关的原子 store）的独立状态模块（`src/stores/edit-store.ts`），用单个 `atom` 组合 `{ id, scope }` 管理编辑态。React 组件通过 `useEditStore()` hook 订阅；非 React 代码可直接 `editTargetStore.get()/set()` 读写。主区与弹窗通过它共享编辑态；跨作用域切换编辑（如弹窗内点编辑而主区已有草稿）时先弹确认对话框再丢弃草稿。
+基于 **nanostores** 的 `comment-ui-store` 中独立维护 `commentEditingStore`（`{ id, scope }`），负责编辑态互斥。React 组件通过 `useCommentEditing()` 订阅；非 React 代码可直接读写 `commentEditingStore`。同一模块还包含回复导航 slice（`commentDiscussionStore`），但两者保持独立 atom，避免互相触发重渲染。主区与弹窗通过它共享编辑态；跨作用域切换编辑（如弹窗内点编辑而主区已有草稿）时先弹确认对话框再丢弃草稿。
 
 ## 编辑守卫（Edit Guard）
 

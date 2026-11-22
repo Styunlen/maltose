@@ -188,6 +188,51 @@ mechanics rather than new spacing tokens.
   fade-in is scroll-linked (80px range), not timed.
 - **Layout**: `sidebar`; document is the scroll owner.
 
+### Mobile WebApp Shell
+
+- **Structure**: persistent client island (`MobileChrome`) with a fixed AppBar
+  and a four-item bottom Tabbar, plus a static SSR launch splash
+  (`MobileSplash`, plain Astro) that paints before hydration. Page content
+  stays in the single `SidebarInset` tree. Shown only below 768px
+  (`md:hidden`).
+- **Variants**: home (site name + description), tab roots (文章 / 搜索 / 我的,
+  title only), and sub-pages (back button + title, e.g. 分类 / 标签). Search
+  keeps its in-page input; the AppBar does not duplicate it.
+- **States**: active tab (mint icon/text, `aria-current="page"`), pressed tab
+  (`active:scale-[0.97]`), Splash visible/skipped, announcement sheet
+  closed/open, `/me` loading / logged-out / logged-in, category tree
+  (roots + nested descendants) and tag cloud empty states.
+- **Article comments**: below 768px the comment section loses the desktop card
+  (no padding/background/border/radius, 2.5rem top gap), the inner 600px scroll
+  box is removed, and only the header/composer dividers remain; bubbles keep
+  their chat styling. Desktop keeps the card and bounded scroll.
+- **Comment discussion & history**: consecutive comments group by author +
+  device/geo signature + calendar day (first message shows avatar/name/badges/
+  meta, right-aligned for the viewer's own messages; later bubbles show only
+  content + the action/time row). Sticky date pills use `今天/昨天/N 天前`
+  (<7 days) then `YYYY-MM-DD`; edited timestamps add `edited HH:mm` /
+  `MM-DD HH:mm` / `YYYY-MM-DD HH:mm`. Reply/edit/delete sit left of the
+  bubble's bottom row, time right (action labels drop on mobile for edited
+  stamps). Mobile bubbles cap at 88% (desktop 80%) and the composer docks above
+  the Tabbar while the comment section is on screen. All three surfaces use
+  `CommentDiscussion` and a shared `comment-ui-store` (editing + reply-stack
+  slices); viewer/action data lives in each surface's `CommentUiProvider`, and
+  only the initiating surface renders the reply modal (ADR-0046). Authors/owners can
+  open the version dialog; middle versions are deletable, original/current are
+  protected; site default + author-level visibility control who can read
+  history.
+- **Accessibility**: targets ≥44px; Splash is `role="button"` with
+  "轻触任意位置跳过"; the announcement sheet is a labelled modal with Esc and
+  backdrop close; safe-area insets keep content clear of the home indicator.
+- **Motion**: Splash dark brand backdrop with seal pop (0.6s bounce) and
+  title/slogan/skip staggered fade-up, 2s hold + 500ms fade (removed
+  immediately under reduced motion); tab press scale; announcement sheet
+  slide-up (300ms); no scroll hijacking — native touch scrolling, no Lenis
+  touch sync or banner snap.
+- **Layout**: fixed AppBar + fixed Tabbar + in-flow content with
+  `env(safe-area-inset-*)` padding; the desktop back-to-top control is hidden
+  below `md`.
+
 ## 6. Motion & Interaction
 
 ### Timing
@@ -200,6 +245,8 @@ mechanics rather than new spacing tokens.
 | Snap completion | 1.2s (0.35s small steps) | default Lenis easing          | Banner ↔ content full-screen completions          |
 | Lenis wheel     | 1.2s                     | default Lenis easing          | Site-wide wheel smoothing                         |
 | Carousel slide  | 1.2s crossfade           | ease                          | Backdrop image crossfade (5.5s per slide)         |
+| Splash          | 2s hold + 500ms fade     | linear                        | Launch overlay; removed immediately under reduced motion |
+| Sheet slide     | 300ms                    | ease-out                      | Mobile announcement sheet                         |
 | Scroll cue      | 2s, infinite             | ease-in-out                   | Banner resting hint; removed under reduced motion |
 
 ### Rules

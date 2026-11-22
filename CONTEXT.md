@@ -4,7 +4,7 @@ Headless WordPress blog built with Astro 7 (SSR, Node adapter) + React + Tailwin
 
 ## Reading this repo
 
-- **ADRs** live in `docs/adr/` (numbered `0001-…` – `0042-…`). Read the ones touching the area you're working in. The most load-bearing: `0024` (in-process LRU cache / SWR), `0025` (hover link preview), `0026` (site stats dashboard + comment geo), `0030` (mutation auth), `0032` (cache driver), `0033` (CI/CD deploy), `0034` (runtime env), `0035` (friends data cache), `0036` (paragraph comments + image placeholders + theme data management), `0040` (homepage banner scroll model; supersedes the ADR-0038 Welcome Gate paradigm), `0041` (site-wide Lenis + banner release-to-snap switch), `0042` (banner backdrop random image carousel).
+- **ADRs** live in `docs/adr/` (numbered `0001-…` – `0046-…`). Read the ones touching the area you're working in. The most load-bearing: `0024` (in-process LRU cache / SWR), `0025` (hover link preview), `0026` (site stats dashboard + comment geo), `0030` (mutation auth), `0032` (cache driver), `0033` (CI/CD deploy), `0034` (runtime env), `0035` (friends data cache), `0036` (paragraph comments + image placeholders + theme data management), `0040` (homepage banner scroll model; supersedes the ADR-0038 Welcome Gate paradigm), `0041` (site-wide Lenis + banner release-to-snap switch), `0042` (banner backdrop random image carousel), `0045` (mobile WebApp shell), `0046` (comment discussion presentation + edit history).
 - **Glossary** lives in `docs/glossary/` (e.g. `lru-cache.md`, `comment-message.md`, `hydration.md`, `stale-content.md`, `paragraph-comment.md`, `welcome-banner.md`).
 - **Source aliases**: `@/` → `src/`, `@api` → `src/api`, `@components` → `src/components`, `@lib` → `src/lib`.
 
@@ -13,7 +13,7 @@ Headless WordPress blog built with Astro 7 (SSR, Node adapter) + React + Tailwin
 - **Caching**: all GraphQL queries flow through an in-process LRU cache link (`LruLink`, `src/lib/lru-link.ts`) with stale-while-revalidate. Strong-consistency queries (`GetNodeByURI`/`GetPost`) wait for the network; comment mutations invalidate affected cache prefixes (`GetNodeByURI:` / `TimelineStats:` / `HomePosts:` …).
 - **WP theme** (`wordpress-theme/`): a "pure function" theme exposing custom GraphQL fields (post views, sticky posts, comment geo `commentGeo`, agent public UA, OTP email, geo stats). IP → geography via offline CIDR tables (`MaltoseIpResolver`); WPGraphQL's native `authorIp` is capability-gated so geo is exposed server-side only.
 - **Auth**: Authentik OIDC → WP token (`wp_token` cookie) → `Astro.locals.user` / `wpUserId`. Passwordless OTP + password flows.
-- **Comments**: React client components sharing one bubble implementation in `src/components/comment/` (ChatBubble/InlineEditBox/ReplyPopupModal/types). The footer comment section (`CommentSection.tsx`) and the paragraph popup (`ParagraphComments.tsx`) both render chat-bubble UI with Markdown (Cherry editor), reply popups, owner badge (`BLOG_OWNER_USER_IDS`, comma-separated, default `1`), UA/geo chips, and orphan-rebind (author or owner only). Implemented (ADR-0036): **paragraph comments** anchor comments to blocks via `blockReference` (comment_meta, `{ clientId, snippet }`); `clientId` is stabilized by a theme filter (persisted `attrs.clientId` UUID → content-hash fallback) that also rewrites `parentClientId` so the flattened block tree rebuilds correctly; block-level anchoring covers quote/html/table/code/preformatted.
+- **Comments**: React client components sharing one bubble implementation in `src/components/comment/` (ChatBubble/InlineEditBox/ReplyPopupModal/types). The footer comment section (`CommentSection.tsx`) and the paragraph popup (`ParagraphComments.tsx`) both render chat-bubble UI with Markdown (Cherry editor), reply popups, owner badge (`BLOG_OWNER_USER_IDS`, comma-separated, default `1`), UA/geo chips, and orphan-rebind (author or owner only). `CommentDiscussion` is the shared discussion shell (one root comment plus its replies), and `comment-ui-store` carries the reply stack and edit mutual-exclusion state across the two Astro islands; viewer data/actions stay in each surface's `CommentUiProvider`, and only the initiating surface renders the reply modal. Grouping is by author + device/geo + calendar day: only the first message shows the header, every bubble carries its time, and sticky date pills separate days (ADR-0046). Comment edit history lives in own comment meta (`maltose_comment_edit_history`; latest version stores no body) with a site-default + author-level visibility policy; Argon's legacy history is read-only and lazily imported. Implemented (ADR-0036): **paragraph comments** anchor comments to blocks via `blockReference` (comment_meta, `{ clientId, snippet }`); `clientId` is stabilized by a theme filter (persisted `attrs.clientId` UUID → content-hash fallback) that also rewrites `parentClientId` so the flattened block tree rebuilds correctly; block-level anchoring covers quote/html/table/code/preformatted.
 - **Article page** (`Single.astro`): Long-Document hero, stale-content notice (>90 days), tag chips, copyright card, prev/next nav, author card, comments, related posts. Blocks render via `WordPressBlocks` (React island) keyed by `clientId`; images use `LazyImage` (article, blur-up placeholder) vs vanilla-lazyload `.lazy-img` (cards, spinner).
 - **Theme data management** (ADR-0036, implemented): `MaltoseDataRegistry` (`includes/class-data-registry.php`) registers all extra-data keys (medium/cleanup/export) for unified export/import/uninstall. Storage stays in native WP tables; OTP-created users get `maltose_otp_user` marker, reclassified as normal once they set a real password.
 - **Pagination**: path-based `/page/N` for home / timeline / archive (SEO-friendly) with `rel="canonical"` (query params stripped).
@@ -99,12 +99,19 @@ Headless WordPress blog built with Astro 7 (SSR, Node adapter) + React + Tailwin
   compatibility fallbacks. Admin styles use unlayered utilities plus id-scoped
   unlayered form/heading resets so WP core and third-party plugin styles
   (including Tailwind v3 preflights) cannot override them (ADR-0044).
-- **Client surfaces**: Desktop and mobile are separate product surfaces.
-  They share one URL, but mobile is intentionally deferred and will later use
-  its own WebApp-oriented information architecture rather than being treated
-  as a CSS-scaled desktop layout. A fixed bottom navigation plus a separate
-  More surface is an initial mobile interaction reference. The desktop Banner
-  Header behavior currently applies only to the first homepage page.
+- **Client surfaces**: Desktop and mobile share one URL but are distinct
+  surfaces. Below 768px the desktop chrome (header, rails, banner hero) is
+  hidden and a persistent WebApp shell renders a fixed AppBar, a four-item
+  bottom Tabbar (首页 `/`, 文章 `/archives/`, 搜索 `/search`, 我的 `/me`),
+  and a 2s launch Splash that plays only on a full document load (never on
+  ClientRouter navigation; click or reduced motion skips it). Tabs are real
+  routes; page content is rendered once and only the chrome switches by
+  breakpoint. The mobile "我的" surface carries the login/user card, the site
+  card and the entry list (时间轴 / 分类 / 标签 / 友链 / 关于 / 设置 / RSS);
+  the 分类 and 标签 indexes are Astro pages (`/categories`, `/tags`) linking to
+  WordPress term archives, while the 友链 and 关于 targets are admin-configurable
+  page URLs with `/warp-gate` and `/me-comments` defaults (ADR-0045). The
+  desktop Banner Header behavior applies only to the first homepage page.
 
 ## Design system
 

@@ -16,6 +16,26 @@ Five canonical labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-f
 
 Single-context: `CONTEXT.md` at the root + ADRs in `docs/adr/` + glossary in `docs/glossary/`. See `docs/agents/domain.md`.
 
+## Plan workflow (project extensions)
+
+The global `~/.config/opencode/AGENTS.md` is the canonical
+**investigation → grill → plan → approval → execution** gate and defines the
+approval signals (a direction confirmation is not approval to write code).
+
+In this repository:
+
+- Plan scope explicitly includes the Astro frontend, WordPress theme PHP,
+  GraphQL/REST fields, `admin/`, comment/site data, ADRs/CONTEXT/DESIGN/glossary,
+  and agent skills.
+- Use `submit_plan` or an explicit prose plan; keep the plan proportionate but
+  reviewable.
+- The detailed checklist, examples, and re-planning rules live in
+  `docs/agents/plan-approval.md`.
+- Never start implementation while the plan is pending; if scope changes
+  materially, stop and submit a revised plan.
+- The **Release gate** below (commit/push/PR/release) and the todo/waiting rules
+  remain mandatory and separate from plan approval.
+
 ## Workspace boundary (MANDATORY)
 
 - **Stay inside the repository.** Every file read/write — including temporary

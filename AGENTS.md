@@ -38,11 +38,18 @@ In this repository:
 
 ## Workspace boundary (MANDATORY)
 
-- **Stay inside the repository.** Every file read/write — including temporary
-  files, downloads, scratch scripts, and logs — must live under the current
-  working directory. Use `.omo/tmp/` for scratch files. Never use `/tmp`,
-  `$HOME`, or any other out-of-repo path unless the user explicitly asks.
-- If a task genuinely needs an out-of-repo path, **stop and ask first**.
+- **Stay inside the repository by default.** Every file read/write — including
+  temporary files, downloads, scratch scripts, logs, generated caches, and git
+  worktrees — must live under the current working directory. Use `.omo/tmp/`
+  for scratch files.
+- **Worktrees stay in-repo.** Create them under `.omo/tmp/` (for example
+  `git worktree add .omo/tmp/<name> <ref>`). Do not create worktrees in
+  `$HOME`, `~/.local/share`, or other out-of-repo locations.
+- Never use `/tmp`, `$HOME`, or any other out-of-repo path unless the user
+  explicitly asks. Package-manager/OS global caches are an implicit exception;
+  do not put project artifacts, logs, worktrees, or generated files there.
+- If a task genuinely needs an out-of-repo path, **stop and ask first**, and
+  state the exact path and why it cannot live under the repository.
 - Long-lived dev/build/preview commands should run in the tmux session the user
   is watching (currently `maltose`) so the user can see the output live.
 

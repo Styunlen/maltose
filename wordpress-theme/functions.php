@@ -27,6 +27,10 @@ require_once $theme_dir . '/includes/class-site-config.php';
 require_once $theme_dir . '/includes/class-comment-history.php';
 require_once $theme_dir . '/includes/class-rest-controller.php';
 require_once $theme_dir . '/includes/class-admin-app.php';
+require_once $theme_dir . '/includes/class-comment-group.php';
+require_once $theme_dir . '/includes/class-post-links.php';
+require_once $theme_dir . '/includes/class-migrations.php';
+require_once $theme_dir . '/includes/class-test-data.php';
 
 add_action('init', [AstroPressSignatureVerifier::class, 'init']);
 add_action('graphql_register_types', [AstroPressAgentPublic::class, 'register']);
@@ -48,6 +52,10 @@ add_action('graphql_register_types', [MaltoseAnnouncements::class, 'register']);
 add_action('graphql_register_types', [MaltoseSiteConfig::class, 'register']);
 add_action('graphql_register_types', [MaltoseCommentHistory::class, 'register']);
 add_action('init', [MaltoseCommentHistory::class, 'init']);
+add_action('graphql_register_types', [MaltoseCommentGroup::class, 'register']);
+add_action('graphql_register_types', [MaltosePostLinks::class, 'register']);
+add_action('init', [MaltoseMigrations::class, 'init']);
+add_action('init', [MaltoseTestData::class, 'init']);
 
 // 记录最近登录时间（password / Authentik / OTP 统一走 wp_login hook；
 // OTP 路径在 verifyEmailOtp 内已单独记录，此处覆盖其余登录方式）。
@@ -57,12 +65,9 @@ add_action('wp_login', static function ($user_login, $user) {
     }
 }, 10, 2);
 add_action('save_post', [MaltosePostViews::class, 'onSavePost']);
-// React admin app (ADR-0044): top-level menu + REST controller replace the
-// legacy "设置 → Maltose" options pages. Only the add_options_page menu
-// registration is removed; the settings sanitizers, admin_post handlers
-// (uninstall/export/import/cleanup/migrate as compatibility fallbacks) and the
-// switch-theme notice stay registered.
-add_action('admin_init', [MaltoseAdminSettings::class, 'init']);
+// React admin app (ADR-0044): top-level menu + REST controller are the only
+// admin channel. Legacy PHP settings pages and their admin_post handlers have
+// been removed; only the REST sanitizers and the switch-theme notice remain.
 add_action('switch_theme', [MaltoseAdminSettings::class, 'onSwitchTheme']);
 add_action('init', [MaltoseAdminApp::class, 'init']);
 add_action('rest_api_init', [MaltoseRestController::class, 'registerRoutes']);

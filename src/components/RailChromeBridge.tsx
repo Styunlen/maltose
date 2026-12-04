@@ -39,6 +39,7 @@ export default function RailChromeBridge({
     }
 
     let raf = 0;
+    let lastP = -1;
     const recompute = () => {
       raf = 0;
       const fadeStart = window.innerHeight - RAIL_FADE_RANGE;
@@ -46,6 +47,10 @@ export default function RailChromeBridge({
         Math.max((window.scrollY - fadeStart) / RAIL_FADE_RANGE, 0),
         1,
       );
+      // Most of a long page sits at p=0 or p=1; don't rewrite the rail's CSS
+      // variables on every one of those scroll frames.
+      if (p === lastP) return;
+      lastP = p;
       setVars(p, p > 0.001 ? "auto" : "none");
     };
     const schedule = () => {

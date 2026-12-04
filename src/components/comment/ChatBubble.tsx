@@ -5,6 +5,7 @@ import {
   commentDateTime,
   formatCommentClock,
   formatCommentEdited,
+  formatCommentTime,
 } from "@lib/time";
 import IconChrome from "virtual:icons/tabler/brand-chrome";
 import IconFirefox from "virtual:icons/tabler/brand-firefox";
@@ -15,7 +16,20 @@ import IconWindows from "virtual:icons/tabler/brand-windows";
 import IconApple from "virtual:icons/tabler/brand-apple";
 import IconAndroid from "virtual:icons/tabler/brand-android";
 import IconLinux from "virtual:icons/tabler/brand-ubuntu";
-import { Edit2, Trash2, MessageSquare, Crown } from "lucide-react";
+import {
+  Edit2,
+  Trash2,
+  MessageSquare,
+  Crown,
+  MoreHorizontal,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@components/animate-ui/base-ui/dropdown-menu";
 import {
   Message,
   MessageAvatar,
@@ -25,8 +39,14 @@ import {
 import { Bubble, BubbleContent, BubbleReactions } from "@/components/ui/bubble";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import type { FlatComment } from "./types";
+import { cn } from "@/lib/utils";
 import { InlineEditBox } from "./InlineEditBox";
 import { CommentHistoryDialog } from "./CommentHistoryDialog";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@components/animate-ui/components/tooltip";
 
 function UaBrowser({ name }: { name: string }) {
   if (name.startsWith("Chrome")) return <IconChrome className="size-3" />;
@@ -67,6 +87,10 @@ export function ChatBubble({
   canRebind = false,
   currentUserIsOwner = false,
   onBlockRefClick,
+  onJumpToComment,
+  onOpenParent,
+  onOpenRoot,
+  highlighted = false,
 }: {
   comment: FlatComment;
   /** Open the reply list (reply-count chip; in a popup: next level). */
@@ -95,9 +119,24 @@ export function ChatBubble({
   currentUserIsOwner?: boolean;
   /** Click the paragraph-quote chip → scroll & flash the anchor block. */
   onBlockRefClick?: (clientId: string) => void;
+  /** Group-chat menu: jump/scroll to this comment. */
+  onJumpToComment?: (databaseId: number) => void;
+  /** Group-chat menu: open this comment's parent. */
+  onOpenParent?: (databaseId: number) => void;
+  /** Group-chat menu: open the root of this comment's thread. */
+  onOpenRoot?: (databaseId: number) => void;
+  /** Virtual-list jump highlight: render the bubble with `chat-highlight`. */
+  highlighted?: boolean;
 }) {
+  // The server count is authoritative for off-window children; loaded
+  // children can only add to it (e.g. a reply posted just now).
+  const replyCount = Math.max(
+    typeof comment.replyCount === "number" ? comment.replyCount : 0,
+    comment.children?.length ?? 0,
+  );
   const clock = formatCommentClock(comment);
   const dateTime = commentDateTime(comment);
+  const timeInfo = formatCommentTime(comment);
   const editedLabel = comment.editedAt
     ? formatCommentEdited(comment.editedAt, comment)
     : "";
@@ -110,11 +149,58 @@ export function ChatBubble({
   >(comment.historyVisibility ?? "inherit");
   const canOpenHistory =
     !!editedLabel && (historyPublic || isOwn || currentUserIsOwner);
+
+  const handleReply = React.useCallback(() => {
+    if (onReply) {
+      onReply(comment.databaseId, comment.author.node.name);
+    } else {
+      onOpenReplies(
+        comment.databaseId,
+        comment.author.node.name,
+        (comment.children || []).map((c: any) => c.databaseId),
+      );
+    }
+  }, [onReply, onOpenReplies, comment.databaseId, comment.author.node.name, comment.children]);
+
+  const renderMenu = (
+    trigger: React.ReactElement,
+    nativeButton = true,
+    jumpTargetId: number = comment.databaseId,
+  ) => {
+    const hasParent = comment.parentDatabaseId != null;
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={trigger} nativeButton={nativeButton} />
+        <DropdownMenuContent align="start" sideOffset={4}>
+          <DropdownMenuItem
+            onClick={() => onJumpToComment?.(jumpTargetId)}
+          >
+            跳到这条
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!hasParent}
+            onClick={() => onOpenParent?.(comment.databaseId)}
+          >
+            打开父评论
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!hasParent}
+            onClick={() => onOpenRoot?.(comment.databaseId)}
+          >
+            打开根讨论
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={handleReply}>回复</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
+
   return (
     <>
       <Message
       align={isOwn ? "end" : "start"}
-      className="chat-bubble"
+      className={cn("chat-bubble", highlighted && "chat-highlight")}
       id={`chat-comment-${comment.databaseId}`}
     >
       <MessageAvatar>
@@ -130,6 +216,8 @@ export function ChatBubble({
               <AvatarImage
                 src={comment.author.node.avatar.url}
                 alt={comment.author.node.name}
+                loading="lazy"
+                decoding="async"
               />
             )}
             <AvatarFallback>
@@ -257,6 +345,12 @@ export function ChatBubble({
                 : undefined
             }
           >
+            <span
+              className="chat-block-ref__tag shrink-0 self-center rounded-md border border-border px-1 py-px text-[0.62rem] font-semibold leading-none text-muted-foreground"
+              aria-hidden="true"
+            >
+              旁注
+            </span>
             <svg
               className="chat-block-ref__icon"
               viewBox="0 0 24 24"
@@ -280,7 +374,7 @@ export function ChatBubble({
         {!editing && (
           <Bubble
             variant={isOwn ? "default" : "secondary"}
-            className={comment.children.length > 0 ? "mb-4" : ""}
+            className={replyCount > 0 ? "mb-4" : ""}
           >
             <BubbleContent
               className="chat-content cherry-markdown"
@@ -295,13 +389,11 @@ export function ChatBubble({
                   body-inline 内只剩 mention + 正文（inline），盒模型干净。 */}
               {comment.parentRenderedHtml &&
                 comment.parentAuthorName &&
-                comment.parentDatabaseId && (
+                comment.parentDatabaseId &&
+                renderMenu(
                   <span
                     className="chat-parent-quote cursor-pointer"
                     title={comment.parentContent}
-                    onClick={() =>
-                      onMention(`chat-comment-${comment.parentDatabaseId}`)
-                    }
                     onMouseEnter={() =>
                       document
                         .getElementById(
@@ -325,7 +417,9 @@ export function ChatBubble({
                         __html: comment.parentRenderedHtml,
                       }}
                     />
-                  </span>
+                  </span>,
+                  false,
+                  comment.parentDatabaseId ?? comment.databaseId,
                 )}
               <span className="chat-body-inline">
                 {comment.parentAuthorName && comment.parentDatabaseId && (
@@ -411,11 +505,33 @@ export function ChatBubble({
                       </button>
                     </>
                   )}
+                  {renderMenu(
+                    <button
+                      type="button"
+                      className="chat-action-btn chat-menu-btn"
+                      title="更多操作"
+                      aria-label="更多操作"
+                    >
+                      <MoreHorizontal className="size-3.5" />
+                    </button>,
+                  )}
                 </span>
                 <span className="chat-bubble-stamp">
-                  <time dateTime={dateTime} title={comment.date}>
-                    {clock}
-                  </time>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <time dateTime={dateTime}>{clock}</time>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <div className="flex flex-col items-center whitespace-nowrap leading-tight">
+                        <span className="text-[0.8rem] font-semibold">
+                          {timeInfo.title}
+                        </span>
+                        <span className="text-[0.68rem] opacity-70">
+                          {timeInfo.relative}
+                        </span>
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
                   {editedLabel && (
                     <>
                       <span className="chat-time-sep" aria-hidden="true">
@@ -440,7 +556,7 @@ export function ChatBubble({
                 </span>
               </span>
             </BubbleContent>
-            {comment.children.length > 0 && (
+            {replyCount > 0 && (
               <BubbleReactions
                 side="bottom"
                 align={isOwn ? "start" : "end"}
@@ -450,7 +566,7 @@ export function ChatBubble({
                 data-children={comment.children
                   .map((c) => c.databaseId)
                   .join(",")}
-                aria-label={`${comment.children.length} 条回复`}
+                aria-label={`${replyCount} 条回复`}
                 onClick={() =>
                   onOpenReplies(
                     comment.databaseId,
@@ -460,7 +576,7 @@ export function ChatBubble({
                 }
               >
                 <span>↳</span>
-                <span>{comment.children.length}</span>
+                <span>{replyCount}</span>
               </BubbleReactions>
             )}
           </Bubble>

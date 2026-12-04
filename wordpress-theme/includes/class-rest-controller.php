@@ -88,10 +88,48 @@ class MaltoseRestController {
             'permission_callback' => [self::class, 'canManage'],
             'callback'            => [self::class, 'orphanComments'],
         ]);
+        register_rest_route(self::NAMESPACE, '/migrations', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'migrationsStatus'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/migrations/run', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'migrationsRun'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/test-comments', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canManageTestData'],
+            'callback'            => [self::class, 'testCommentsStatus'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/test-comments/generate', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'canManageTestData'],
+            'callback'            => [self::class, 'testCommentsGenerate'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/test-comments/cleanup', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'canManageTestData'],
+            'callback'            => [self::class, 'testCommentsCleanup'],
+        ]);
     }
 
     public static function canManage(): bool {
         return current_user_can('manage_options');
+    }
+
+    /**
+     * Test data is destructive: require a real admin session plus the REST
+     * cookie nonce explicitly. This keeps the endpoint out of reach even if a
+     * caller somehow resolves as an administrator without the admin UI nonce.
+     */
+    public static function canManageTestData(WP_REST_Request $request): bool {
+        if (!is_user_logged_in() || !current_user_can('manage_options')) {
+            return false;
+        }
+        $nonce = $request->get_header('X-WP-Nonce');
+        return is_string($nonce) && $nonce !== '' && (bool) wp_verify_nonce($nonce, 'wp_rest');
     }
 
     private static function intOption(string $key, int $default): int {
@@ -131,6 +169,11 @@ class MaltoseRestController {
                 'friends_page_url'     => MaltoseSiteConfig::friendsPageUrl(),
                 'about_page_url'       => MaltoseSiteConfig::aboutPageUrl(),
                 'comment_history_public' => MaltoseSiteConfig::commentHistoryPublicDefault() ? 1 : 0,
+                'comment_group_title'  => MaltoseSiteConfig::commentGroupTitle(),
+                'comment_group_join_copy' => MaltoseSiteConfig::commentGroupJoinCopy(),
+                'comment_group_join_label' => MaltoseSiteConfig::commentGroupJoinLabel(),
+                'thread_comments_depth' => MaltoseSiteConfig::threadCommentsDepth(),
+                'comment_group_title_presets' => MaltoseSiteConfig::COMMENT_GROUP_TITLE_PRESETS,
             ],
             'users' => $users,
         ]);
@@ -183,6 +226,24 @@ class MaltoseRestController {
             update_option(
                 MaltoseSiteConfig::OPTION_COMMENT_HISTORY_PUBLIC,
                 absint($body['comment_history_public']) ? 1 : 0
+            );
+        }
+        if (array_key_exists('comment_group_title', $body)) {
+            update_option(
+                MaltoseSiteConfig::OPTION_COMMENT_GROUP_TITLE,
+                MaltoseAdminSettings::sanitizeCommentGroupTitle($body['comment_group_title'])
+            );
+        }
+        if (array_key_exists('comment_group_join_copy', $body)) {
+            update_option(
+                MaltoseSiteConfig::OPTION_COMMENT_GROUP_JOIN_COPY,
+                MaltoseAdminSettings::sanitizeCommentGroupJoinCopy($body['comment_group_join_copy'])
+            );
+        }
+        if (array_key_exists('comment_group_join_label', $body)) {
+            update_option(
+                MaltoseSiteConfig::OPTION_COMMENT_GROUP_JOIN_LABEL,
+                MaltoseAdminSettings::sanitizeCommentGroupJoinLabel($body['comment_group_join_label'])
             );
         }
 
@@ -401,7 +462,8 @@ class MaltoseRestController {
     }
 
     public static function dataMigrateClientIds(): WP_REST_Response {
-        return rest_ensure_response(MaltoseBlockReference::migrateAllPosts());
+        // 改走迁移注册表（ADR-0051）：幂等、记录时间与结果。
+        return rest_ensure_response(MaltoseMigrations::run('block-client-ids@1'));
     }
 
     public static function uninstallOverview(): WP_REST_Response {
@@ -468,5 +530,63 @@ class MaltoseRestController {
             ];
         }, $rows ?: []);
         return rest_ensure_response(['items' => $items]);
+    }
+
+    // ── 迁移与版本（ADR-0051） ──────────────────────────────────────────────
+
+    public static function migrationsStatus(): WP_REST_Response {
+        return rest_ensure_response(MaltoseMigrations::status());
+    }
+
+    public static function migrationsRun(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $body = $request->get_json_params();
+        $key = is_array($body) && isset($body['key']) ? sanitize_text_field((string) $body['key']) : '';
+        if ($key === '') {
+            return new WP_Error('invalid_key', '缺少 migration key', ['status' => 400]);
+        }
+        return rest_ensure_response(MaltoseMigrations::run($key));
+    }
+
+    // ── 测试数据（/分页测试，ADR-0051） ─────────────────────────────────────
+
+    public static function testCommentsStatus(): WP_REST_Response {
+        return rest_ensure_response(MaltoseTestData::status());
+    }
+
+    public static function testCommentsGenerate(WP_REST_Request $request): WP_REST_Response {
+        $body = $request->get_json_params();
+        $count = is_array($body) && isset($body['count']) ? (int) $body['count'] : 0;
+        // The UI only offers 120/500; reject arbitrary resource-heavy counts.
+        if (!in_array($count, [120, 500], true)) {
+            $count = 120;
+        }
+        $nested = is_array($body) && !empty($body['nested']);
+        $depth = is_array($body) && isset($body['depth']) ? (int) $body['depth'] : 5;
+        $depth = max(2, min(5, $depth));
+
+        // Batched mode: the admin sends one short request per 20 top-level
+        // comments. Without `batch`, keep the legacy single-request behaviour.
+        $hasBatch = is_array($body) && isset($body['batch']);
+        $offset = is_array($body) && isset($body['offset']) ? max(0, (int) $body['offset']) : 0;
+        $batch = $hasBatch ? max(1, (int) $body['batch']) : $count;
+        $batch = min($batch, 100);
+        $final = !$hasBatch || !empty($body['final']);
+        $latestReplyId = is_array($body) && isset($body['latestReplyId'])
+            ? max(0, (int) $body['latestReplyId'])
+            : 0;
+
+        return rest_ensure_response(MaltoseTestData::generateBatch(
+            $count,
+            $offset,
+            $batch,
+            $nested,
+            $depth,
+            $final,
+            $latestReplyId
+        ));
+    }
+
+    public static function testCommentsCleanup(): WP_REST_Response {
+        return rest_ensure_response(MaltoseTestData::cleanup());
     }
 }

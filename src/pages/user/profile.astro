@@ -2,9 +2,11 @@
 export const prerender = false;
 import MainLayout from "@/layouts/MainLayout.astro";
 import ProfileForm from "@/components/ProfileForm";
+import { sanitizeReturnTo } from "@lib/url";
 
 const wpToken = Astro.locals.wpToken;
 const user = Astro.locals.user;
+const redirect = sanitizeReturnTo(Astro.url.searchParams.get("redirect") || "/");
 ---
 
 <MainLayout title="个人资料">
@@ -31,7 +33,7 @@ const user = Astro.locals.user;
         </a>
       </div>
     ) : (
-      <ProfileForm client:load />
+      <ProfileForm client:load redirect={redirect} />
     )}
   </div>
 </MainLayout>

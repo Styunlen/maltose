@@ -36,14 +36,15 @@ let siteBirthday: string | null = null;
 let hasError = false;
 
 try {
+  const statsPromise = getTimelineStats();
   const [allPosts, catData, comments, geoData, contents, totalComments] =
     await Promise.all([
-      getTimelineStats(),
+      statsPromise,
       statsCategoriesQuery(),
       getAllComments(),
       commentGeoStatsQuery(),
       getStatsContents(),
-      getTotalComments(),
+      getTotalComments(statsPromise),
     ]);
 
   posts = allPosts;

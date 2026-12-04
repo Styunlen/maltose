@@ -10,7 +10,7 @@ import AuthErrorToast from "@/components/AuthErrorToast";
 import ExternalLinkGuard from "@/components/ExternalLinkGuard";
 import HoverPreviewProvider from "@/components/HoverPreviewProvider";
 import LazyLive2DAvatar from "@/components/LazyLive2DAvatar";
-import BackToTop from "@/components/BackToTop";
+import ReadingTools from "@/components/ReadingTools";
 import RailChromeBridge from "@/components/RailChromeBridge";
 import MobileChrome from "@/components/MobileChrome";
 import AnnouncementBar from "@/components/AnnouncementBar";
@@ -71,6 +71,12 @@ export default function LayoutShell({
   children,
 }: LayoutShellProps) {
   const railRootRef = React.useRef<HTMLDivElement>(null);
+  // Inline (not only class) so the home rail is already hidden in the SSR
+  // markup; a ClientRouter swap briefly renders before the stylesheet/effects
+  // settle, and the rail used to flash visible over the banner for ~100ms.
+  const railInitialStyle = sidebarStartsAfterIntro
+    ? ({ "--rail-opacity": "0", "--rail-pe": "none" } as React.CSSProperties)
+    : undefined;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -82,10 +88,18 @@ export default function LayoutShell({
         <HoverPreviewProvider />
         {/* MC 皮肤 3D 看板娘（ADR-0027）：可在设置里关闭，关闭时不加载 3D viewer。 */}
         <LazyLive2DAvatar />
-        <BackToTop />
+        <ReadingTools pathname={pathname} />
         <div
           ref={railRootRef}
-          className="[--header-height:3.5rem] md:[--header-height:4rem] [--rail-opacity:1] [--rail-pe:auto]"
+          style={railInitialStyle}
+          className={`[--header-height:3.5rem] md:[--header-height:4rem] ${
+            sidebarStartsAfterIntro
+              ? // Homepage first page: the rail sits over the banner and is
+                // revealed by RailChromeBridge after the intro. Starting at 1
+                // made it flash visible for a frame during ClientRouter swaps.
+                "[--rail-opacity:0] [--rail-pe:none]"
+              : "[--rail-opacity:1] [--rail-pe:auto]"
+          }`}
         >
           <RailChromeBridge
             active={sidebarStartsAfterIntro}

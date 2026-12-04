@@ -17,6 +17,11 @@ export interface MaltoseSettings {
   friends_page_url: string;
   about_page_url: string;
   comment_history_public: 0 | 1;
+  comment_group_title: string;
+  comment_group_join_copy: string;
+  comment_group_join_label: string;
+  thread_comments_depth: number;
+  comment_group_title_presets: string[];
 }
 
 export interface SocialLink {
@@ -140,6 +145,33 @@ export const adminApi = {
       body: JSON.stringify({ mode, categories: categories ?? null }),
     }),
   orphanComments: () => request<{ items: OrphanCommentItem[] }>("/orphans"),
+  testCommentsStatus: () => request<TestCommentStatus>("/test-comments"),
+  testCommentsGenerate: (payload: {
+    count: number;
+    nested: boolean;
+    depth: number;
+    /** Batched generation: top-level offset for this request. */
+    offset?: number;
+    /** Batched generation: top-level comments created in this request. */
+    batch?: number;
+    /** Last batch: touch the deep tail so it stays the newest comment. */
+    final?: boolean;
+    latestReplyId?: number;
+  }) =>
+    request<TestCommentResult>("/test-comments/generate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  testCommentsCleanup: () =>
+    request<TestCommentCleanup>("/test-comments/cleanup", {
+      method: "POST",
+    }),
+  migrationsStatus: () => request<MigrationStatus>("/migrations"),
+  migrationsRun: (key: string) =>
+    request<MigrationResult>("/migrations/run", {
+      method: "POST",
+      body: JSON.stringify({ key }),
+    }),
 };
 
 export interface AnnouncementItem {
@@ -200,4 +232,55 @@ export interface OrphanCommentItem {
   content: string;
   date: string;
   link: string;
+}
+
+export interface TestCommentStatus {
+  pageId: number;
+  pageUrl: string | null;
+  hasPage: boolean;
+  commentCount: number;
+}
+
+export interface TestCommentResult {
+  pageId: number;
+  /** Top-level comments created. */
+  created: number;
+  /** All nested replies (chains + sibling + latest). */
+  nested: number;
+  latestReplyTarget: number;
+  /** Deepest comment level (top-level comment = 1). */
+  maxDepth: number;
+  /** Deep tail returned by the batch containing comment #5. */
+  latestReplyId?: number;
+}
+
+export interface TestCommentCleanup {
+  comments: number;
+  page: boolean;
+}
+
+export interface MigrationItem {
+  key: string;
+  label: string;
+  version: number;
+  description: string;
+  applied: boolean;
+  appliedAt: string | null;
+  ok: boolean | null;
+  result: unknown;
+}
+
+export interface MigrationStatus {
+  schemaVersion: number;
+  items: MigrationItem[];
+}
+
+export interface MigrationResult {
+  key: string;
+  label: string;
+  applied: boolean;
+  already: boolean;
+  appliedAt: string | null;
+  ok: boolean | null;
+  result: unknown;
 }

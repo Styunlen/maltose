@@ -41,13 +41,16 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { scrollToElement } from "@/lib/scroll";
 import {
+  useArticleToc,
+  type ArticleTocItem,
+} from "@/components/article/useArticleToc";
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { emitter } from "@/lib/mitt";
 import { formatCommentTime, formatPostDate } from "@lib/time";
 import { setRightRailOpen, useRightRailOpen } from "@/lib/right-rail-store";
 import { MotionHighlight } from "@/components/animate-ui/effects/motion-highlight";
@@ -65,8 +68,11 @@ interface SidebarRightProps {
     comments?: any[];
     categories?: { name: string; uri: string; count: number }[];
     archivePosts?: { date: string }[];
+    archiveMonths?: { month: string; count: number }[];
     totalPosts?: number;
     totalComments?: number;
+    /** True when SSR only shipped link-level data; load the full rail once. */
+    partial?: boolean;
   } | null;
 }
 
@@ -610,8 +616,22 @@ function CategoryList({
   );
 }
 
-function ArchiveList({ posts }: { posts: { date: string }[] }) {
-  const archives = React.useMemo(() => buildArchive(posts), [posts]);
+function ArchiveList({
+  posts,
+  months,
+}: {
+  posts: { date: string }[];
+  months?: { month: string; count: number }[];
+}) {
+  const archives = React.useMemo(() => {
+    if (months?.length) {
+      return months.map((item) => ({
+        month: item.month,
+        count: item.count,
+      }));
+    }
+    return buildArchive(posts);
+  }, [posts, months]);
   if (archives.length === 0) return null;
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
@@ -694,138 +714,6 @@ function TagCloud({
   );
 }
 
-interface TocItem {
-  index: number;
-  text: string;
-  level: 1 | 2 | 3 | 4 | 5 | 6;
-  children: TocItem[];
-}
-
-function useToc(pathname?: string) {
-  const [toc, setToc] = React.useState<TocItem[]>([]);
-  const [activeIndex, setActiveIndex] = React.useState<number>(-1);
-  const [collapsed, setCollapsed] = React.useState<Set<number>>(new Set());
-  // Map heading element → TOC index, rebuilt whenever toc changes
-  const headingIndexMap = React.useRef<Map<Element, number>>(new Map());
-  const scrollContainer = React.useRef<Element | null>(null);
-
-  React.useEffect(() => {
-    const buildToc = () => {
-      setToc([]);
-      const article = document.querySelector(
-        "article.post-content, article.page-content",
-      );
-      if (!article) return false;
-
-      // Only scan active page (or whole article if no pagination)
-      const activePage = article.querySelector(".article-page.active");
-      const container = activePage || article;
-      scrollContainer.current = container;
-
-      const headings = container.querySelectorAll("h1, h2, h3, h4, h5, h6");
-      if (headings.length === 0) return false;
-
-      const map = new Map<Element, number>();
-      const items: TocItem[] = [];
-      const stack: TocItem[] = [];
-
-      headings.forEach((h, i) => {
-        const level = parseInt(h.tagName[1]) as 1 | 2 | 3 | 4 | 5 | 6;
-        map.set(h, i);
-
-        const item: TocItem = {
-          index: i,
-          text: h.textContent || "",
-          level,
-          children: [],
-        };
-
-        while (stack.length > 0 && stack[stack.length - 1].level >= level) {
-          stack.pop();
-        }
-        if (stack.length === 0) items.push(item);
-        else stack[stack.length - 1].children.push(item);
-        stack.push(item);
-      });
-
-      headingIndexMap.current = map;
-      setToc(items);
-      return true;
-    };
-
-    buildToc();
-
-    const article = document.querySelector(
-      "article.post-content, article.page-content",
-    );
-    if (!article) return;
-
-    const observer = new MutationObserver(() => buildToc());
-    observer.observe(article, { childList: true, subtree: true });
-
-    const onPageChange = () => buildToc();
-    emitter.on("article-page-changed", onPageChange);
-
-    return () => {
-      observer.disconnect();
-      emitter.off("article-page-changed", onPageChange);
-    };
-    // Rebuild when the route changes: ClientRouter swaps the body, so the
-    // previously observed article element is gone and the observer would
-    // silently stop firing.
-  }, [pathname]);
-
-  // IntersectionObserver for scroll-aware active heading
-  React.useEffect(() => {
-    if (toc.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const idx = headingIndexMap.current.get(entry.target);
-            if (idx !== undefined) setActiveIndex(idx);
-          }
-        });
-      },
-      { rootMargin: "-80px 0px -70% 0px", threshold: 0 },
-    );
-
-    const article = document.querySelector(
-      "article.post-content, article.page-content",
-    );
-    if (!article) return;
-    article
-      .querySelectorAll("h1, h2, h3, h4, h5, h6")
-      .forEach((h) => observer.observe(h));
-    setActiveIndex(-1);
-
-    return () => observer.disconnect();
-  }, [toc]);
-
-  const scrollToHeading = React.useCallback((index: number) => {
-    const article =
-      scrollContainer.current ||
-      document.querySelector("article.post-content, article.page-content");
-    if (!article) return;
-    const headings = article.querySelectorAll("h1, h2, h3, h4, h5, h6");
-    if (headings[index]) {
-      scrollToElement(headings[index], { block: "center" });
-    }
-  }, []);
-
-  const toggleCollapsed = (index: number) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
-      return next;
-    });
-  };
-
-  return { toc, activeIndex, collapsed, scrollToHeading, toggleCollapsed };
-}
-
 function TocRenderer({
   items,
   activeIndex,
@@ -834,11 +722,11 @@ function TocRenderer({
   scrollToHeading,
   depth = 0,
 }: {
-  items: TocItem[];
+  items: ArticleTocItem[];
   activeIndex: number;
   collapsed: Set<number>;
   toggleCollapsed: (idx: number) => void;
-  scrollToHeading: (idx: number) => void;
+  scrollToHeading: (idx: number, options?: { offset?: number }) => void;
   depth?: number;
 }) {
   return (
@@ -892,8 +780,18 @@ function TocRenderer({
 }
 
 function ArticleToc({ pathname }: { pathname?: string }) {
-  const { toc, activeIndex, collapsed, scrollToHeading, toggleCollapsed } =
-    useToc(pathname);
+  const { toc, activeIndex, scrollToHeading } = useArticleToc(pathname);
+  // Desktop-only collapse state stays in the rail (not in the shared hook).
+  const [collapsed, setCollapsed] = React.useState<Set<number>>(new Set());
+
+  const toggleCollapsed = (index: number) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
 
   if (toc.length === 0) {
     return (
@@ -1065,6 +963,36 @@ function HomepageSidebar({
   menu?: SidebarRightProps["menu"];
   sidebarData?: SidebarRightProps["sidebarData"];
 }) {
+  // SSR HomeBundle ships link-level data; upgrade the rail once after
+  // hydration instead of letting every widget fetch separately.
+  const [fullData, setFullData] = React.useState<any>(null);
+  React.useEffect(() => {
+    if (!sidebarData?.partial) return;
+    // The rail appears at xl (fixed rail ≥2xl, overlay toggle 1280–1535);
+    // don't spend a client fetch below that (mobile/tablet).
+    if (
+      typeof window !== "undefined" &&
+      !window.matchMedia("(min-width: 1280px)").matches
+    ) {
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/home-sidebar")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setFullData({
+          ...data,
+          archiveMonths: sidebarData.archiveMonths ?? [],
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [sidebarData?.partial]);
+
+  const data = fullData ?? sidebarData;
   return (
     <>
       <SidebarContent
@@ -1078,7 +1006,7 @@ function HomepageSidebar({
           <CalendarWidget />
         </RailSection>
         <RailSection title="网站统计" icon={<BarChart3 className="size-3.5" />}>
-          <SiteStats sidebarData={sidebarData} />
+          <SiteStats sidebarData={data} />
         </RailSection>
         <RailSection
           title="动态"
@@ -1086,21 +1014,24 @@ function HomepageSidebar({
           defaultOpen
         >
           <TabsSection
-            posts={sidebarData?.posts || []}
-            comments={sidebarData?.comments || []}
+            posts={data?.posts || []}
+            comments={data?.comments || []}
           />
         </RailSection>
         <RailSection
           title="文章分类"
           icon={<FolderOpen className="size-3.5" />}
         >
-          <CategoryList categories={sidebarData?.categories || []} />
+          <CategoryList categories={data?.categories || []} />
         </RailSection>
         <RailSection title="标签云" icon={<Tags className="size-3.5" />}>
-          <TagCloud tags={sidebarData?.tags || []} />
+          <TagCloud tags={data?.tags || []} />
         </RailSection>
         <RailSection title="文章归档" icon={<Archive className="size-3.5" />}>
-          <ArchiveList posts={sidebarData?.archivePosts || []} />
+          <ArchiveList
+            posts={data?.archivePosts || []}
+            months={data?.archiveMonths}
+          />
         </RailSection>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-2">

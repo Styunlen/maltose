@@ -4,6 +4,7 @@ import MainLayout from "@/layouts/MainLayout.astro";
 import Archive from "@/components/wp-templates/Archive.astro";
 import Single from "@/components/wp-templates/Single.astro";
 import { getNodeByURI, getAllUris } from "@api/api";
+import { getArticleBundle, layoutDataFromBundle } from "@/lib/article-bundle";
 import { logger } from "@/lib/logger";
 
 const uri = Astro.url.pathname ?? `/archives/post-${Astro.params.id}.html`;
@@ -14,12 +15,35 @@ const logContext = {
   ...(Number.isFinite(parsedPostId) ? { postId: parsedPostId } : {}),
 };
 let node: any = null;
+let articleBundle: any = null;
 let fetchError = false;
 let fetchErrorMessage = "";
 
 try {
-  const data: any = await getNodeByURI(uri, Astro.locals.wpToken);
-  node = data.nodeByUri;
+  // One SSR request for content + editorBlocks + first 20 comments + comment
+  // shell + layout + adjacent links. Falls back to the legacy node query when
+  // the theme has not shipped adjacentLinks/editorBlocks in one operation yet.
+  try {
+    articleBundle = await getArticleBundle(uri);
+    node = articleBundle?.nodeByUri ?? null;
+    if (node) {
+      Astro.locals.layoutDataPromise = Promise.resolve(
+        layoutDataFromBundle(articleBundle),
+      );
+    }
+  } catch (bundleErr) {
+    logger.debug(
+      { ...logContext, event: "article.bundle.fallback", err: bundleErr },
+      "ArticleBundle unavailable; using legacy node query",
+    );
+    articleBundle = null;
+    const data: any = await getNodeByURI(uri, Astro.locals.wpToken);
+    node = data.nodeByUri;
+  }
+  if (!node) {
+    const data: any = await getNodeByURI(uri, Astro.locals.wpToken);
+    node = data.nodeByUri;
+  }
 } catch (err) {
   logger.warn({ ...logContext, event: "post.fetch.failed", err }, "Failed to fetch node");
   fetchError = true;
@@ -81,7 +105,7 @@ const Template = resolveContentTemplate(node);
     </MainLayout>
   ) : (
     <MainLayout title={node.title || node.name} description={node.excerpt}>
-      <Template node={node} />
+      <Template node={node} articleBundle={articleBundle} />
     </MainLayout>
   )
 }

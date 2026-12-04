@@ -156,6 +156,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }
       __internalLruCache.deleteByPrefix("CommentUiMeta:");
       __internalLruCache.deleteByPrefix("GetNodeByURI:");
+    __internalLruCache.deleteByPrefix("CommentUiBundle:");
+    __internalLruCache.deleteByPrefix("ArticleBundle:");
       return json({ success: Boolean(result.data?.deleteCommentEditHistoryEntry?.success) });
     }
 

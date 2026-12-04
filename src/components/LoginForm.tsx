@@ -5,6 +5,18 @@ import { useState } from "react";
 
 type LoginMode = "otp" | "password";
 
+export interface LoginFormProps {
+  redirect: string;
+  /**
+   * `page`（默认）：完整登录页（标题 / 邮箱 OTP / 账号密码 / Authentik）。
+   * `inline`：只保留邮箱 OTP 的紧凑内嵌表单，隐藏页面标题、账号密码与
+   * Authentik 主入口，仅留一行小字次入口。
+   */
+  variant?: "page" | "inline";
+  /** 验证成功回调（inline 用）；`needsProfile` 表示是否需要先完善资料。 */
+  onSuccess?: (needsProfile: boolean) => void;
+}
+
 /**
  * Login page body with three methods:
  *  - Email OTP (magic code) — primary
@@ -13,7 +25,11 @@ type LoginMode = "otp" | "password";
  *
  * After any successful login the page redirects to `redirect` (default "/").
  */
-export default function LoginForm({ redirect }: { redirect: string }) {
+export default function LoginForm({
+  redirect,
+  variant = "page",
+  onSuccess,
+}: LoginFormProps) {
   const [mode, setMode] = useState<LoginMode>("otp");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -87,8 +103,18 @@ export default function LoginForm({ redirect }: { redirect: string }) {
         setError(data.error || "验证失败");
         return;
       }
-      // OTP login must complete the profile first.
-      finish(data.needsProfile ? "/user/profile" : redirect);
+      // inline 内嵌时不跳页，把 needsProfile 交给调用方处理。
+      if (variant === "inline" && onSuccess) {
+        onSuccess(data.needsProfile);
+        return;
+      }
+      // OTP login must complete the profile first; carry the redirect so the
+      // profile page can send the user back (no longer dropped to "/").
+      finish(
+        data.needsProfile
+          ? `/user/profile?redirect=${encodeURIComponent(redirect)}`
+          : redirect,
+      );
     } catch {
       setError("网络异常，请稍后重试");
     } finally {
@@ -126,88 +152,92 @@ export default function LoginForm({ redirect }: { redirect: string }) {
   return (
     <div
       style={{
-        maxWidth: 400,
+        maxWidth: variant === "inline" ? undefined : 400,
         width: "100%",
-        margin: "3rem auto 0",
-        padding: "1.5rem",
+        margin: variant === "inline" ? "0" : "3rem auto 0",
+        padding: variant === "inline" ? "1rem" : "1.5rem",
         background: "var(--card)",
         border: "1px solid var(--border)",
         borderRadius: "var(--radius)",
         boxSizing: "border-box",
       }}
     >
-      <h2
-        style={{
-          fontSize: "1.25rem",
-          fontWeight: 800,
-          marginBottom: "1rem",
-          color: "var(--foreground)",
-        }}
-      >
-        登录
-      </h2>
+      {variant === "page" && (
+        <h2
+          style={{
+            fontSize: "1.25rem",
+            fontWeight: 800,
+            marginBottom: "1rem",
+            color: "var(--foreground)",
+          }}
+        >
+          登录
+        </h2>
+      )}
 
       {/* Mode switch */}
-      <div style={{ display: "flex", gap: "0.4rem", marginBottom: "1.25rem" }}>
-        <button
-          type="button"
-          onClick={() => {
-            setMode("otp");
-            setError("");
-            setInfo("");
-          }}
-          style={{
-            flex: 1,
-            padding: "0.45rem",
-            fontSize: "0.85rem",
-            fontWeight: 700,
-            borderRadius: "var(--radius)",
-            cursor: "pointer",
-            border:
-              mode === "otp"
-                ? "2px solid var(--primary)"
-                : "1px solid var(--border)",
-            background:
-              mode === "otp"
-                ? "color-mix(in oklch, var(--primary) 10%, transparent)"
-                : "transparent",
-            color:
-              mode === "otp" ? "var(--primary)" : "var(--muted-foreground)",
-          }}
-        >
-          邮箱登录
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMode("password");
-            setError("");
-            setInfo("");
-          }}
-          style={{
-            flex: 1,
-            padding: "0.45rem",
-            fontSize: "0.85rem",
-            fontWeight: 700,
-            borderRadius: "var(--radius)",
-            cursor: "pointer",
-            border:
-              mode === "password"
-                ? "2px solid var(--primary)"
-                : "1px solid var(--border)",
-            background:
-              mode === "password"
-                ? "color-mix(in oklch, var(--primary) 10%, transparent)"
-                : "transparent",
-            color:
-              mode === "password"
-                ? "var(--primary)"
-                : "var(--muted-foreground)",
-          }}
-        >
-          账号密码
-        </button>
-      </div>
+      {variant === "page" && (
+        <div style={{ display: "flex", gap: "0.4rem", marginBottom: "1.25rem" }}>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("otp");
+              setError("");
+              setInfo("");
+            }}
+            style={{
+              flex: 1,
+              padding: "0.45rem",
+              fontSize: "0.85rem",
+              fontWeight: 700,
+              borderRadius: "var(--radius)",
+              cursor: "pointer",
+              border:
+                mode === "otp"
+                  ? "2px solid var(--primary)"
+                  : "1px solid var(--border)",
+              background:
+                mode === "otp"
+                  ? "color-mix(in oklch, var(--primary) 10%, transparent)"
+                  : "transparent",
+              color:
+                mode === "otp" ? "var(--primary)" : "var(--muted-foreground)",
+            }}
+          >
+            邮箱登录
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("password");
+              setError("");
+              setInfo("");
+            }}
+            style={{
+              flex: 1,
+              padding: "0.45rem",
+              fontSize: "0.85rem",
+              fontWeight: 700,
+              borderRadius: "var(--radius)",
+              cursor: "pointer",
+              border:
+                mode === "password"
+                  ? "2px solid var(--primary)"
+                  : "1px solid var(--border)",
+              background:
+                mode === "password"
+                  ? "color-mix(in oklch, var(--primary) 10%, transparent)"
+                  : "transparent",
+              color:
+                mode === "password"
+                  ? "var(--primary)"
+                  : "var(--muted-foreground)",
+            }}
+          >
+            账号密码
+          </button>
+        </div>
+      )}
 
       {error && (
         <p
@@ -419,42 +449,64 @@ export default function LoginForm({ redirect }: { redirect: string }) {
         </div>
       )}
 
-      {/* Third-party separator */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "0.6rem",
-          margin: "1.5rem 0 1rem",
-          color: "var(--muted-foreground)",
-          fontSize: "0.75rem",
-        }}
-      >
-        <span style={{ flex: 1, height: "1px", background: "var(--border)" }} />
-        或
-        <span style={{ flex: 1, height: "1px", background: "var(--border)" }} />
-      </div>
+      {/* Third-party separator (page only) */}
+      {variant === "page" && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.6rem",
+            margin: "1.5rem 0 1rem",
+            color: "var(--muted-foreground)",
+            fontSize: "0.75rem",
+          }}
+        >
+          <span style={{ flex: 1, height: "1px", background: "var(--border)" }} />
+          或
+          <span style={{ flex: 1, height: "1px", background: "var(--border)" }} />
+        </div>
+      )}
 
-      <button
-        type="button"
-        onClick={() => {
-          const target = encodeURIComponent(redirect);
-          window.location.href = `/api/auth/login?redirect=${target}`;
-        }}
-        style={{
-          width: "100%",
-          padding: "0.55rem",
-          fontSize: "0.85rem",
-          fontWeight: 700,
-          borderRadius: "var(--radius)",
-          cursor: "pointer",
-          border: "1px solid var(--border)",
-          background: "transparent",
-          color: "var(--foreground)",
-        }}
-      >
-        使用 Authentik 登录
-      </button>
+      {variant === "page" ? (
+        <button
+          type="button"
+          onClick={() => {
+            const target = encodeURIComponent(redirect);
+            window.location.href = `/api/auth/login?redirect=${target}`;
+          }}
+          style={{
+            width: "100%",
+            padding: "0.55rem",
+            fontSize: "0.85rem",
+            fontWeight: 700,
+            borderRadius: "var(--radius)",
+            cursor: "pointer",
+            border: "1px solid var(--border)",
+            background: "transparent",
+            color: "var(--foreground)",
+          }}
+        >
+          使用 Authentik 登录
+        </button>
+      ) : (
+        /* inline：保留一行小字次入口，指向完整登录页 */
+        <p
+          style={{
+            margin: "0.25rem 0 0",
+            textAlign: "center",
+            fontSize: "0.75rem",
+            color: "var(--muted-foreground)",
+          }}
+        >
+          已有账号？{" "}
+          <a
+            href={`/login?redirect=${encodeURIComponent(redirect)}`}
+            style={{ color: "var(--primary)", fontWeight: 600 }}
+          >
+            账号密码 / Authentik 登录
+          </a>
+        </p>
+      )}
     </div>
   );
 }

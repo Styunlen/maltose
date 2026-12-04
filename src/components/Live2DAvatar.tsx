@@ -62,6 +62,18 @@ const RETURN_MS = 900; // 游动结束回正耗时（平滑泳回 + 模型归位
 const SWIM_COOLDOWN_MS = 8000; // 一次游动后的冷却
 const ROT_SNAP = 0.06; // 模型旋转缓动（转身/朝向跟随更顺滑）
 
+// ── 渲染调度 ──────────────────────────────────────────────────────────────
+// 空闲时约 30fps（33ms 定时器），跟随/游动时切到每帧（rAF ~60fps）。
+// 离屏或标签页隐藏时两个循环都停止（activeRef 门控）。
+const IDLE_FRAME_MS = 33;
+
+function randomSwimInterval(): number {
+  return (
+    SWIM_MIN_INTERVAL + Math.random() * (SWIM_MAX_INTERVAL - SWIM_MIN_INTERVAL)
+  );
+}
+
+
 // 计算眼睛跟随的目标旋转角（纯函数，便于单测/验证）：
 // 返回 [yaw, pitch]，鼠标在激活半径内按比例映射，半径外为 [0,0]。
 // dx/dy 为鼠标相对看板娘中心的偏移（屏幕像素），dist 为偏移距离。
@@ -233,6 +245,14 @@ export default function Live2DAvatar() {
     cooldownUntil: 0,
     idle: null,
   });
+  // 共享激活门控（inView && !document.hidden）：调度循环与渲染都读它。
+  const activeRef = React.useRef(
+    typeof document === "undefined" ? true : !document.hidden,
+  );
+  // 统一调度循环的启动/停止入口（由运行时 effect 注册，可见性 effect 调用）。
+  const startLoopRef = React.useRef<(() => void) | null>(null);
+  const stopLoopRef = React.useRef<(() => void) | null>(null);
+
 
   // 初始化 skinview3d：仅在客户端执行（client:load island）。
   // 组件卸载时 effect 清理调用 dispose()，释放 WebGL 并停止动画循环。
@@ -249,7 +269,9 @@ export default function Live2DAvatar() {
           skin: SKIN_URL, // 静态资源，浏览器缓存后快速加载
           width: 180,
           height: 180,
-          pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+          // 画质上限 1x：180px 的画布在 2x 屏上按 1x 渲染，视觉差异很小，
+          // 但像素数降为原来的约 44%（1/2.25），显著降低 WebGL 填充开销。
+          pixelRatio: Math.min(window.devicePixelRatio || 1, 1),
         });
         // 只转头（眼睛跟随），禁用拖拽旋转（OrbitControls）避免与看板娘移动冲突
         viewer.controls.enabled = false;
@@ -278,8 +300,13 @@ export default function Live2DAvatar() {
         viewer.animation = idle;
         // 保存 idle 实例供游动状态机切换（游动时切走、返回时切回）
         swimRef.current.idle = idle;
-        viewer.renderPaused = document.hidden;
+        // 停用 skinview3d 内部渲染循环：改为由下方统一调度循环
+        // （空闲 30fps / 跟随·游动 60fps）手动调用 animation.update + render，
+        // 避免内部 60fps 循环与本组件的循环叠加空转。
+        viewer.renderPaused = true;
         viewerRef.current = viewer;
+        // 首次绘制：skin 纹理可能仍在加载，后续调度循环会继续重绘。
+        viewer.render();
       })
       .catch((error) => {
         void error;
@@ -294,7 +321,9 @@ export default function Live2DAvatar() {
     };
   }, [expanded]);
 
-  // 页面不可见或看板娘不在视口时暂停 WebGL 渲染，避免空转耗电。
+  // 共享激活门控：看板娘在视口内且标签页可见时才运行调度循环
+  // （渲染 + 头部跟随 + 随机游动）。离屏/隐藏时撤销当前帧并清理 timer，
+  // 恢复时重启循环。
   React.useEffect(() => {
     if (!expanded) return;
     const root = rootRef.current;
@@ -302,10 +331,11 @@ export default function Live2DAvatar() {
 
     let inView = true;
     const apply = () => {
-      const viewer = viewerRef.current;
-      if (viewer && !viewer.disposed) {
-        viewer.renderPaused = document.hidden || !inView;
-      }
+      const next = inView && !document.hidden;
+      if (next === activeRef.current) return;
+      activeRef.current = next;
+      if (next) startLoopRef.current?.();
+      else stopLoopRef.current?.();
     };
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -324,85 +354,56 @@ export default function Live2DAvatar() {
     };
   }, [expanded]);
 
-  // 眼睛跟随：鼠标在「看板娘为中心、半径 FOLLOW_RADIUS」的圆内时，头部转向
-  // 鼠标方向（skin.head.rotation），离开圆后缓缓回正。
-  // 激活区域实时读取 canvas 的 getBoundingClientRect——拖拽移动看板娘后，
-  // 区域随看板娘一起移动。呼吸动画由 IdleAnimation 驱动（见初始化 effect）。
+  // 统一调度循环：一个循环同时驱动「渲染 + 头部跟随 + 随机游动」。
+  //   · 空闲：33ms timer（≈30fps），不占用 rAF。
+  //   · 跟随/游动：切换为 requestAnimationFrame（≈60fps）。
+  //   · activeRef=false：撤销帧与 timer，完全停止（由上方可见性 effect 控制）。
+  // skinview3d 内部循环已在初始化时 renderPaused 停掉，这里手动推进动画并渲染。
   React.useEffect(() => {
     if (!expanded) return;
-    // rAF 循环：持续逼近目标旋转角，实现平滑跟随与回正。
-    let raf = 0;
+
+    type Scheduled = { type: "raf" | "timeout"; id: number };
+    let scheduled: Scheduled | null = null;
+    // 上次推进动画并渲染的时间（仅实际渲染时更新，保证动画 dt 连续）
+    let lastRender = 0;
+    // 下一次随机游动判定时间（在循环内检查，避免额外的 setTimeout 链）
+    let nextSwimCheck = performance.now() + randomSwimInterval();
+    // 眼睛跟随目标角（mousemove 更新，循环内平滑逼近）
     let targetYaw = 0;
     let targetPitch = 0;
-    const step = () => {
-      if (document.hidden) {
-        raf = 0;
-        return;
-      }
-      const viewer = viewerRef.current;
-      if (!viewer) {
-        raf = requestAnimationFrame(step);
-        return;
-      }
-      const head = viewer.playerObject.skin.head;
-      // 游动中（turn-in/swimming）头归位看向正前方，不被鼠标跟随覆盖
-      // （SwimAnimation 自带低头姿态，跟随会破坏游泳观感）。
-      if (swimRef.current.phase !== "idle") {
-        head.rotation.y += (0 - head.rotation.y) * SNAP;
-        head.rotation.x += (0 - head.rotation.x) * SNAP;
+
+    const cancelScheduled = () => {
+      if (!scheduled) return;
+      if (scheduled.type === "raf") cancelAnimationFrame(scheduled.id);
+      else window.clearTimeout(scheduled.id);
+      scheduled = null;
+    };
+
+    const schedule = (activeMotion: boolean) => {
+      if (scheduled) return;
+      if (activeMotion) {
+        scheduled = {
+          type: "raf",
+          id: window.requestAnimationFrame((now) => {
+            scheduled = null;
+            tick(now);
+          }),
+        };
       } else {
-        head.rotation.y += (targetYaw - head.rotation.y) * SNAP;
-        head.rotation.x += (targetPitch - head.rotation.x) * SNAP;
-        // 游动结束后 body 朝向缓缓回正（永久位移后仍正面朝前）
-        const body = viewer.playerObject.rotation;
-        if (Math.abs(body.y) > 0.001) {
-          body.y += (0 - body.y) * ROT_SNAP;
-        }
+        scheduled = {
+          type: "timeout",
+          id: window.setTimeout(() => {
+            scheduled = null;
+            tick(performance.now());
+          }, IDLE_FRAME_MS),
+        };
       }
-      raf = requestAnimationFrame(step);
     };
-    raf = requestAnimationFrame(step);
 
-    const onMouseMove = (e: MouseEvent) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      // 看板娘中心（屏幕坐标）——含拖拽 transform 位移后的实际位置
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const dx = e.clientX - cx;
-      const dy = e.clientY - cy;
-      [targetYaw, targetPitch] = computeFollowAngles(dx, dy);
-      // 同步跟随标记给呼吸动画（IdleAnimation 读取以减弱幅度）
-      followingRef.current =
-        Math.abs(targetYaw) > 0.01 || Math.abs(targetPitch) > 0.01;
-    };
-    window.addEventListener("mousemove", onMouseMove);
-    const onVisible = () => {
-      if (!document.hidden && !raf) raf = requestAnimationFrame(step);
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("mousemove", onMouseMove);
-      document.removeEventListener("visibilitychange", onVisible);
-      followingRef.current = false;
-    };
-  }, [expanded]);
-
-  // 随机游动：定时触发链（随机间隔掷骰子）+ rAF 状态机驱动相位推进。
-  // 相位：idle → turn-in(转身到游泳方向) → swimming(沿方向位移) → return(回正)。
-  // 动画槽：游泳时切到 fresh SwimAnimation（呼吸暂停），返回时切回 idle。
-  React.useEffect(() => {
-    if (!expanded) return;
-    let raf = 0;
-    let timer = 0;
-    let lastT = performance.now();
-
+    // 开始一次随机游动：随机 360° 方向 + 预计算反弹轨迹，切到 SwimAnimation。
     const startSwim = () => {
       const s = swimRef.current;
       if (s.phase !== "idle") return;
-      // 随机 360° 屏幕游泳方向 + 预计算反弹轨迹（量容器尺寸 + 视口边界）
       const angle = Math.random() * Math.PI * 2;
       const root = rootRef.current;
       const vw = document.documentElement.clientWidth;
@@ -421,7 +422,7 @@ export default function Live2DAvatar() {
       s.dist = dist;
       // 速度恒定：时长 = 距离 / 速度
       s.swimMs = Math.round(dist / SWIM_SPEED);
-      // 预计算反弹轨迹（含起点），rAF 循环只按进度采样
+      // 预计算反弹轨迹（含起点），循环内只按进度采样
       s.path = simulateSwimPath(
         { x: offsetRef.current.x, y: offsetRef.current.y },
         angle,
@@ -441,125 +442,197 @@ export default function Live2DAvatar() {
       viewer.animation = swim;
     };
 
-    const step = (now: number) => {
-      const dt = Math.min(0.05, (now - lastT) / 1000);
-      lastT = now;
+    // 游动状态机相位推进：idle → turn-in → swimming → return。
+    const stepSwim = (now: number) => {
       const s = swimRef.current;
       const viewer = viewerRef.current;
-      if (s.phase !== "idle" && viewer) {
-        // 屏幕位移：驱动 swimOffset state → 容器 transform 平移（整个看板娘在
-        // 屏幕上移动）。轨迹为预计算反弹路径（simulateSwimPath），按进度采样。
-        const player = viewer.playerObject;
-        const elapsed = now - s.start;
-        switch (s.phase) {
-          case "turn-in": {
-            // 转身：ease yaw 到初始游泳方向的侧身朝向（±π/2）。
-            // rotation.x 交给 SwimAnimation 的俯冲动画（进入阶段），不抢写。
-            const yawTarget =
-              Math.cos(s.angle) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+      if (s.phase === "idle" || !viewer) return;
+      // 屏幕位移：驱动 swimOffset state → 容器 transform 平移（整个看板娘在
+      // 屏幕上移动）。轨迹为预计算反弹路径（simulateSwimPath），按进度采样。
+      const player = viewer.playerObject;
+      const elapsed = now - s.start;
+      switch (s.phase) {
+        case "turn-in": {
+          // 转身：ease yaw 到初始游泳方向的侧身朝向（±π/2）。
+          // rotation.x 交给 SwimAnimation 的俯冲动画（进入阶段），不抢写。
+          const yawTarget = Math.cos(s.angle) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+          player.rotation.y += (yawTarget - player.rotation.y) * ROT_SNAP;
+          if (elapsed >= TURN_MS) {
+            s.phase = "swimming";
+            s.start = now;
+          }
+          break;
+        }
+        case "swimming": {
+          const path = s.path;
+          if (!path) {
+            s.phase = "idle";
+            break;
+          }
+          // 按 eased 进度采样反弹路径（线性插值相邻采样点）
+          const p = Math.min(1, elapsed / s.swimMs);
+          const eased =
+            p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          const idx = eased * (path.points.length - 1);
+          const i = Math.min(Math.floor(idx), path.points.length - 2);
+          const frac = idx - i;
+          const a = path.points[i];
+          const b = path.points[i + 1];
+          setSwimOffset({
+            x: a.x + (b.x - a.x) * frac,
+            y: a.y + (b.y - a.y) * frac,
+          });
+          // 方向同步（YXZ order）：用当前路径段速度 (vx, vy) 驱动模型朝向。
+          // yaw = ±π/2（水平方向决定正负，侧身朝游泳方向），
+          // tilt = acos(−vy_norm)（垂直分量 → 俯仰角，角色朝对角方向游）。
+          // 反弹时速度方向连续变化，θ 自然跟随——无需 flipSign 手动翻转。
+          const vx = b.x - a.x;
+          const vy = b.y - a.y;
+          const vlen = Math.hypot(vx, vy);
+          if (vlen > 1e-6) {
+            const vxn = vx / vlen;
+            const vyn = vy / vlen;
+            const yawTarget = vxn >= 0 ? Math.PI / 2 : -Math.PI / 2;
+            const tiltTarget = Math.acos(Math.min(1, Math.max(-1, -vyn)));
             player.rotation.y += (yawTarget - player.rotation.y) * ROT_SNAP;
-            if (elapsed >= TURN_MS) {
-              s.phase = "swimming";
-              s.start = now;
-            }
-            break;
+            player.rotation.x += (tiltTarget - player.rotation.x) * ROT_SNAP;
           }
-          case "swimming": {
-            const path = s.path;
-            if (!path) {
-              s.phase = "idle";
-              break;
-            }
-            // 按 eased 进度采样反弹路径（线性插值相邻采样点）
-            const p = Math.min(1, elapsed / s.swimMs);
-            const eased =
-              p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-            const idx = eased * (path.points.length - 1);
-            const i = Math.min(Math.floor(idx), path.points.length - 2);
-            const frac = idx - i;
-            const a = path.points[i];
-            const b = path.points[i + 1];
-            setSwimOffset({
-              x: a.x + (b.x - a.x) * frac,
-              y: a.y + (b.y - a.y) * frac,
-            });
-            // 方向同步（YXZ order）：用当前路径段速度 (vx, vy) 驱动模型朝向。
-            // yaw = ±π/2（水平方向决定正负，侧身朝游泳方向），
-            // tilt = acos(−vy_norm)（垂直分量 → 俯仰角，角色朝对角方向游）。
-            // 反弹时速度方向连续变化，θ 自然跟随——无需 flipSign 手动翻转。
-            const vx = b.x - a.x;
-            const vy = b.y - a.y;
-            const vlen = Math.hypot(vx, vy);
-            if (vlen > 1e-6) {
-              const vxn = vx / vlen;
-              const vyn = vy / vlen;
-              const yawTarget = vxn >= 0 ? Math.PI / 2 : -Math.PI / 2;
-              const tiltTarget = Math.acos(Math.min(1, Math.max(-1, -vyn)));
-              player.rotation.y += (yawTarget - player.rotation.y) * ROT_SNAP;
-              player.rotation.x += (tiltTarget - player.rotation.x) * ROT_SNAP;
-            }
-            if (elapsed >= s.swimMs) {
-              // 永久位移：反弹轨迹终点累加到 offset（刷新页面才恢复默认右下角）。
-              // 容器定位到新 offset（swimOffset 从 final 归零 = 停终点，无瞬移）。
-              setOffset((prev) => ({
-                x: prev.x + path.final.x,
-                y: prev.y + path.final.y,
-              }));
-              setSwimOffset({ x: 0, y: 0 });
-              s.phase = "return";
-              s.start = now;
-            }
-            break;
+          if (elapsed >= s.swimMs) {
+            // 永久位移：反弹轨迹终点累加到 offset（刷新页面才恢复默认右下角）。
+            // 容器定位到新 offset（swimOffset 从 final 归零 = 停终点，无瞬移）。
+            setOffset((prev) => ({
+              x: prev.x + path.final.x,
+              y: prev.y + path.final.y,
+            }));
+            setSwimOffset({ x: 0, y: 0 });
+            s.phase = "return";
+            s.start = now;
           }
-          case "return": {
-            // 平滑恢复视角：容器已停在新 offset，这里只把模型的侧身/俯仰
-            // 姿态缓动归零（yaw/tilt → 0），自然过渡到正常正面视角。
-            player.rotation.y += (0 - player.rotation.y) * ROT_SNAP;
-            player.rotation.x += (0 - player.rotation.x) * ROT_SNAP;
-            if (elapsed >= RETURN_MS) {
-              player.rotation.y = 0;
-              player.rotation.x = 0;
-              s.phase = "idle";
-              s.cooldownUntil = now + SWIM_COOLDOWN_MS;
-              // 切回 idle：呼吸从 phase 0 恢复
-              if (viewerRef.current) viewerRef.current.animation = s.idle;
-            }
-            break;
+          break;
+        }
+        case "return": {
+          // 平滑恢复视角：容器已停在新 offset，这里只把模型的侧身/俯仰
+          // 姿态缓动归零（yaw/tilt → 0），自然过渡到正常正面视角。
+          player.rotation.y += (0 - player.rotation.y) * ROT_SNAP;
+          player.rotation.x += (0 - player.rotation.x) * ROT_SNAP;
+          if (elapsed >= RETURN_MS) {
+            player.rotation.y = 0;
+            player.rotation.x = 0;
+            s.phase = "idle";
+            s.cooldownUntil = now + SWIM_COOLDOWN_MS;
+            // 切回 idle：呼吸从 phase 0 恢复
+            if (viewerRef.current) viewerRef.current.animation = s.idle;
           }
+          break;
         }
       }
-      raf = requestAnimationFrame(step);
     };
-    raf = requestAnimationFrame(step);
 
-    // 触发链：随机间隔后掷骰子，概率取决于跟随/空闲状态
-    const scheduleNext = () => {
+    // 头部跟随：鼠标在「看板娘为中心、半径 FOLLOW_RADIUS」的圆内时转头，
+    // 离开后缓缓回正；游动中头归位看向正前方（SwimAnimation 自带低头姿态）。
+    const applyHeadFollow = () => {
+      const viewer = viewerRef.current;
+      if (!viewer) return;
+      const head = viewer.playerObject.skin.head;
+      if (swimRef.current.phase !== "idle") {
+        head.rotation.y += (0 - head.rotation.y) * SNAP;
+        head.rotation.x += (0 - head.rotation.x) * SNAP;
+      } else {
+        head.rotation.y += (targetYaw - head.rotation.y) * SNAP;
+        head.rotation.x += (targetPitch - head.rotation.x) * SNAP;
+        // 游动结束后 body 朝向缓缓回正（永久位移后仍正面朝前）
+        const body = viewer.playerObject.rotation;
+        if (Math.abs(body.y) > 0.001) {
+          body.y += (0 - body.y) * ROT_SNAP;
+        }
+      }
+    };
+
+    const tick = (now: number) => {
+      // 隐藏/离屏后主动停摆（可见性 effect 也会 cancel，这里是双保险）
+      if (!activeRef.current) return;
+      const viewer = viewerRef.current;
       const s = swimRef.current;
-      const interval =
-        SWIM_MIN_INTERVAL +
-        Math.random() * (SWIM_MAX_INTERVAL - SWIM_MIN_INTERVAL);
-      timer = window.setTimeout(() => {
-        const now = performance.now();
-        // 仅在空闲 + 非拖拽 + 冷却结束 + 非隐藏标签页时判定
-        if (
-          s.phase === "idle" &&
-          !dragRef.current &&
-          now >= s.cooldownUntil &&
-          !document.hidden
-        ) {
+
+      applyHeadFollow();
+      stepSwim(now);
+
+      // 游动触发判定：随机间隔掷骰子，概率取决于跟随/空闲状态
+      if (now >= nextSwimCheck) {
+        nextSwimCheck = now + randomSwimInterval();
+        if (s.phase === "idle" && !dragRef.current && now >= s.cooldownUntil) {
           const prob = followingRef.current
             ? SWIM_PROB_FOLLOWING
             : SWIM_PROB_IDLE;
           if (Math.random() < prob) startSwim();
         }
-        scheduleNext();
-      }, interval);
+      }
+
+      // 跟随/游动时每帧推进；空闲时约 30fps（timer 已节流，这里兜底）
+      const activeMotion = followingRef.current || s.phase !== "idle";
+      const due = activeMotion || now - lastRender >= IDLE_FRAME_MS - 2;
+      if (viewer && !viewer.disposed && due) {
+        const dt = Math.min(0.1, (now - lastRender) / 1000);
+        const animation = viewer.animation;
+        if (animation) animation.update(viewer.playerObject, dt);
+        viewer.render();
+        lastRender = now;
+      }
+
+      schedule(activeMotion);
     };
-    scheduleNext();
+
+    const startLoop = () => {
+      if (scheduled) return;
+      const now = performance.now();
+      lastRender = now;
+      nextSwimCheck = now + randomSwimInterval();
+      tick(now);
+    };
+
+    const stopLoop = () => {
+      cancelScheduled();
+      followingRef.current = false;
+      // 中途离屏/隐藏：中断游动，复位屏幕位移与模型姿态（不提交部分位移）
+      const s = swimRef.current;
+      if (s.phase !== "idle") {
+        s.phase = "idle";
+        setSwimOffset({ x: 0, y: 0 });
+        const viewer = viewerRef.current;
+        if (viewer && !viewer.disposed) {
+          viewer.playerObject.rotation.y = 0;
+          viewer.playerObject.rotation.x = 0;
+          viewer.animation = s.idle;
+        }
+      }
+    };
+
+    startLoopRef.current = startLoop;
+    stopLoopRef.current = stopLoop;
+    startLoop();
+
+    const onMouseMove = (e: MouseEvent) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      // 看板娘中心（屏幕坐标）——含拖拽 transform 位移后的实际位置
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      [targetYaw, targetPitch] = computeFollowAngles(dx, dy);
+      // 同步跟随标记给呼吸动画（IdleAnimation 读取以减弱幅度）
+      followingRef.current =
+        Math.abs(targetYaw) > 0.01 || Math.abs(targetPitch) > 0.01;
+    };
+    window.addEventListener("mousemove", onMouseMove);
 
     return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
+      cancelScheduled();
+      window.removeEventListener("mousemove", onMouseMove);
+      startLoopRef.current = null;
+      stopLoopRef.current = null;
+      followingRef.current = false;
       // 复位屏幕位移 + 模型朝向，避免组件重挂载时残留游动状态；切回 idle 动画
       setSwimOffset({ x: 0, y: 0 });
       const viewer = viewerRef.current;

@@ -94,6 +94,11 @@ function getExpireSeconds(): number {
   return Number(process.env.WP_SIGN_EXPIRE_SECONDS) || 60;
 }
 
+function graphqlOperationName(query: string): string {
+  const match = /(?:query|mutation)\s+([A-Za-z0-9_]+)/.exec(query || "");
+  return match?.[1] || "anonymous";
+}
+
 /**
  * Generate signature headers for a given timestamp.
  * Signature = SHA256(secret + timestamp)
@@ -261,6 +266,7 @@ function isPublicMutation(query: string): boolean {
     // Add signature headers
     Object.assign(forwardHeaders, buildSignatureHeaders());
 
+    const startedAt = performance.now();
     const wpResponse = await fetch(WP_GRAPHQL_URL, {
       method: "POST",
       headers: forwardHeaders,
@@ -268,13 +274,33 @@ function isPublicMutation(query: string): boolean {
     });
 
     const data = await wpResponse.json();
+    const durationMs = performance.now() - startedAt;
+    const op = graphqlOperationName(query);
+    const responseBody = JSON.stringify(data);
+    const slowMs = Number(process.env.PERF_SLOW_MS) || 500;
+    const logPayload = {
+      event: "graphql.proxy",
+      module: "graphql-proxy",
+      op,
+      ms: Math.round(durationMs),
+      status: wpResponse.status,
+      bytes: responseBody.length,
+    };
+    if (durationMs >= slowMs) {
+      logger.warn(logPayload, "slow GraphQL proxy request");
+    } else {
+      logger.debug(logPayload, "GraphQL proxy request");
+    }
     if (isRecordPostView(query)) {
       logger.debug(
         { module: "graphql-proxy", status: wpResponse.status },
         "WP responded to recordPostView",
       );
     }
-    const resHeaders: Record<string, string> = { "Content-Type": "application/json" };
+    const resHeaders: Record<string, string> = {
+      "Content-Type": "application/json",
+      "Server-Timing": `proxy;dur=${durationMs.toFixed(1)};desc="${op}"`,
+    };
 
     // Echo signature headers only in development for debugging
     if (import.meta.env.DEV) {
@@ -283,7 +309,7 @@ function isPublicMutation(query: string): boolean {
       resHeaders["X-Debug-Signature"] = sigHeaders["X-Graphql-Signature"];
     }
 
-    return new Response(JSON.stringify(data), {
+    return new Response(responseBody, {
       status: wpResponse.status,
       headers: resHeaders,
     });

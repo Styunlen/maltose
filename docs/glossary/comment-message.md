@@ -108,3 +108,23 @@ bubble 的 `variant` 背景色：`default`（自己评论）= `--primary` 亮绿
 
 评论 markdown 表格的交替行背景。Cherry 表格默认只有 th 背景（muted 灰）、body 行透明，视觉割裂。ADR-0009 增加 `tbody tr:nth-child(even) { background: var(--muted) }` 斑马纹 + `tr:hover` 淡绿高亮（`color-mix(primary 8%)`）。ADR-0010 优化：**用户自己评论**（`data-align="end"`，primary 亮绿底）的表格**所有行**改用灰色实色——奇数行 `--muted`（与 header 同色）、偶数行 `color-mix(muted 90%, foreground)`（纯黑混合，**完全不透明**的深灰，≈ oklch 0.883），形成统一灰色区块（不露绿底），与绿色气泡背景干净对比。**注意**：偶数行不能混 `--muted-foreground`——它本身半透明（60% 前景 + 40% 透明），混出的颜色带 alpha 会透出绿底。他人评论（灰底）保持 `--muted` 浅灰斑马纹。
 
+
+## 文章群聊（Article Group Chat）
+
+把文章底部评论区当作一个围绕本文的群聊：`GroupChatHeader` 提供可配置标题、成员/消息数与成员面板入口，成员面板 `MemberPanel` 本期只做信息展示；未登录访客通过 `CommentAuthCard` 的内嵌邮箱 OTP 加入（仍会创建/登录 WordPress 账号），首次发言只在本地显示「你已加入群聊」，不写库、不伪造在线状态。群聊标题/副句/按钮文案来自 `siteConfig.commentGroupTitle` 等字段。
+
+## 双向游标分页（Bidirectional Cursor Pagination）
+
+主评论时间线先取最新 100 条（`order: DESC`），向上用 `first/after` 取更早，向下用 `first/before` + `order: ASC` 取更新；两个方向各有独立加载态、失败重试与 `hasOlder/hasNewer`。WPGraphQL 的游标过滤按评论 ID 比较（`after`=更早、`before`=更新），`last/before` 返回的是最新切片而非相邻切片，所以不使用后者。
+
+## 虚拟消息列表（Virtual Comment List）
+
+`VirtualCommentList` 用 `@tanstack/react-virtual` 只渲染视口附近的行：评论、日期分隔、加入提示和上下加载状态都是可测量行。`buildCommentChatRows` 把按天分组的 sections 展平为稳定 key 的行；跳转/高亮通过命令式 `scrollToComment`，列表离开底部时显示「回到最新」。
+
+## 深链窗口（Cursor Window Jump）
+
+目标评论不在当前窗口时，`fetchCommentWindow` 并行取目标前后各约 50 条（`after`/`before` 游标）加 `comment(id)`，组成一个以目标为中心的新窗口并高亮。`#comment-<id>`、消息菜单的「跳到这条 / 打开父评论 / 打开根讨论」和段落锚点都走这条路径，避免逐页翻找。
+
+## 段落独立评论查询（Block-Scoped Comment Query）
+
+段落评论面板按 `maltoseBlockClientId` 直接查询该块的评论（`first: 100, order: ASC`），不再从底部时间线窗口过滤；主题把该 where 参数映射到现有 `maltose_block_ref` JSON 的 LIKE 匹配，并暴露 `blockCommentCounts` 计数。主题未部署时前端回退到共享窗口与本地计数。

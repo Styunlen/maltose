@@ -171,6 +171,9 @@ type TooltipProviderProps = {
   openDelay?: number;
   closeDelay?: number;
   transition?: Transition;
+  /** Overlay stacking level. Defaults to 50; surfaces inside higher stacking
+   * contexts (e.g. the reply popup at 9999) pass a larger value. */
+  zIndex?: number;
 };
 
 function TooltipProvider({
@@ -178,6 +181,7 @@ function TooltipProvider({
   openDelay = 700,
   closeDelay = 300,
   transition = { type: 'spring', stiffness: 300, damping: 25 },
+  zIndex = 50,
 }: TooltipProviderProps) {
   const globalId = React.useId();
   const [currentTooltip, setCurrentTooltip] =
@@ -216,10 +220,14 @@ function TooltipProvider({
     lastCloseTimeRef.current = Date.now();
   }, []);
 
+  // Dismiss on scroll only while a tooltip is actually open. Attaching this
+  // permanently made every Lenis frame call setCurrentTooltip(null) from each
+  // provider (two on the article page), which showed up as scroll-time CPU.
   React.useEffect(() => {
+    if (currentTooltip === null) return;
     window.addEventListener('scroll', hideImmediate, true);
     return () => window.removeEventListener('scroll', hideImmediate, true);
-  }, [hideImmediate]);
+  }, [currentTooltip, hideImmediate]);
 
   return (
     <GlobalTooltipContext.Provider
@@ -232,7 +240,7 @@ function TooltipProvider({
       }}
     >
       <LayoutGroup>{children}</LayoutGroup>
-      <TooltipOverlay />
+      <TooltipOverlay zIndex={zIndex} />
     </GlobalTooltipContext.Provider>
   );
 }
@@ -267,7 +275,7 @@ function TooltipPortal({ children }: TooltipPortalProps) {
   return isMounted ? createPortal(children, document.body) : null;
 }
 
-function TooltipOverlay() {
+function TooltipOverlay({ zIndex = 50 }: { zIndex?: number }) {
   const { currentTooltip, transition, globalId } = useGlobalTooltip();
 
   const position = React.useMemo(() => {
@@ -287,11 +295,12 @@ function TooltipOverlay() {
         <TooltipPortal>
           <motion.div
             data-slot="tooltip-overlay-container"
-            className="fixed z-50"
+            className="fixed"
             style={{
               top: position.y,
               left: position.x,
               transform: position.transform,
+              zIndex,
             }}
           >
             <motion.div

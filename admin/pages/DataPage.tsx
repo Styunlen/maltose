@@ -4,6 +4,7 @@ import {
   adminApi,
   type DataItem,
   type ExportBundle,
+  type MigrationStatus,
   type OtpUser,
 } from "../lib/api";
 
@@ -49,6 +50,10 @@ function summarizeReport(report: unknown): string {
 export function DataPage() {
   const [items, setItems] = React.useState<DataItem[] | null>(null);
   const [otpUsers, setOtpUsers] = React.useState<OtpUser[]>([]);
+  const [migrations, setMigrations] = React.useState<MigrationStatus | null>(
+    null,
+  );
+  const [migrationBusy, setMigrationBusy] = React.useState(false);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [busy, setBusy] = React.useState(false);
   const [report, setReport] = React.useState<string | null>(null);
@@ -78,9 +83,22 @@ export function DataPage() {
       );
   }, []);
 
+  const loadMigrations = React.useCallback(() => {
+    adminApi
+      .migrationsStatus()
+      .then(setMigrations)
+      .catch((error) =>
+        setToast({
+          kind: "error",
+          message: error instanceof Error ? error.message : "迁移状态加载失败",
+        }),
+      );
+  }, []);
+
   React.useEffect(() => {
     load();
-  }, [load]);
+    loadMigrations();
+  }, [load, loadMigrations]);
 
   const toggleItem = (key: string, checked: boolean) => {
     setSelected((prev) => {
@@ -148,6 +166,34 @@ export function DataPage() {
       });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const runMigration = async (key: string, label: string) => {
+    if (
+      !window.confirm(
+        `确定执行迁移「${label}」(${key}) 吗？迁移应幂等，但仍建议先备份数据。`,
+      )
+    ) {
+      return;
+    }
+    setMigrationBusy(true);
+    try {
+      const result = await adminApi.migrationsRun(key);
+      setToast({
+        kind: "success",
+        message: result.already
+          ? `迁移 ${key} 已应用，无需重复执行`
+          : `迁移 ${key} 执行完成`,
+      });
+      loadMigrations();
+    } catch (error) {
+      setToast({
+        kind: "error",
+        message: error instanceof Error ? error.message : "迁移执行失败",
+      });
+    } finally {
+      setMigrationBusy(false);
     }
   };
 
@@ -313,6 +359,87 @@ export function DataPage() {
             清理所选（{chosenCleanable.length} 类 / {chosenCleanTotal} 条）
           </Button>
         </div>
+      </Card>
+
+      <Card className="mt-4">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-semibold">迁移与版本</div>
+          <span className="text-xs text-muted-foreground">
+            schema 版本：{migrations?.schemaVersion ?? "—"}
+          </span>
+        </div>
+        <p className="mb-3 text-xs text-muted-foreground">
+          后端一次性变更统一登记在迁移注册表；执行幂等，已应用项不会重复运行。
+        </p>
+        {migrations === null ? (
+          <p className="text-sm text-muted-foreground">加载中…</p>
+        ) : migrations.items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">无登记的迁移。</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                  <th className="py-2 pr-3 font-medium">迁移</th>
+                  <th className="py-2 pr-3 font-medium">版本</th>
+                  <th className="py-2 pr-3 font-medium">状态</th>
+                  <th className="py-2 pr-3 font-medium">最近执行</th>
+                  <th className="py-2 pr-3 font-medium">结果</th>
+                  <th className="py-2 font-medium">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {migrations.items.map((migration) => (
+                  <tr
+                    key={migration.key}
+                    className="border-b border-border/50 align-top"
+                  >
+                    <td className="py-2 pr-3">
+                      <div className="font-semibold">{migration.label}</div>
+                      <code className="text-xs text-muted-foreground">
+                        {migration.key}
+                      </code>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {migration.description}
+                      </p>
+                    </td>
+                    <td className="py-2 pr-3">{migration.version}</td>
+                    <td className="py-2 pr-3">
+                      {migration.applied ? "已应用" : "未应用"}
+                    </td>
+                    <td className="py-2 pr-3 text-xs text-muted-foreground">
+                      {migration.appliedAt ?? "—"}
+                    </td>
+                    <td className="max-w-xs break-all py-2 pr-3 text-xs text-muted-foreground">
+                      {migration.applied
+                        ? migration.result == null
+                          ? "—"
+                          : JSON.stringify(migration.result)
+                        : "—"}
+                    </td>
+                    <td className="py-2">
+                      {migration.applied ? (
+                        <Button variant="secondary" disabled>
+                          已应用
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          disabled={migrationBusy}
+                          onClick={() =>
+                            runMigration(migration.key, migration.label)
+                          }
+                        >
+                          执行
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
       {otpUsers.length > 0 && (

@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BackgroundBeams } from "@/components/ui/background-beams";
 import { DottedGlowBackground } from "@/components/ui/dotted-glow-background";
+
+// Ambient hero effects only need to run for a moment: play for this long after
+// the hero becomes active, then park on a static frame so an idle homepage does
+// no continuous canvas/SVG work (ADR-0056). Pointer-enter restarts the window.
+const PLAY_MS = 6000;
 
 function getInitialEnabled(): boolean {
   if (typeof window === "undefined") return false;
@@ -18,6 +23,9 @@ function getInitialEnabled(): boolean {
 export default function HeroAceternityEffects() {
   const [enabled, setEnabled] = useState(getInitialEnabled);
   const [isVisible, setIsVisible] = useState(true);
+  // `active` drives playback; when false the effects keep their last frame.
+  const [active, setActive] = useState(true);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -56,6 +64,45 @@ export default function HeroAceternityEffects() {
     return () => visibilityObserver.disconnect();
   }, []);
 
+  // Play on mount / on re-entering the viewport / on pointer-enter, then stop
+  // after PLAY_MS. Leaving the hero (pointerleave) deliberately does not restart
+  // or pause anything: the timer keeps running. Off-screen or disabled tears the
+  // timer down so a parked page cannot keep waking up.
+  useEffect(() => {
+    const clear = () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+
+    if (!enabled || !isVisible) {
+      clear();
+      return;
+    }
+
+    const hero = document.querySelector("[data-maltose-home-hero]");
+
+    const restart = () => {
+      setActive(true);
+      clear();
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        setActive(false);
+      }, PLAY_MS);
+    };
+
+    const onPointerEnter = () => restart();
+
+    restart();
+    hero?.addEventListener("pointerenter", onPointerEnter);
+
+    return () => {
+      hero?.removeEventListener("pointerenter", onPointerEnter);
+      clear();
+    };
+  }, [enabled, isVisible]);
+
   if (!enabled || !isVisible) return null;
 
   return (
@@ -76,8 +123,9 @@ export default function HeroAceternityEffects() {
         speedMin={0.25}
         speedMax={0.75}
         speedScale={0.65}
+        paused={!active}
       />
-      <BackgroundBeams className="hero-background-beams" />
+      <BackgroundBeams className="hero-background-beams" paused={!active} />
     </div>
   );
 }

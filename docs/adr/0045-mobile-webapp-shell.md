@@ -74,15 +74,43 @@ settled Splash behaviour and the login module after two review rounds.
 - **Mobile article comments de-card.** Below 768px `#comments-section` drops
   the desktop card chrome (no background/border/radius/padding, 2.5rem top
   margin) so comments align with the article text; the header bottom divider
-  and composer top divider stay, the chat bubbles are unchanged, and the
-  600px inner scroll box is disabled so the page scrolls naturally. Desktop
-  keeps the card and bounded scroll.
+  and composer top divider stay, the chat bubbles are unchanged. The 600px
+  inner scroll box is **kept** as a responsive `min(60svh, 600px)` viewport
+  (ADR-0054): a full-height list defeated the virtualizer and continuously
+  loaded older comment pages. Desktop keeps the card and bounded scroll.
 - **Touch and platform polish.** Targets ≥44px, `:active` press feedback,
   `-webkit-tap-highlight-color: transparent`, tab links prefetch on
   `data-astro-prefetch="tap"`, `viewport-fit=cover` + `env(safe-area-inset-*)`
-  padding on the AppBar/Tabbar/content, and the desktop back-to-top button is
-  hidden below `md` so it cannot collide with the Tabbar. Desktop effects
-  (banner, 3D avatar) already mount only on desktop widths.
+  padding on the AppBar/Tabbar/content. The former standalone desktop
+  `BackToTop` has been retired; back-to-top now lives in the global
+  `ReadingTools` (ADR-0048), which renders the mobile column below `md` and the
+  desktop capsule above it. Desktop effects (banner, 3D avatar) already mount
+  only on desktop widths.
+- **Reading tools (extended by ADR-0048).** `ReadingTools` is now mounted
+  globally and adds settings + reading progress; article pages keep the
+  original mobile column below `768px`: a fixed right-edge column with
+  目录 / 评论 / 回到顶部. 目录 opens a
+  body-portal bottom sheet fed by the same `useArticleToc` hook as the desktop
+  rail (h1–h6, active highlight, 「暂无目录」 fallback); 评论 jumps to the
+  latest comment, keeping the last bubble above the docked composer (or the
+  section header when there are no comments). Article image placeholders
+  reserve their real aspect ratio, so the jump target is normally exact; a
+  300ms post-scroll correction only runs when an image still lacks a ratio and
+  shifts the layout by more than 8px. 回到顶部 appears after 400px and whenever
+  the comments are in view. The column rises above the docked composer instead
+  of fading out (ADR-0055). The AppBar hosts the shared
+  `ThemeToggle`, backed by `theme-store`, so the mobile and desktop toggles
+  never diverge.
+- **Return to reading position.** The comments jump and the TOC jump share one
+  in-memory return point (`window.__maltoseCommentReturn` broadcast through
+  `maltose:comment-return-change`, so the two islands cannot drift through
+  duplicate module bundles). Comments jumps surface it as a chip inside the
+  docked composer — the action row when logged in, beside the login button
+  when logged out — which keeps the composer height unchanged and therefore
+  does not disturb the jump target. TOC jumps use a fixed pill under the
+  AppBar (and add its height to the heading offset). The point clears on
+  return, on manual scrolling back within ±80px (after arming past 120px), or
+  on navigation; every jump overwrites the previous one.
 
 ## Consequences
 
@@ -104,9 +132,14 @@ settled Splash behaviour and the login module after two review rounds.
 - Mobile pages still ship the desktop islands' markup (SSR) but not their
   visible chrome; the feed and archive lists are the same data, so no content
   divergence exists between breakpoints.
-- `BackToTop`, desktop nav sheet and banner interactions remain desktop-only;
-  future mobile modules should extend `MobileChrome`/`MePage` rather than the
-  desktop rails.
+- The desktop nav sheet and banner interactions remain desktop-only; the
+  reading tools are now global (ADR-0048), so article and non-article pages
+  share one toolbar. Future mobile modules should extend
+  `MobileChrome`/`MePage` rather than the desktop rails.
+- **Comment pagination deferred.** The article/page comment queries still fetch
+  only the earliest 100 comments (`comments(first: 100, where: { order: ASC })`
+  in `src/api/api.ts`), so threads beyond 100 miss the newest replies. See
+  `TODO(comment-pagination)` in `src/api/api.ts`.
 
 ## Alternatives considered
 

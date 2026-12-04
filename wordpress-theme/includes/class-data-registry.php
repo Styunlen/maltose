@@ -201,6 +201,21 @@ class MaltoseDataRegistry {
             'exportable' => true,
             'label' => '评论编辑历史可见性 (comment_meta: maltose_history_visibility)',
         ]);
+        // 分页测试数据（ADR-0051）：测试页标记 + 测试评论标记，均可清理。
+        self::register([
+            'key' => 'maltose_test_page',
+            'medium' => self::MEDIUM_POST_META,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => false,
+            'label' => '分页测试页标记 (post_meta: maltose_test_page)',
+        ]);
+        self::register([
+            'key' => 'maltose_pagination_test',
+            'medium' => self::MEDIUM_COMMENT_META,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => false,
+            'label' => '分页测试评论标记 (comment_meta: maltose_pagination_test)',
+        ]);
     }
 
     public static function items(): array {

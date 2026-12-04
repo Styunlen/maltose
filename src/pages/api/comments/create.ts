@@ -123,10 +123,14 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
     // Preview cards embed commentCount too, so drop those as well (ADR-0025).
     // Site stats (TimelineStats) and homepage cards (HomePosts) carry counts.
     __internalLruCache.deleteByPrefix("GetNodeByURI:");
+    __internalLruCache.deleteByPrefix("CommentUiBundle:");
+    __internalLruCache.deleteByPrefix("ArticleBundle:");
     __internalLruCache.deleteByPrefix("PreviewByUri:");
     __internalLruCache.deleteByPrefix("TimelineStats:");
     __internalLruCache.deleteByPrefix("HomePosts:");
     __internalLruCache.deleteByPrefix("MegaQuery:");
+    __internalLruCache.deleteByPrefix("CommentGroupMeta:");
+    __internalLruCache.deleteByPrefix("BlockCommentCounts:");
 
     return new Response(JSON.stringify(data?.data?.createComment || data), {
       status: 200,

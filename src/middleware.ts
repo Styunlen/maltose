@@ -1,8 +1,14 @@
 import { defineMiddleware } from "astro/middleware";
 import { verifySessionToken, sessionToUser } from "@lib/auth/session";
 import { getProxyUrl } from "@lib/graphql-proxy";
-import { warmCache } from "@api/api";
+import { getLayoutData, warmCache } from "@api/api";
 import { logger } from "@/lib/logger";
+import {
+  buildServerTiming,
+  perfStorage,
+  perfSummary,
+  type PerfStore,
+} from "@/lib/perf/context";
 import jwt from "jsonwebtoken";
 import { createHash } from "node:crypto";
 // Warm the shared-cache once per process on the first request (production
@@ -11,7 +17,15 @@ import { createHash } from "node:crypto";
 let warmStarted = false;
 if (!import.meta.env.DEV && !warmStarted) {
   warmStarted = true;
-  warmCache().catch((err) => logger.error({ err }, "warmCache failed"));
+  const warmStartedAt = performance.now();
+  warmCache()
+    .then(() =>
+      logger.info(
+        { event: "cache.warm", ms: Math.round(performance.now() - warmStartedAt) },
+        "cache warmed",
+      ),
+    )
+    .catch((err) => logger.error({ err }, "warmCache failed"));
 }
 // WPGraphQL JWT carries the user id as a string; normalize to a number for
 // consistent comparison against numeric databaseId fields.
@@ -82,114 +96,231 @@ function applyNewToken(
   }
 }
 
+const STATIC_OR_API_RE =
+  /\.(?:css|js|mjs|json|ico|png|jpe?g|gif|svg|webp|avif|woff2?|ttf|eot|map|xml|txt|webmanifest)$/i;
+
+const SLOW_QUERY_MS = Number(process.env.PERF_SLOW_MS) || 500;
+const SLOW_PAGE_MS = Number(process.env.PERF_PAGE_SLOW_MS) || 1000;
+
 export const onRequest = defineMiddleware(async (context, next) => {
-  const sessionCookie = context.cookies.get("session")?.value;
+  const pathname = context.url.pathname;
+  const isPageRequest =
+    !pathname.startsWith("/api/") &&
+    !pathname.startsWith("/_astro/") &&
+    !pathname.startsWith("/_image") &&
+    !STATIC_OR_API_RE.test(pathname);
+  const bufferForPerf =
+    isPageRequest && context.url.searchParams.get("perf") === "buffer";
+  const store: PerfStore = {
+    route: pathname,
+    startedAt: performance.now(),
+    queries: [],
+  };
 
-  if (sessionCookie) {
-    const session = verifySessionToken(sessionCookie);
-    if (session) {
-      context.locals.user = sessionToUser(session);
-    } else {
-      context.cookies.delete("session", { path: "/" });
+  return perfStorage.run(store, async () => {
+    // ArticleBundle/HomeBundle pages provide layout in the same SSR query;
+    // starting a second LayoutBundle here would duplicate a WP request.
+    const usesPageBundle =
+      (pathname.startsWith("/archives/post-") && pathname.endsWith(".html")) ||
+      pathname === "/" ||
+      pathname === "/index.html" ||
+      pathname.startsWith("/page/");
+    if (isPageRequest && !usesPageBundle) {
+      // Start site chrome immediately; MainLayout awaits it after the page's
+      // own data queries, so the two groups overlap instead of serializing.
+      context.locals.layoutDataPromise = getLayoutData();
     }
-  }
 
-  // WP JWT: decode, check expiry, auto-refresh if needed
-  const wpToken = context.cookies.get("wp_token")?.value || null;
-  const wpRefreshToken = context.cookies.get("wp_refresh")?.value || null;
-  context.locals.wpToken = wpToken;
+    let logged = false;
+    const logSummary = () => {
+      if (logged) return;
+      logged = true;
+      const total = performance.now() - store.startedAt;
+      const summary = perfSummary(store, total);
+      const slow =
+        summary.ms >= SLOW_PAGE_MS ||
+        store.queries.some((q) => q.durationMs >= SLOW_QUERY_MS);
+      if (slow) {
+        logger.warn({ event: "ssr.perf", ...summary }, "slow page render");
+      } else {
+        logger.debug({ event: "ssr.perf", ...summary }, "page render");
+      }
+    };
 
-  // If wp_token is missing but wp_refresh exists, try to refresh
-  if (!wpToken && wpRefreshToken) {
-    logger.debug("[token] wp_token missing, wp_refresh exists, attempting silent refresh");
-    const newToken = await refreshTokenFor(wpRefreshToken);
-    if (newToken) {
-      applyNewToken(context, newToken);
-      return next();
-    }
-    // Silent refresh failed — drop the stale refresh token.
-    context.cookies.delete("wp_refresh", { path: "/" });
-    context.locals.wpUserId = null;
-    return next();
-  }
+    const finalize = async (response: Response): Promise<Response> => {
+      if (!isPageRequest) return response;
 
-  if (wpToken) {
-    try {
-      const decoded = jwt.decode(wpToken) as any;
-      const exp = decoded?.exp || 0;
-      const now = Date.now();
-      const expMs = exp * 1000;
-      // WPGraphQL authToken may carry NO `exp` claim (payload is
-      // { data: { user: { id } } }). exp===0 means we can't judge staleness →
-      // treat as NOT expired and rely on the refresh fallback / WP 401s.
-      const expired = exp !== 0 && expMs <= now;
-      // Only refresh when truly near expiry (30s) or expired. WP tokens live
-      // ~5 min; a 1h window would refresh on every single request (ADR-0012).
-      const expiringSoon = exp !== 0 && !expired && expMs - now < 30 * 1000;
-      logger.debug(
-        { expired, expMs: new Date(expMs).toISOString(), now: new Date(now).toISOString() },
-        "[token] expiry state",
-      );
-
-      // Try refresh if expired or expiring soon
-      if ((expired || expiringSoon) && context.cookies.get("wp_refresh")?.value) {
-        const refreshToken = context.cookies.get("wp_refresh")!.value;
-        logger.debug({ length: refreshToken.length }, "[token] attempting refresh");
-        const newToken = await refreshTokenFor(refreshToken);
-        logger.debug({ hasNewToken: !!newToken }, "[token] refresh done");
-        if (newToken) {
-          applyNewToken(context, newToken);
-          return next();
+      // Synthetic probe mode: buffer the whole stream, then emit a complete
+      // Server-Timing header and log. Normal visitors keep streaming and get a
+      // header covering only the queries finished before the first byte; the
+      // stream-end log still records the rest.
+      if (bufferForPerf && response.body) {
+        const text = await response.text();
+        const total = performance.now() - store.startedAt;
+        const headers = new Headers(response.headers);
+        try {
+          headers.set("Server-Timing", buildServerTiming(store, total));
+        } catch {
+          // ignore immutable headers
         }
-        // Refresh failed (e.g. token revoked) — drop the stale refresh token
-        // so we don't retry a doomed refresh on every request.
-        logger.debug("[token] refresh returned no token, clearing wp_refresh");
-        context.cookies.delete("wp_refresh", { path: "/" });
+        logSummary();
+        return new Response(text, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
       }
 
-      // If token is expired and refresh failed or no refresh token, clear it
-      if (expired) {
-        context.cookies.delete("wp_token", { path: "/" });
+      // The header is written before the body streams, so it can only contain
+      // the queries that finished before the first byte. The log below runs at
+      // stream end and therefore captures comments/sections rendered later.
+      const headerTotal = performance.now() - store.startedAt;
+      try {
+        response.headers.set(
+          "Server-Timing",
+          buildServerTiming(store, headerTotal),
+        );
+      } catch {
+        // Static/immutable responses may reject header mutation.
+      }
+
+      if (!response.body) {
+        logSummary();
+        return response;
+      }
+      try {
+        const [clientBody, measuredBody] = response.body.tee();
+        measuredBody
+          .pipeTo(
+            new WritableStream({
+              close: logSummary,
+              abort: logSummary,
+            }),
+          )
+          .catch(() => logSummary());
+        return new Response(clientBody, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
+      } catch {
+        logSummary();
+        return response;
+      }
+    };
+
+    const sessionCookie = context.cookies.get("session")?.value;
+
+    if (sessionCookie) {
+      const session = verifySessionToken(sessionCookie);
+      if (session) {
+        context.locals.user = sessionToUser(session);
+      } else {
+        context.cookies.delete("session", { path: "/" });
+      }
+    }
+
+    // WP JWT: decode, check expiry, auto-refresh if needed
+    const wpToken = context.cookies.get("wp_token")?.value || null;
+    const wpRefreshToken = context.cookies.get("wp_refresh")?.value || null;
+    context.locals.wpToken = wpToken;
+    let tokenHandled = false;
+
+    // If wp_token is missing but wp_refresh exists, try to refresh
+    if (!wpToken && wpRefreshToken) {
+      logger.debug("[token] wp_token missing, wp_refresh exists, attempting silent refresh");
+      const newToken = await refreshTokenFor(wpRefreshToken);
+      if (newToken) {
+        applyNewToken(context, newToken);
+        tokenHandled = true;
+      } else {
+        // Silent refresh failed — drop the stale refresh token.
         context.cookies.delete("wp_refresh", { path: "/" });
+        context.locals.wpUserId = null;
+      }
+    }
+
+    if (!tokenHandled && wpToken) {
+      try {
+        const decoded = jwt.decode(wpToken) as any;
+        const exp = decoded?.exp || 0;
+        const now = Date.now();
+        const expMs = exp * 1000;
+        // WPGraphQL authToken may carry NO `exp` claim (payload is
+        // { data: { user: { id } } }). exp===0 means we can't judge staleness →
+        // treat as NOT expired and rely on the refresh fallback / WP 401s.
+        const expired = exp !== 0 && expMs <= now;
+        // Only refresh when truly near expiry (30s) or expired. WP tokens live
+        // ~5 min; a 1h window would refresh on every single request (ADR-0012).
+        const expiringSoon = exp !== 0 && !expired && expMs - now < 30 * 1000;
+        logger.debug(
+          { expired, expMs: new Date(expMs).toISOString(), now: new Date(now).toISOString() },
+          "[token] expiry state",
+        );
+
+        // Try refresh if expired or expiring soon
+        if ((expired || expiringSoon) && context.cookies.get("wp_refresh")?.value) {
+          const refreshToken = context.cookies.get("wp_refresh")!.value;
+          logger.debug({ length: refreshToken.length }, "[token] attempting refresh");
+          const newToken = await refreshTokenFor(refreshToken);
+          logger.debug({ hasNewToken: !!newToken }, "[token] refresh done");
+          if (newToken) {
+            applyNewToken(context, newToken);
+            tokenHandled = true;
+          } else {
+            // Refresh failed (e.g. token revoked) — drop the stale refresh token
+            // so we don't retry a doomed refresh on every request.
+            logger.debug("[token] refresh returned no token, clearing wp_refresh");
+            context.cookies.delete("wp_refresh", { path: "/" });
+          }
+        }
+
+        if (!tokenHandled) {
+          // If token is expired and refresh failed or no refresh token, clear it
+          if (expired) {
+            context.cookies.delete("wp_token", { path: "/" });
+            context.cookies.delete("wp_refresh", { path: "/" });
+            context.locals.wpToken = null;
+            context.locals.wpUserId = null;
+          } else {
+            context.locals.wpUserId = normalizeUserId(decoded?.data?.user?.id);
+          }
+        }
+      } catch {
+        context.cookies.delete("wp_token", { path: "/" });
         context.locals.wpToken = null;
         context.locals.wpUserId = null;
-      } else {
-        context.locals.wpUserId = normalizeUserId(decoded?.data?.user?.id);
       }
-    } catch {
-      context.cookies.delete("wp_token", { path: "/" });
-      context.locals.wpToken = null;
+    } else if (!tokenHandled) {
       context.locals.wpUserId = null;
     }
-  } else {
-    context.locals.wpUserId = null;
-  }
 
-  // 幽灵登录态（ADR-0012 回归修复）：session 有效（UI 显示已登录）但 WP
-  // 凭据最终无效（token 缺失 / 过期 / 刷新失败 → wpUserId 为空）。此时
-  // 发评论/编辑全部 401，UI 却保持登录。清除 session 并重定向回当前页
-  // 带 auth_error，让 AuthErrorToast 提示重新登录。只对页面请求生效。
-  if (
-    context.locals.user &&
-    context.locals.wpUserId === null &&
-    !context.url.pathname.startsWith("/api/") &&
-    !context.url.pathname.startsWith("/_astro/") &&
-    !context.url.pathname.startsWith("/@") &&
-    !/\.(css|js|mjs|json|ico|png|jpg|jpeg|gif|svg|webp|avif|woff2?|ttf|eot|map)$/.test(
-      context.url.pathname,
-    )
-  ) {
-    logger.debug("[token] ghost session: wp token ineffective, prompting re-login");
-    context.cookies.delete("session", { path: "/" });
-    context.locals.user = undefined;
-    const url = new URL(context.url);
-    url.searchParams.set(
-      "auth_error",
-      "登录已失效，请重新登录",
-    );
-    url.searchParams.set("auth_hint", "登录状态已过期，请重新登录后继续操作");
-    return context.redirect(url.toString());
-  }
+    // 幽灵登录态（ADR-0012 回归修复）：session 有效（UI 显示已登录）但 WP
+    // 凭据最终无效（token 缺失 / 过期 / 刷新失败 → wpUserId 为空）。此时
+    // 发评论/编辑全部 401，UI 却保持登录。清除 session 并重定向回当前页
+    // 带 auth_error，让 AuthErrorToast 提示重新登录。只对页面请求生效。
+    if (
+      context.locals.user &&
+      context.locals.wpUserId === null &&
+      !context.url.pathname.startsWith("/api/") &&
+      !context.url.pathname.startsWith("/_astro/") &&
+      !context.url.pathname.startsWith("/@") &&
+      !/\.(css|js|mjs|json|ico|png|jpg|jpeg|gif|svg|webp|avif|woff2?|ttf|eot|map)$/.test(
+        context.url.pathname,
+      )
+    ) {
+      logger.debug("[token] ghost session: wp token ineffective, prompting re-login");
+      context.cookies.delete("session", { path: "/" });
+      context.locals.user = undefined;
+      const url = new URL(context.url);
+      url.searchParams.set(
+        "auth_error",
+        "登录已失效，请重新登录",
+      );
+      url.searchParams.set("auth_hint", "登录状态已过期，请重新登录后继续操作");
+      return finalize(context.redirect(url.toString()));
+    }
 
-  return next();
+    return finalize(await next());
+  });
 });

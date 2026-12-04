@@ -225,6 +225,22 @@ export default function HoverPreviewProvider() {
     return () => cancelAnimationFrame(raf);
   }, [card]);
 
+  // The preview is `position: fixed` at the link's viewport rect; any page
+  // scroll must dismiss it or it would float detached. Attach the capture
+  // listener only while a card is actually visible, so normal scrolling does
+  // not pay for this handler on every Lenis frame.
+  React.useEffect(() => {
+    if (!card) return;
+    const dismiss = () => {
+      seqRef.current += 1;
+      setCard(null);
+      setPos(null);
+      setVisible(false);
+    };
+    document.addEventListener("scroll", dismiss, true);
+    return () => document.removeEventListener("scroll", dismiss, true);
+  }, [card]);
+
   // 文档级事件委托
   React.useEffect(() => {
     if (!configLoaded || !config.enabled) return;
@@ -305,18 +321,15 @@ export default function HoverPreviewProvider() {
       }
     };
 
-    const onScroll = () => close();
     const onResize = () => close();
 
     document.addEventListener("mouseover", onMouseOver);
     document.addEventListener("mouseout", onMouseOut);
-    document.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onResize);
     return () => {
       clearTimer();
       document.removeEventListener("mouseover", onMouseOver);
       document.removeEventListener("mouseout", onMouseOut);
-      document.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResize);
     };
   }, [configLoaded, config.enabled, config.delay]);

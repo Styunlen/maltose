@@ -245,6 +245,14 @@ const hasHiddenTags = hiddenTags.length > 0;
     animation: shimmer 1.6s ease-in-out infinite;
   }
 
+  /* Off-screen cards pause their shimmer (see the observer at the bottom of
+     this file). Chromium keeps CSS animations ticking under
+     `content-visibility: auto`, so animation-play-state is the only thing that
+     actually parks the main-thread gradient repaint. */
+  .card-image-wrap.skeleton-shimmer.shimmer-paused {
+    animation-play-state: paused !important;
+  }
+
   .card-image {
     display: block;
     width: 100%;
@@ -594,3 +602,42 @@ const hasHiddenTags = hiddenTags.length > 0;
     }
   }
 </style>
+
+<script>
+  // Pause the shimmer gradient on cards that are off-screen: a background
+  // position animation repaints on the main thread, and on the home feed most
+  // cards sit far below a tall hero. Chromium's `content-visibility: auto` skips
+  // painting but keeps the animation ticking (verified: 10/10 animations stay
+  // `running`, TaskDuration only drops ~25%), whereas pausing play-state takes
+  // the idle cost to ~0. Re-observes after ClientRouter swaps the page.
+  const SHIMMER_PAUSED = "shimmer-paused";
+  let shimmerObserver: IntersectionObserver | null = null;
+
+  function observeShimmer() {
+    shimmerObserver?.disconnect();
+    const wraps = document.querySelectorAll<HTMLElement>(
+      ".post-card .card-image-wrap.skeleton-shimmer",
+    );
+    if (!wraps.length) return;
+    shimmerObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          entry.target.classList.toggle(
+            SHIMMER_PAUSED,
+            !entry.isIntersecting,
+          );
+        }
+      },
+      // Resume slightly before a card enters the viewport so its placeholder is
+      // already shimmering, not frozen, when it appears.
+      { rootMargin: "200px 0px" },
+    );
+    wraps.forEach((wrap) => {
+      wrap.classList.add(SHIMMER_PAUSED);
+      shimmerObserver?.observe(wrap);
+    });
+  }
+
+  observeShimmer();
+  document.addEventListener("astro:page-load", observeShimmer);
+</script>

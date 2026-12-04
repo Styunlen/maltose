@@ -6,6 +6,24 @@ import type Lenis from "lenis";
  * fall back to native scrolling when Lenis is absent (reduced motion).
  */
 
+/**
+ * The smooth-scroll controller runs Lenis with `autoRaf: false` and only
+ * animates while its own loop is awake, so programmatic scrolls must wake it
+ * first. The controller registers its kicker at init; the `null` default keeps
+ * this module free of a runtime import from `src/scripts/smooth-scroll.ts`.
+ */
+let kicker: (() => void) | null = null;
+
+/** @internal Called by `src/scripts/smooth-scroll.ts` when the instance changes. */
+export function registerLenisKicker(kick: (() => void) | null): void {
+  kicker = kick;
+}
+
+/** Wake the on-demand Lenis frame loop, if a Lenis instance is alive. */
+export function kickLenisRaf(): void {
+  kicker?.();
+}
+
 function getLenis(): Lenis | null {
   return window.__lenis ?? null;
 }
@@ -17,17 +35,29 @@ function prefersReducedMotion(): boolean {
 /** Scroll the document to `top`, optionally jumping instantly. */
 export function scrollToY(
   top: number,
-  options: { immediate?: boolean } = {},
+  options: {
+    immediate?: boolean;
+    duration?: number;
+    onComplete?: () => void;
+  } = {},
 ): void {
   const lenis = getLenis();
   if (lenis) {
-    lenis.scrollTo(top, { immediate: options.immediate === true });
+    kickLenisRaf();
+    lenis.scrollTo(top, {
+      immediate: options.immediate === true,
+      duration: options.duration,
+      onComplete: options.onComplete,
+    });
     return;
   }
   window.scrollTo({
     top,
     behavior: options.immediate || prefersReducedMotion() ? "auto" : "smooth",
   });
+  if (options.onComplete) {
+    window.setTimeout(options.onComplete, 800);
+  }
 }
 
 /** Scroll the document back to the top. */

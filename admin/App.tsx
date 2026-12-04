@@ -3,6 +3,7 @@ import {
   Archive,
   ChartColumnBig,
   Database,
+  FlaskConical,
   Megaphone,
   MonitorCog,
   MoonStar,
@@ -18,6 +19,7 @@ import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { DataPage } from "./pages/DataPage";
 import { UninstallPage } from "./pages/UninstallPage";
 import { OrphansPage } from "./pages/OrphansPage";
+import { TestDataPage } from "./pages/TestDataPage";
 import { cn } from "@/lib/utils";
 
 const NAV_GROUPS = [
@@ -26,6 +28,7 @@ const NAV_GROUPS = [
   { id: "site-config", label: "站点配置", icon: ChartColumnBig },
   { id: "announcements", label: "公告", icon: Megaphone },
   { id: "data", label: "数据管理", icon: Database },
+  { id: "test-data", label: "测试数据", icon: FlaskConical },
   { id: "uninstall", label: "卸载向导", icon: Archive },
   { id: "orphans", label: "悬空评论", icon: Orbit },
 ] as const;
@@ -134,6 +137,7 @@ export function App() {
         {active === "site-config" && <SiteConfigPage />}
         {active === "announcements" && <AnnouncementsPage />}
         {active === "data" && <DataPage />}
+          {active === "test-data" && <TestDataPage />}
         {active === "uninstall" && <UninstallPage />}
         {active === "orphans" && <OrphansPage />}
       </main>

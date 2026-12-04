@@ -34,6 +34,8 @@ type DottedGlowBackgroundProps = {
   speedMax?: number;
   /** global speed multiplier for all dots */
   speedScale?: number;
+  /** stop scheduling frames but keep the last painted canvas frame */
+  paused?: boolean;
 };
 
 /**
@@ -59,9 +61,12 @@ export const DottedGlowBackground = ({
   speedMin = 0.4,
   speedMax = 1.3,
   speedScale = 1,
+  paused = false,
 }: DottedGlowBackgroundProps) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const pausedRef = useRef(paused);
+  const resumeRef = useRef<(() => void) | null>(null);
   const [resolvedColor, setResolvedColor] = useState<string>(color);
   const [resolvedGlowColor, setResolvedGlowColor] = useState<string>(glowColor);
 
@@ -160,7 +165,10 @@ export const DottedGlowBackground = ({
     let stopped = false;
     let isVisible = true;
 
-    const dpr = 1; // soft glow dots: one canvas pixel per CSS px is plenty
+    // Half-resolution backing store: these are soft glow dots, so the canvas
+    // only needs ~0.5 device pixel per CSS px. CSS size is unchanged; the
+    // context is scaled so all dot coordinates stay in CSS px.
+    const RENDER_SCALE = 0.5;
     const glowBlur = 6;
     const spriteSize = (radius + glowBlur) * 2;
     let width = 1;
@@ -168,13 +176,14 @@ export const DottedGlowBackground = ({
     let sprite: HTMLCanvasElement | null = null;
 
     const buildSprite = () => {
-      const size = Math.max(2, Math.ceil(spriteSize * dpr));
+      // Full-resolution sprite, downsampled by the 0.5 canvas transform on draw
+      // so the dots keep their visual size but cost a quarter of the pixels.
+      const size = Math.max(2, Math.ceil(spriteSize));
       const c = document.createElement("canvas");
       c.width = size;
       c.height = size;
       const g = c.getContext("2d");
       if (!g) return null;
-      g.scale(dpr, dpr);
       const center = spriteSize / 2;
       const glow = g.createRadialGradient(
         center,
@@ -203,11 +212,11 @@ export const DottedGlowBackground = ({
       const rect = container.getBoundingClientRect();
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
-      el.width = Math.floor(width * dpr);
-      el.height = Math.floor(height * dpr);
+      el.width = Math.floor(width * RENDER_SCALE);
+      el.height = Math.floor(height * RENDER_SCALE);
       el.style.width = `${Math.floor(width)}px`;
       el.style.height = `${Math.floor(height)}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
       sprite = buildSprite();
     };
 
@@ -243,7 +252,7 @@ export const DottedGlowBackground = ({
 
     regenDots();
 
-    const FRAME_MS = 1000 / 15;
+    const FRAME_MS = 1000 / 12; // 12fps is plenty for a slow ambient glow
     let lastFrame = 0;
     const backdrop = container.closest<HTMLElement>("[data-brand-backdrop]");
 
@@ -292,7 +301,7 @@ export const DottedGlowBackground = ({
 
     const loop = (now: number) => {
       raf = 0;
-      if (stopped || !isVisible || document.hidden) return;
+      if (stopped || pausedRef.current || !isVisible || document.hidden) return;
       if (backdrop && backdrop.dataset.state === "hidden") return;
       if (now - lastFrame < FRAME_MS) {
         raf = requestAnimationFrame(loop);
@@ -304,7 +313,8 @@ export const DottedGlowBackground = ({
     };
 
     const schedule = () => {
-      if (stopped || raf || !isVisible || document.hidden) return;
+      if (stopped || pausedRef.current || raf || !isVisible || document.hidden)
+        return;
       if (backdrop && backdrop.dataset.state === "hidden") return;
       raf = requestAnimationFrame(loop);
     };
@@ -312,7 +322,10 @@ export const DottedGlowBackground = ({
     const handleResize = () => {
       resize();
       regenThrottled();
-      schedule();
+      // Resizing reallocates (and clears) the backing store: repaint one frame
+      // so a paused canvas still shows the dots instead of going blank.
+      if (pausedRef.current) draw(performance.now());
+      else schedule();
     };
 
     const observer = new IntersectionObserver(
@@ -341,10 +354,12 @@ export const DottedGlowBackground = ({
     }
 
     window.addEventListener("resize", handleResize);
+    resumeRef.current = schedule;
     schedule();
 
     return () => {
       stopped = true;
+      resumeRef.current = null;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", handleResize);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -363,6 +378,13 @@ export const DottedGlowBackground = ({
     speedMax,
     speedScale,
   ]);
+
+  // `paused` is handled through a ref so toggling it never tears down the
+  // canvas (which would clear the last frame) — it just parks/resumes the loop.
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) resumeRef.current?.();
+  }, [paused]);
 
   return (
     <div

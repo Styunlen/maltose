@@ -75,6 +75,14 @@ paragraphs p50=43 chars, **p75=75**, p90=112; list items p50=36, p75=66, p90=90.
   spinner SVG + fade-in on load. Add CSS rules for `img.react-lazy-img`
   (currently none). `LazyImage.tsx` gains an `onLoad`-driven state
   (today it only tracks in-viewport, no transition).
+- **Reserve the real aspect ratio**: placeholders must not change height when
+  the image arrives. `LazyImage` takes the block `width`/`height` when present,
+  otherwise parses the WordPress resize suffix (`image-1024x683.jpg`), and
+  falls back to a 3:2 placeholder box. The shrink-to-fit `<figure>` is pinned
+  to the content width while the placeholder is showing. Without this, two
+  1024×683 images in one article shrank ~592px on load and moved the comment
+  section by 500–770px, which made programmatic “jump to latest comment”
+  scrolls need an abrupt correction.
 - **No backend changes**: no low-quality placeholder thumbnails from WP.
 
 ### 3. Theme data management — unified registry, layered storage

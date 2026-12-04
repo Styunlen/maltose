@@ -6,7 +6,7 @@ import { sanitizeHtml } from "@/lib/sanitize";
 
 export default function CoreImage({ block, className }: BlockRendererProps) {
   const imageBlock = block as ImageBlock;
-  const { url, alt, caption, href, width, height, sizeSlug } =
+  const { url, alt, caption, href, width, height, sizeSlug, id } =
     imageBlock.attributes;
 
   const imgClass = className;
@@ -18,6 +18,7 @@ export default function CoreImage({ block, className }: BlockRendererProps) {
       width={width}
       height={height}
       className="react-lazy-img"
+      data-attachment-id={id ?? undefined}
     />
   );
 
@@ -63,6 +64,7 @@ CoreImage.fragments = {
         width
         height
         sizeSlug
+        id
       }
     }
   `,

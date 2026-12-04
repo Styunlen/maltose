@@ -6,6 +6,7 @@ import {
   switchTarget,
   type LastDir,
 } from "../lib/banner-snap";
+import { kickLenisRaf } from "../lib/scroll";
 import type { VirtualScrollData } from "lenis";
 
 /** Duration (s) of a full-screen completion — matches the site-wide Lenis feel. */
@@ -158,6 +159,7 @@ function completeTo(target: number, explicitDuration?: number): void {
     },
     duration * 1000 + 250,
   );
+  kickLenisRaf();
   lenis.scrollTo(target, {
     duration,
     ...(easing ? { easing } : {}),

@@ -28,7 +28,7 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
+  --radius-sm: max(0px, calc(var(--radius) - 4px));
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
@@ -120,10 +120,10 @@
   --amber-700: oklch(0.460 0.109 78);
 
   --primary-color: #00f0a0;
-  --primary-color-10: #00f0a01a;
-  --primary-color-25: #00f0a040;
-  --primary-color-40: #00f0a066;
-  --primary-color-60: #00f0a099;
+  --primary-color-10: color-mix(in oklch, var(--primary-color) 10%, transparent);
+  --primary-color-25: color-mix(in oklch, var(--primary-color) 25%, transparent);
+  --primary-color-40: color-mix(in oklch, var(--primary-color) 40%, transparent);
+  --primary-color-60: color-mix(in oklch, var(--primary-color) 60%, transparent);
 
   --base-color-primarybg: #ffffff;
   --base-color-secondbg: #f8f9fa;
@@ -194,10 +194,10 @@
 
 :root.dark {
   --primary-color: #00f0a0;
-  --primary-color-10: #00f0a01a;
-  --primary-color-25: #00f0a040;
-  --primary-color-40: #00f0a066;
-  --primary-color-60: #00f0a099;
+  --primary-color-10: color-mix(in oklch, var(--primary-color) 10%, transparent);
+  --primary-color-25: color-mix(in oklch, var(--primary-color) 25%, transparent);
+  --primary-color-40: color-mix(in oklch, var(--primary-color) 40%, transparent);
+  --primary-color-60: color-mix(in oklch, var(--primary-color) 60%, transparent);
   --base-color-primarybg: #232424;
   --base-color-secondbg: #1f2020;
   --base-color-tertiarybg: #1a1b1b;
@@ -211,7 +211,7 @@
   --base-color-lightgrey: #ffffff0a;
   --base-color-deepgrey: #ffffff0a;
   --base-color-black: #d6d8d8;
-  --base-color-blackbtn: #ffffff26;
+  --base-color-blackbtn: #000000;
   --base-color-blackboth: #000000;
   --base-color-black-4: #ffffff0a;
   --base-color-black-10: #ffffff0f;
@@ -288,6 +288,42 @@
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
 }
 
+/* ── Reader preferences (ADR-0048) ─────────────────────────────────────── */
+/* The serif stack is applied to body only: display headings keep Space
+ * Grotesk and code keeps JetBrains Mono. System serifs render immediately;
+ * Noto Serif SC is injected only when the reader selects serif. */
+html[data-reading-font="serif"] body {
+  font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun",
+    "Source Han Serif SC", Georgia, serif;
+}
+
+/* Grayscale is the only filter that must affect the whole document (main-site
+ * parity). Sunset/darken are rendered as fixed overlays by ReadingTools. */
+html[data-reading-filter="grayscale"] {
+  filter: grayscale(1);
+}
+
+/* Safari: a root filter can break backdrop-filter. Solid backgrounds keep the
+ * fixed chrome legible while a filter is active. */
+html[data-reading-filter="grayscale"] header[data-header-state],
+html[data-reading-filter="grayscale"] .comments-composer-dock.is-docked,
+html[data-reading-filter="grayscale"] .mobile-return-toc {
+  backdrop-filter: none;
+}
+
+/* Deep card surfaces for the "阴影" preference. Scoped to card-like surfaces
+ * instead of rewriting every Tailwind shadow utility. */
+html[data-reading-shadow="deep"] {
+  --reading-surface-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.16),
+    0 2px 8px rgba(0, 0, 0, 0.08);
+}
+html[data-reading-shadow="deep"] .bg-card,
+html[data-reading-shadow="deep"] article.post-content .wp-block-image figure,
+html[data-reading-shadow="deep"] .related-card {
+  box-shadow: var(--reading-surface-shadow);
+}
+
 @layer anime {
   /* Smooth scroll is opt-in per navigation (see MainLayout astro:page-load
      handler). A global `scroll-behavior: smooth` would fight ClientRouter's
@@ -331,7 +367,7 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
-    border-radius: calc(var(--radius) - 4px);
+    border-radius: max(0px, calc(var(--radius) - 4px));
   }
 
   /* Keyframe Animations */
@@ -398,7 +434,7 @@
 
   code {
     background-color: var(--muted);
-    border-radius: calc(var(--radius) - 8px);
+    border-radius: max(0px, calc(var(--radius) - 8px));
     padding: 0.2em 0.4em;
     font-size: 0.875em;
   }

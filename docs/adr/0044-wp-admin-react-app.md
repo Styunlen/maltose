@@ -48,11 +48,14 @@ WP theme is synced separately); the active theme is a **child theme**
 - **Feature set**: 常规（签名/调试/建站日期）、阅读增强（悬浮预览 6 项）、
   站点配置（社交链接动态行 + 博主多选）、公告（列表 + 内嵌 HTML 编辑器 +
   置顶/草稿/发布）、数据管理（预览/导出/导入/清理/段落锚定迁移）、
-  卸载向导（四模式 + 备份下载）、悬空评论（只读总览 + 文章内重绑跳转）。
-- **Legacy pages removed**: the three `add_options_page` registrations
-  (settings/uninstall/orphans) are gone; their `admin_post` handlers and
-  sanitizers stay registered as compatibility fallbacks, and the
-  switch-theme notice now points at the new app.
+  卸载向导（四模式 + 备份下载）、悬空评论（只读总览 + 文章内重绑跳转）、
+  迁移与版本（注册表状态 + 幂等执行）、测试数据（/分页测试 生成/清理）。
+- **Legacy admin code removed**: the three `add_options_page` registrations,
+  the PHP render methods and their `admin_post` handlers are deleted; the
+  React app + `maltose/v1` REST is the only admin channel. The sanitizers
+  remain because REST writes reuse them, and the switch-theme notice points
+  at the new app. Test data and the migration registry are managed from the
+  React app.
 
 ## Consequences
 

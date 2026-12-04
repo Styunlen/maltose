@@ -10,10 +10,30 @@ import {
   type EditScope,
 } from "@/stores/comment-ui-store";
 import {
+  applyAuthoritativeCounts,
+  applyFetchedCounts,
   buildCommentMap,
+  countMapsFromRows,
+  type CommentCountMaps,
   type FlatComment,
 } from "@/components/comment/types";
-import CommentDiscussion from "@/components/comment/CommentDiscussion";
+import {
+  COMMENT_BY_ID_QUERY,
+  COMMENT_CHILDREN_QUERY,
+  mergeCommentLists,
+  normalizeCommentNodes,
+  requestCommentGraphQL,
+} from "@/components/comment/comment-fetch";
+import { loadCommentSubtree } from "@/components/comment/comment-subtree";
+import {
+  hydratePageComments,
+  refreshPageComments,
+} from "@/stores/page-data-store";
+import {
+  VirtualCommentList,
+  type VirtualCommentListHandle,
+} from "@/components/comment/VirtualCommentList";
+import CommentComposerGate from "@/components/comment/CommentComposerGate";
 import { CommentUiProvider } from "@/components/comment/CommentUiContext";
 import { ReplyPopupModal } from "@/components/comment/ReplyPopupModal";
 import {
@@ -22,20 +42,36 @@ import {
   openCommentDiscussion,
   refreshCommentDiscussion,
 } from "@/stores/comment-ui-store";
-import { CommentComposer } from "@/components/comment/Composer";
 import { CommentTooltipProvider } from "@/components/comment/CommentTooltipProvider";
 // Client-side markdown rendering for dynamic comment refresh
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { scrollToElement } from "@/lib/scroll";
+import {
+  clearCommentAuthReturn,
+  peekCommentAuthReturn,
+  type CommentAuthRestore,
+} from "@/lib/comment-auth-return";
 
 interface ParagraphCommentsProps {
   comments: any[];
   postDatabaseId: number;
   postUri?: string;
-  canComment: boolean;
-  loginUrl?: string;
   currentUserId?: number | null;
+  user?: {
+    sub: string;
+    email?: string;
+    name?: string;
+    preferred_username?: string;
+  } | null;
+  commentStatus?: string;
+  groupTitle?: string;
+  groupJoinCopy?: string;
+  groupJoinLabel?: string;
+  /** Direct reply counts keyed by parent comment id. */
+  commentReplyCounts?: Map<number, number> | null;
+  /** Descendant counts keyed by comment id. */
+  commentSubtreeCounts?: Map<number, number> | null;
   siteOwnerUserIds?: number[];
   blockClientIds?: string[];
   historyPublicDefault?: boolean;
@@ -52,15 +88,27 @@ export default function ParagraphComments({
   comments: initialComments,
   postDatabaseId,
   postUri,
-  canComment,
-  loginUrl = "/login",
   currentUserId,
+  user,
+  commentStatus = "open",
+  groupTitle = "群聊",
+  groupJoinCopy,
+  groupJoinLabel,
+  commentReplyCounts,
+  commentSubtreeCounts,
   siteOwnerUserIds,
   blockClientIds = [],
   historyPublicDefault = false,
 }: ParagraphCommentsProps) {
   const [activeBlockId, setActiveBlockId] = React.useState<string | null>(null);
   const [comments, setComments] = React.useState<any[]>(initialComments);
+  React.useEffect(() => {
+    hydratePageComments({ comments: initialComments });
+  }, []);
+  const [countMaps, setCountMaps] = React.useState<CommentCountMaps>(() => ({
+    direct: commentReplyCounts ?? new Map<number, number>(),
+    subtree: commentSubtreeCounts ?? new Map<number, number>(),
+  }));
   const { editingId, scope } = useCommentEditing();
   const [rebinding, setRebinding] = React.useState<FlatComment | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<string | null>(null);
@@ -69,6 +117,22 @@ export default function ParagraphComments({
     scope: EditScope;
   } | null>(null);
   const [confirmClose, setConfirmClose] = React.useState(false);
+  // Comments for the active block are queried by `maltoseBlockClientId`
+  // (ADR-0051), so the panel is complete even when the footer window only
+  // holds the latest messages. `null` falls back to the shared list (theme
+  // not deployed yet / query failed).
+  const [remoteBlockComments, setRemoteBlockComments] = React.useState<
+    any[] | null
+  >(null);
+  const [remoteBlockCount, setRemoteBlockCount] = React.useState<
+    number | null
+  >(null);
+  const [blockQueryToken, setBlockQueryToken] = React.useState(0);
+  const authRestoreRef = React.useRef<CommentAuthRestore | null>(null);
+  const [panelInitialReply, setPanelInitialReply] = React.useState<{
+    id: number;
+    name: string;
+  } | null>(null);
 
   // Cancel any panel-scoped edit when the island unmounts so an in-progress
   // edit never leaks across pages (mirrors CommentSection's unmount cleanup).
@@ -79,67 +143,150 @@ export default function ParagraphComments({
     };
   }, []);
 
-  const commentMap = React.useMemo(() => buildCommentMap(comments), [comments]);
+  // The block query may return comments outside the shared footer window;
+  // merge them so `commentMap` can resolve panel rows and parent lookups.
+  const baseComments = React.useMemo(() => {
+    if (!remoteBlockComments) return comments;
+    const byId = new Map<number, any>(
+      comments.map((c: any) => [c.databaseId, c]),
+    );
+    for (const c of remoteBlockComments) byId.set(c.databaseId, c);
+    return [...byId.values()];
+  }, [comments, remoteBlockComments]);
+  const baseCommentsRef = React.useRef(baseComments);
+  baseCommentsRef.current = baseComments;
+
+  // On-demand parents/replies fetched by the panel (single level per click).
+  const panelExtraRef = React.useRef<any[]>([]);
+  const [panelExtra, setPanelExtra] = React.useState<any[]>([]);
+  const addPanelExtra = React.useCallback((nodes: any[]) => {
+    if (!nodes.length) return;
+    panelExtraRef.current = mergeCommentLists(panelExtraRef.current, nodes);
+    setPanelExtra(panelExtraRef.current);
+  }, []);
+
+  const mergedComments = React.useMemo(
+    () =>
+      panelExtra.length
+        ? mergeCommentLists(baseComments, panelExtra)
+        : baseComments,
+    [baseComments, panelExtra],
+  );
+
+  const commentMap = React.useMemo(
+    () => buildCommentMap(mergedComments),
+    [mergedComments],
+  );
+  /** Map over base + on-demand extras; safe to call before React re-renders. */
+  const buildPanelMap = React.useCallback(
+    () =>
+      buildCommentMap(
+        mergeCommentLists(baseCommentsRef.current, panelExtraRef.current),
+      ),
+    [],
+  );
+
+  // Plan A: reopen the paragraph panel (or a popup opened from it) after the
+  // OTP reload. Main consumes its own target and leaves this one alone.
+  React.useEffect(() => {
+    const target = peekCommentAuthReturn();
+    if (!target) return;
+    const isMine =
+      target.surface === "panel" ||
+      (target.surface === "popup" && target.originSurface === "panel");
+    if (!isMine) return;
+    authRestoreRef.current = target;
+    if (target.blockId) setActiveBlockId(target.blockId);
+  }, []);
+
+  React.useEffect(() => {
+    const target = authRestoreRef.current;
+    if (!target) return;
+    if (target.surface === "panel") {
+      if (!target.blockId) {
+        clearCommentAuthReturn();
+        authRestoreRef.current = null;
+        return;
+      }
+      setActiveBlockId(target.blockId);
+      if (target.parentId != null) {
+        setPanelInitialReply({
+          id: target.parentId,
+          name: target.replyTargetName || "回复",
+        });
+      }
+      window.setTimeout(() => {
+        const host = document.querySelector<HTMLElement>(
+          `[data-block-id="${target.blockId}"]`,
+        );
+        if (host) scrollToElement(host, { block: "center" });
+      }, 280);
+      clearCommentAuthReturn();
+      authRestoreRef.current = null;
+      return;
+    }
+    if (target.surface === "popup" && target.commentId != null) {
+      const comment = buildPanelMap().get(target.commentId);
+      if (!comment) return;
+      openCommentDiscussion(
+        comment,
+        "panel",
+        () => buildPanelMap(),
+        { replyToId: target.parentId },
+      );
+      clearCommentAuthReturn();
+      authRestoreRef.current = null;
+    }
+  }, [commentMap, buildPanelMap]);
 
   const blockComments = activeBlockId
     ? comments.filter((c) => c.blockReference?.clientId === activeBlockId)
     : [];
+  const panelComments = remoteBlockComments ?? blockComments;
 
   const flatBlockComments = React.useMemo(
     () =>
-      [...blockComments]
+      [...panelComments]
         .sort((a, b) => commentDateValue(a) - commentDateValue(b))
         .map((c) => commentMap.get(c.databaseId))
         .filter(Boolean) as FlatComment[],
-    [blockComments, commentMap],
+    [panelComments, commentMap],
   );
 
   // Two-way sync (ADR-0036 P3): when the footer CommentSection posts/rebinds,
-  // it dispatches maltose:comment-posted; re-fetch so the paragraph panel
-  // reflects the change too.
+  // it dispatches maltose:comment-posted. The shared page-data store fetches
+  // once for every island; the block panel then re-queries its own filtered
+  // slice (a different GraphQL filter, not a duplicate of the footer list).
   React.useEffect(() => {
     if (!postUri) return;
-    const onRefresh = () => {
-      fetch(`/api/graphql-proxy`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query: `query RefreshBlockComments($uri: String!) {
-            nodeByUri(uri: $uri) {
-              ... on Post { comments(first: 100, where: { order: ASC }) { nodes { id databaseId parentId parentDatabaseId content author { node { name databaseId email url avatar { url size } } } date dateGmt agentPublic agent commentGeo { country province } blockReference { clientId snippet } } } }
-              ... on Page { comments(first: 100, where: { order: ASC }) { nodes { id databaseId parentId parentDatabaseId content author { node { name databaseId email url avatar { url size } } } date dateGmt agentPublic agent commentGeo { country province } blockReference { clientId snippet } } } }
-            }
-          }`,
-          variables: { uri: postUri },
-        }),
-      })
-        .then((r) => r.json())
-        .then((d) => {
-          const nodes = d?.data?.nodeByUri?.comments?.nodes;
-          if (Array.isArray(nodes)) {
-            // Merge refresh: full field set (author/date/dateGmt/geo) so brand-new
-            // comments posted from anywhere render correctly. Existing entries
-            // keep their rich SSR fields (rendered content, rawContent); only
-            // freshly-fetched data is overlaid.
-            setComments((prev) => {
-              const byId = new Map(prev.map((c: any) => [c.databaseId, c]));
-              for (const n of nodes) {
-                const existing = byId.get(n.databaseId);
-                byId.set(n.databaseId, {
-                  ...existing,
-                  ...n,
-                  content: existing ? existing.content : n.content,
-                });
-              }
-              return [...byId.values()];
-            });
-          }
-        })
-        .catch(() => {});
+    let cancelled = false;
+    const onRefresh = async () => {
+      try {
+        const result = await refreshPageComments(postUri);
+        if (cancelled) return;
+        const maps = countMapsFromRows(result.counts);
+        setCountMaps(maps);
+        panelChildrenPageRef.current.clear();
+        panelSubtreeCompleteRef.current.clear();
+        panelExtraRef.current = applyAuthoritativeCounts(
+          panelExtraRef.current,
+          maps,
+        );
+        setRemoteBlockComments((prev) =>
+          prev ? applyAuthoritativeCounts(prev, maps) : prev,
+        );
+      } catch {
+        // Keep the previous list; the next post/delete retries.
+      }
     };
+    const onBlockRefresh = () => setBlockQueryToken((token) => token + 1);
     window.addEventListener("maltose:comment-posted", onRefresh);
-    return () =>
+    window.addEventListener("maltose:comment-posted", onBlockRefresh);
+    return () => {
+      cancelled = true;
       window.removeEventListener("maltose:comment-posted", onRefresh);
+      window.removeEventListener("maltose:comment-posted", onBlockRefresh);
+    };
   }, [postUri]);
 
   React.useEffect(() => {
@@ -153,6 +300,7 @@ export default function ParagraphComments({
       const host = trigger.closest("[data-block-id]") as HTMLElement | null;
       const blockId = host?.dataset.blockId;
       if (!blockId) return;
+      setPanelInitialReply(null);
       setActiveBlockId((prev) => (prev === blockId ? null : blockId));
     };
     document.addEventListener("click", onTriggerClick);
@@ -328,6 +476,255 @@ export default function ParagraphComments({
     });
   }, []);
 
+  // Independent block query: one panel shows every message anchored to the
+  // block, regardless of how much of the footer timeline is loaded.
+  React.useEffect(() => {
+    if (!activeBlockId || !postUri) {
+      setRemoteBlockComments(null);
+      setRemoteBlockCount(null);
+      return;
+    }
+    let cancelled = false;
+    const query = `query BlockComments($uri: String!, $clientId: String!) {
+      nodeByUri(uri: $uri) {
+        ... on Post {
+          comments(first: 100, where: { order: ASC, maltoseBlockClientId: $clientId }) {
+            nodes {
+              id databaseId parentId parentDatabaseId content replyCount subtreeCount
+              author { node { name email url avatar { url size } ... on User { databaseId } } }
+              date dateGmt agentPublic agent commentGeo { country province }
+              blockReference { clientId snippet }
+              parent { node { ... on Comment { databaseId content author { node { name } } } } }
+            }
+          }
+          blockCommentCounts { clientId count }
+        }
+        ... on Page {
+          comments(first: 100, where: { order: ASC, maltoseBlockClientId: $clientId }) {
+            nodes {
+              id databaseId parentId parentDatabaseId content replyCount subtreeCount
+              author { node { name email url avatar { url size } ... on User { databaseId } } }
+              date dateGmt agentPublic agent commentGeo { country province }
+              blockReference { clientId snippet }
+              parent { node { ... on Comment { databaseId content author { node { name } } } } }
+            }
+          }
+          blockCommentCounts { clientId count }
+        }
+      }
+    }`;
+    fetch("/api/graphql-proxy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query,
+        variables: { uri: postUri, clientId: activeBlockId },
+      }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled) return;
+        const connection = d?.data?.nodeByUri;
+        const nodes = connection?.comments?.nodes;
+        if (!Array.isArray(nodes)) {
+          setRemoteBlockComments(null);
+          setRemoteBlockCount(null);
+          return;
+        }
+        setRemoteBlockComments(
+          nodes.map((node: any) => {
+            const parentNode = node.parent?.node;
+            return {
+              ...node,
+              rawContent: node.content || "",
+              content: renderMd(node.content || ""),
+              replyCount:
+                node.replyCount ??
+                countMaps.direct.get(node.databaseId) ??
+                0,
+              subtreeCount:
+                node.subtreeCount ??
+                countMaps.subtree.get(node.databaseId) ??
+                0,
+              parent: parentNode
+                ? {
+                    node: {
+                      ...parentNode,
+                      content: renderMd(parentNode.content || ""),
+                    },
+                  }
+                : node.parent,
+            };
+          }),
+        );
+        const counts = connection?.blockCommentCounts;
+        const own = Array.isArray(counts)
+          ? counts.find((row: any) => row.clientId === activeBlockId)
+          : null;
+        setRemoteBlockCount(own?.count ?? null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Theme not deployed yet: keep filtering the shared window.
+        setRemoteBlockComments(null);
+        setRemoteBlockCount(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBlockId, postUri, renderMd, blockQueryToken, countMaps]);
+
+  const withCounts = React.useCallback(
+    (nodes: any[]) => applyFetchedCounts(nodes, countMaps),
+    [countMaps],
+  );
+
+  const panelChildrenPageRef = React.useRef<
+    Map<number, { cursor: string | null; hasMore: boolean; loaded: boolean }>
+  >(new Map());
+  const panelChildrenLoadingRef = React.useRef<Set<number>>(new Set());
+
+  const fetchPanelReplies = React.useCallback(
+    async (commentId: number, nextPage = false): Promise<void> => {
+      if (!postUri || panelChildrenLoadingRef.current.has(commentId)) return;
+      const paging = panelChildrenPageRef.current.get(commentId);
+      if (paging?.loaded && (!nextPage || !paging.hasMore)) return;
+      const current = buildPanelMap().get(commentId);
+      const expected = current?.replyCount ?? 0;
+      if (!paging) {
+        if (expected === 0 || (current && current.children.length >= expected)) {
+          panelChildrenPageRef.current.set(commentId, {
+            cursor: null,
+            hasMore: false,
+            loaded: true,
+          });
+          return;
+        }
+      }
+      panelChildrenLoadingRef.current.add(commentId);
+      try {
+        const data = await requestCommentGraphQL(COMMENT_CHILDREN_QUERY, {
+          uri: postUri,
+          parentId: commentId,
+          after: paging?.cursor ?? null,
+        });
+        const page = data?.nodeByUri?.comments;
+        if (!page) return;
+        addPanelExtra(
+          withCounts(normalizeCommentNodes(page.nodes ?? [], renderMd)),
+        );
+        panelChildrenPageRef.current.set(commentId, {
+          cursor: page.pageInfo?.endCursor ?? null,
+          hasMore: Boolean(page.pageInfo?.hasNextPage),
+          loaded: true,
+        });
+      } catch (err) {
+        console.error("Panel replies failed:", err);
+      } finally {
+        panelChildrenLoadingRef.current.delete(commentId);
+      }
+    },
+    [postUri, renderMd, addPanelExtra, withCounts, buildPanelMap],
+  );
+
+  const hasMorePanelReplies = React.useCallback(
+    (commentId: number) =>
+      panelChildrenPageRef.current.get(commentId)?.hasMore ?? false,
+    [],
+  );
+
+  const panelSubtreeCompleteRef = React.useRef<Set<number>>(new Set());
+  const panelSubtreeLoadingRef = React.useRef<Set<number>>(new Set());
+
+  const loadPanelSubtree = React.useCallback(
+    async (rootId: number, cap: number) => {
+      if (!postUri) return { complete: false, loaded: 0 };
+      if (panelSubtreeCompleteRef.current.has(rootId)) {
+        return { complete: true, loaded: 0 };
+      }
+      if (panelSubtreeLoadingRef.current.has(rootId)) {
+        return { complete: false, loaded: 0 };
+      }
+      panelSubtreeLoadingRef.current.add(rootId);
+      try {
+        const result = await loadCommentSubtree({
+          postUri,
+          rootId,
+          cap,
+          getMap: buildPanelMap,
+          normalizeNodes: (nodes) =>
+            withCounts(normalizeCommentNodes(nodes, renderMd)),
+          mergeNodes: (nodes) => addPanelExtra(nodes),
+        });
+        if (result.complete) panelSubtreeCompleteRef.current.add(rootId);
+        return result;
+      } finally {
+        panelSubtreeLoadingRef.current.delete(rootId);
+      }
+    },
+    [postUri, renderMd, withCounts, buildPanelMap, addPanelExtra],
+  );
+
+  const openPanelReplies = React.useCallback(
+    async (comment: FlatComment) => {
+      await fetchPanelReplies(comment.databaseId);
+      const map = buildPanelMap();
+      openCommentDiscussion(
+        map.get(comment.databaseId) ?? comment,
+        "panel",
+        () => buildPanelMap(),
+      );
+    },
+    [fetchPanelReplies, buildPanelMap],
+  );
+
+  /** Fetch one comment by id (single row) into the panel's extra map. */
+  const fetchPanelComment = React.useCallback(
+    async (id: number): Promise<FlatComment | null> => {
+      const existing = buildPanelMap().get(id);
+      if (existing) return existing;
+      try {
+        const data = await requestCommentGraphQL(COMMENT_BY_ID_QUERY, { id });
+        const node = data?.comment;
+        if (!node) return null;
+        addPanelExtra(withCounts(normalizeCommentNodes([node], renderMd)));
+        return buildPanelMap().get(id) ?? null;
+      } catch (err) {
+        console.error("Panel comment fetch failed:", err);
+        return null;
+      }
+    },
+    [buildPanelMap, addPanelExtra, withCounts, renderMd],
+  );
+
+  const openPanelCommentById = React.useCallback(
+    async (id: number) => {
+      const target = await fetchPanelComment(id);
+      if (target) await openPanelReplies(target);
+    },
+    [fetchPanelComment, openPanelReplies],
+  );
+
+  /** Walk up to the thread root, fetching any missing ancestors (bounded). */
+  const openPanelRootById = React.useCallback(
+    async (id: number) => {
+      let current = buildPanelMap().get(id) ?? (await fetchPanelComment(id));
+      const seen = new Set<number>();
+      for (let depth = 0; current?.parentId && depth < 20; depth += 1) {
+        const parentId = current.parentId;
+        if (seen.has(parentId)) break;
+        seen.add(parentId);
+        if (!buildPanelMap().has(parentId)) {
+          const fetched = await fetchPanelComment(parentId);
+          if (!fetched) break;
+        }
+        current = buildPanelMap().get(parentId) ?? current;
+      }
+      if (current) await openPanelReplies(current);
+    },
+    [buildPanelMap, fetchPanelComment, openPanelReplies],
+  );
+
   const onMention = React.useCallback((targetId: string) => {
     const el = document.getElementById(targetId);
     if (!el) return;
@@ -380,6 +777,7 @@ export default function ParagraphComments({
       return;
     }
     cancelRebind();
+    setPanelInitialReply(null);
     setActiveBlockId(null);
   }, [scope, editingId, cancelRebind]);
 
@@ -391,9 +789,23 @@ export default function ParagraphComments({
             key={activeBlockId}
             blockId={activeBlockId}
             comments={flatBlockComments}
+            totalCount={remoteBlockCount ?? panelComments.length}
             commentMap={commentMap}
-            canComment={canComment}
-            loginUrl={loginUrl}
+            viewer={
+              user
+                ? {
+                    databaseId: currentUserId ?? null,
+                    name: user.name || user.preferred_username || user.email,
+                    email: user.email,
+                    avatarUrl: null,
+                  }
+                : null
+            }
+            commentsOpen={commentStatus === "open"}
+            groupTitle={groupTitle}
+            groupJoinCopy={groupJoinCopy}
+            groupJoinLabel={groupJoinLabel}
+            initialReplyTarget={panelInitialReply}
             onClose={requestClosePanel}
             postDatabaseId={postDatabaseId}
             currentUserId={currentUserId}
@@ -406,6 +818,15 @@ export default function ParagraphComments({
             onEditSave={onEditSave}
             onEditCancel={cancelCommentEdit}
             onDelete={onDelete}
+            onOpenReplies={openPanelReplies}
+            onOpenCommentById={openPanelCommentById}
+            onOpenRootComment={openPanelRootById}
+            loadReplies={fetchPanelReplies}
+            loadMoreReplies={(commentId: number) =>
+              fetchPanelReplies(commentId, true)
+            }
+            loadSubtree={loadPanelSubtree}
+            hasMoreReplies={hasMorePanelReplies}
             historyPublicDefault={historyPublicDefault}
           />
         )}
@@ -466,6 +887,7 @@ export default function ParagraphComments({
               setComments((prev) =>
                 prev.filter((c: any) => c.id !== deleteTarget),
               );
+              window.dispatchEvent(new CustomEvent("maltose:comment-posted"));
             }
             setDeleteTarget(null);
           }}
@@ -478,9 +900,14 @@ export default function ParagraphComments({
 function ParagraphCommentPanel({
   blockId,
   comments,
+  totalCount,
   commentMap,
-  canComment,
-  loginUrl,
+  viewer,
+  commentsOpen,
+  groupTitle,
+  groupJoinCopy,
+  groupJoinLabel,
+  initialReplyTarget,
   onClose,
   postDatabaseId,
   currentUserId,
@@ -493,13 +920,30 @@ function ParagraphCommentPanel({
   onEditSave,
   onEditCancel,
   onDelete,
+  onOpenReplies,
+  onOpenCommentById,
+  onOpenRootComment,
+  loadReplies,
+  loadMoreReplies,
+  loadSubtree,
+  hasMoreReplies,
   historyPublicDefault = false,
 }: {
   blockId: string;
   comments: FlatComment[];
+  totalCount: number;
   commentMap: Map<number, FlatComment>;
-  canComment: boolean;
-  loginUrl: string;
+  viewer?: {
+    databaseId?: number | null;
+    name?: string | null;
+    email?: string | null;
+    avatarUrl?: string | null;
+  } | null;
+  commentsOpen: boolean;
+  groupTitle: string;
+  groupJoinCopy?: string;
+  groupJoinLabel?: string;
+  initialReplyTarget?: { id: number; name: string } | null;
   onClose: () => void;
   postDatabaseId: number;
   currentUserId?: number | null;
@@ -512,17 +956,33 @@ function ParagraphCommentPanel({
   onEditSave: (commentId: string, md: string) => void;
   onEditCancel: () => void;
   onDelete: (commentId: string) => void;
+  onOpenReplies: (comment: FlatComment) => void;
+  onOpenCommentById: (id: number) => void;
+  onOpenRootComment: (id: number) => void;
+  loadReplies: (commentId: number) => Promise<void>;
+  loadMoreReplies: (commentId: number) => Promise<void>;
+  loadSubtree: (
+    rootId: number,
+    cap: number,
+  ) => Promise<{ complete: boolean; loaded: number }>;
+  hasMoreReplies: (commentId: number) => boolean;
   historyPublicDefault?: boolean;
 }) {
   const [pos, setPos] = React.useState<{ top: number } | null>(null);
   const [replyTarget, setReplyTarget] = React.useState<{
     id: number;
     name: string;
-  } | null>(null);
+  } | null>(initialReplyTarget ?? null);
   const [blockRef, setBlockRef] = React.useState<{
     clientId: string;
     snippet: string;
   } | null>(null);
+  const [scrollElement, setScrollElement] = React.useState<HTMLDivElement | null>(
+    null,
+  );
+  const setScrollNode = React.useCallback((node: HTMLDivElement | null) => {
+    setScrollElement(node);
+  }, []);
 
   React.useEffect(() => {
     return () => {
@@ -536,7 +996,7 @@ function ParagraphCommentPanel({
     if (commentDiscussionStore.get()?.surface === "panel") {
       refreshCommentDiscussion();
     }
-  }, [comments]);
+  }, [comments, commentMap]);
 
   React.useLayoutEffect(() => {
     const host = document.querySelector<HTMLElement>(
@@ -565,15 +1025,9 @@ function ParagraphCommentPanel({
     setReplyTarget({ id, name });
   }, []);
 
-  const openReplies = React.useCallback(
-    (comment: FlatComment) => {
-      openCommentDiscussion(comment, "panel", () => commentMap);
-    },
-    [commentMap],
-  );
-
   const handleStartReply = React.useCallback(
     (comment: FlatComment) => {
+      // Preserve the real parent; WordPress only flattens at display time.
       startReply(comment.databaseId, comment.author.node.name);
     },
     [startReply],
@@ -585,9 +1039,25 @@ function ParagraphCommentPanel({
       siteOwnerUserIds,
       blockClientIds,
       historyPublicDefault,
-      openReplies,
+      viewer,
+      postDatabaseId,
+      commentsOpen,
+      groupTitle,
+      groupJoinCopy,
+      groupJoinLabel,
+      blockClientId: blockId,
+      openReplies: onOpenReplies,
+      loadReplies,
+      loadMoreReplies,
+      loadSubtree,
+      hasMoreReplies,
       startReply: handleStartReply,
       onMention,
+      onOpenParent: (id: number) => {
+        const parentId = commentMap.get(id)?.parentId;
+        if (parentId) onOpenCommentById(parentId);
+      },
+      onOpenRoot: (id: number) => onOpenRootComment(id),
       onEditRequest,
       onEditSave,
       onEditCancel,
@@ -600,9 +1070,23 @@ function ParagraphCommentPanel({
       siteOwnerUserIds,
       blockClientIds,
       historyPublicDefault,
-      openReplies,
+      viewer,
+      postDatabaseId,
+      commentsOpen,
+      groupTitle,
+      groupJoinCopy,
+      groupJoinLabel,
+      blockId,
+      onOpenReplies,
+      onOpenCommentById,
+      onOpenRootComment,
+      loadReplies,
+      loadMoreReplies,
+      loadSubtree,
+      hasMoreReplies,
       handleStartReply,
       onMention,
+      commentMap,
       onEditRequest,
       onEditSave,
       onEditCancel,
@@ -627,7 +1111,7 @@ function ParagraphCommentPanel({
         <div className="paragraph-comment-panel__head">
           <span className="paragraph-comment-panel__title">这段的评论</span>
           <span className="paragraph-comment-panel__count">
-            {comments.length}
+            {totalCount}
           </span>
           <button
             type="button"
@@ -654,29 +1138,48 @@ function ParagraphCommentPanel({
             还没有评论，来说两句？
           </p>
         ) : (
-          <CommentDiscussion
-            comments={comments}
-            scope="panel"
-            label="这段的评论"
-          />
+          <div
+            ref={setScrollNode}
+            className="paragraph-comment-panel__scroll"
+            data-lenis-prevent
+          >
+            {scrollElement && (
+              <VirtualCommentList
+                variant="panel"
+                comments={comments}
+                scrollElement={scrollElement}
+                initialScroll="bottom"
+                label="这段的评论"
+              />
+            )}
+          </div>
         )}
         <div className="paragraph-comment-panel__compose">
-          {canComment ? (
-            <CommentComposer
-              postDatabaseId={postDatabaseId}
-              blockReference={blockRef}
-              parent={replyTarget?.id}
-              replyTargetName={replyTarget?.name}
-              onCancelReply={() => setReplyTarget(null)}
-              onPosted={() => onClose()}
-              variant="panel"
-              minHeight={120}
-            />
-          ) : (
-            <a className="paragraph-comment-panel__cta" href={loginUrl}>
-              登录后评论
-            </a>
-          )}
+          <CommentComposerGate
+            surface="panel"
+            viewer={viewer}
+            commentsOpen={commentsOpen}
+            postDatabaseId={postDatabaseId}
+            blockReference={blockRef}
+            parent={replyTarget?.id}
+            replyTargetName={replyTarget?.name}
+            onCancelReply={() => setReplyTarget(null)}
+            onPosted={() => {
+              setReplyTarget(null);
+            }}
+            variant="panel"
+            minHeight={120}
+            title={groupTitle}
+            joinCopy={groupJoinCopy}
+            joinLabel={groupJoinLabel}
+            closedLabel="这段的评论已关闭"
+            restore={{
+              surface: "panel",
+              blockId,
+              parentId: replyTarget?.id ?? null,
+              replyTargetName: replyTarget?.name ?? null,
+            }}
+          />
         </div>
       </div>
       <ReplyPopupModal surface="panel" />

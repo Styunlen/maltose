@@ -129,7 +129,9 @@ describe("LruLink cache behavior", () => {
     vi.advanceTimersByTime(31_000);
     await collect(link.request(op, forward));
 
-    expect(metrics).toEqual([
+    expect(
+      metrics.map(({ durationMs, networkMs, cacheStatus, ...rest }) => rest),
+    ).toEqual([
       { hit: false, miss: true, revalidate: false, operationName: "GetNodeByURI", variables, cacheKey },
       { hit: true, miss: false, revalidate: false, operationName: "GetNodeByURI", variables, cacheKey },
       { hit: true, miss: false, revalidate: true, operationName: "GetNodeByURI", variables, cacheKey },
@@ -217,6 +219,28 @@ describe("LruLink cache behavior", () => {
     await vi.runAllTimersAsync();
     // Original network (1) + exactly ONE background refresh (not two).
     expect(networkCalls).toBe(2);
+  });
+
+  it("dedupes concurrent cold misses into one network request", async () => {
+    let calls = 0;
+    const slowForward = (op: Operation) => {
+      calls++;
+      const { Observable } = require("@apollo/client");
+      return new Observable((observer: any) => {
+        setTimeout(() => {
+          observer.next({ data: { ok: true, op: op.operationName } });
+          observer.complete();
+        }, 20);
+      });
+    };
+    const op = makeOp("ColdSingleFlight", {});
+    const [first, second] = await Promise.all([
+      collect(link.request(op, slowForward as any)),
+      collect(link.request(op, slowForward as any)),
+    ]);
+    expect(calls).toBe(1);
+    expect(first[0]).toMatchObject({ data: { ok: true } });
+    expect(second[0]).toMatchObject({ data: { ok: true } });
   });
 
   it("deleteByPrefix invalidates matching entries", async () => {

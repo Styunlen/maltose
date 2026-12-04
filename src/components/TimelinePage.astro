@@ -35,11 +35,12 @@ let geoUpdatedAt = "";
 let hasError = false;
 
 try {
+  const statsPromise = getTimelineStats();
   const [pageData, allPosts, allComments, catData, geoData] =
     await Promise.all([
       getTimelinePosts(currentPage, PER_PAGE),
-      getTimelineStats(),
-      getTotalComments(),
+      statsPromise,
+      getTotalComments(statsPromise),
       statsCategoriesQuery(),
       commentGeoStatsQuery(),
     ]);

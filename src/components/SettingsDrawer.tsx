@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/drawer";
 import { useMcAvatarVisibility } from "@/hooks/useMcAvatarVisibility";
 import { useHomeEffects } from "@/hooks/useHomeEffects";
+import ReadingSettingsPanel from "@/components/ReadingSettingsPanel";
 import { cn } from "@/lib/utils";
 
 function SettingsSection({
@@ -149,11 +150,17 @@ export default function SettingsDrawer() {
         <DrawerHeader>
           <DrawerTitle>设置</DrawerTitle>
           <DrawerDescription>
-            调整站点界面偏好。现在只有 MC 看板娘，后续设置会继续放在这里。
+            调整站点界面偏好。阅读设置也会同步到文章页的浮动工具栏。
           </DrawerDescription>
         </DrawerHeader>
         <DrawerCloseButton />
         <DrawerBody>
+          <SettingsSection
+            title="阅读"
+            description="字体、滤镜、圆角与主题色对所有页面生效；阅读进度只在文章页显示。"
+          >
+            <ReadingSettingsPanel />
+          </SettingsSection>
           <SettingsSection
             title="显示"
             description="控制首页的视觉特效与页面角落的 Minecraft 皮肤看板娘。"

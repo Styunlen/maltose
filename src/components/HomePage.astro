@@ -15,6 +15,8 @@ import {
   shuffle,
 } from "@api/api";
 import { logger } from "@/lib/logger";
+import { getHomeBundle } from "@/lib/home-bundle";
+import { layoutDataFromBundle } from "@/lib/article-bundle";
 
 interface Props {
   currentPage: number;
@@ -33,30 +35,65 @@ let total = 0;
 let hasError = false;
 
 try {
-  const [data, mega, archivePosts, totalComments] = await Promise.all([
-    homePagePostsQuery(perPage, offset),
-    megaQuery({
-      sidebarPosts: 5,
-      recentComments: 5,
-      randomFirst: 30,
-      includeSticky: true,
-    }),
-    getTimelineStats(),
-    getTotalComments(),
-  ]);
-  posts = data.posts.nodes;
-  total = data.posts.pageInfo?.offsetPagination?.total ?? 0;
-  stickyPosts = mega.stickyPosts ?? [];
-  popularPosts = shuffle(mega.mostViewedPosts ?? []).slice(0, 8);
-  sidebarData = {
-    posts: mega.recentPosts?.nodes ?? [],
-    tags: mega.allTags?.nodes ?? [],
-    categories: mega.allCategories?.nodes ?? [],
-    comments: mega.recentComments?.nodes ?? [],
-    totalPosts: total,
-    totalComments,
-    archivePosts,
-  };
+  try {
+    // One SSR request: home cards + link-level sidebar + archive months +
+    // layout. Full sidebar widgets arrive once from /api/home-sidebar.
+    const ua = Astro.request.headers.get("user-agent") ?? "";
+    const includeDesktop = !/(Mobile|Android|iPhone|iPad|iPod)/i.test(ua);
+    const bundle = await getHomeBundle(perPage, offset, includeDesktop);
+    if (!bundle?.homePosts?.nodes) {
+      throw new Error("HomeBundle returned no posts");
+    }
+    posts = bundle.homePosts.nodes;
+    total = bundle.homePosts.pageInfo?.offsetPagination?.total ?? 0;
+    stickyPosts = bundle.stickyPosts ?? [];
+    popularPosts = shuffle(bundle.mostViewedPosts ?? []).slice(0, 8);
+    sidebarData = {
+      posts: bundle.recentPosts?.nodes ?? [],
+      tags: bundle.allTags?.nodes ?? [],
+      categories: bundle.allCategories?.nodes ?? [],
+      comments: [],
+      archiveMonths: bundle.archiveMonths ?? [],
+      archivePosts: [],
+      totalPosts: total,
+      totalComments: 0,
+      partial: true,
+    };
+    Astro.locals.layoutDataPromise = Promise.resolve(
+      layoutDataFromBundle(bundle),
+    );
+  } catch (bundleErr) {
+    logger.debug(
+      { err: bundleErr, module: "HomePage" },
+      "HomeBundle unavailable; using legacy homepage queries",
+    );
+    const timelinePromise = getTimelineStats();
+    const [data, mega, archivePosts, totalComments] = await Promise.all([
+      homePagePostsQuery(perPage, offset),
+      megaQuery({
+        sidebarPosts: 5,
+        recentComments: 5,
+        randomFirst: 30,
+        includeSticky: true,
+      }),
+      timelinePromise,
+      // Reuse the all-posts scan instead of fetching every post a second time.
+      getTotalComments(timelinePromise),
+    ]);
+    posts = data.posts.nodes;
+    total = data.posts.pageInfo?.offsetPagination?.total ?? 0;
+    stickyPosts = mega.stickyPosts ?? [];
+    popularPosts = shuffle(mega.mostViewedPosts ?? []).slice(0, 8);
+    sidebarData = {
+      posts: mega.recentPosts?.nodes ?? [],
+      tags: mega.allTags?.nodes ?? [],
+      categories: mega.allCategories?.nodes ?? [],
+      comments: mega.recentComments?.nodes ?? [],
+      totalPosts: total,
+      totalComments,
+      archivePosts,
+    };
+  }
 } catch (err) {
   logger.warn({ err, module: "HomePage" }, "Failed to fetch homepage data");
   hasError = true;
@@ -79,14 +116,12 @@ Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
     >
       {currentPage === 1 && <Hero slot="before-shell" />}
       <div class="home-page">
-        {/* Desktop-only discovery modules (mobile keeps the reading feed). */}
+        {/* Sticky carousel is shown on both mobile and desktop. */}
         {currentPage === 1 && (
-          <div class="hidden md:block">
-            <StickyCarousel posts={stickyPosts} />
-          </div>
+          <StickyCarousel posts={stickyPosts} />
         )}
 
-        {currentPage === 1 && (
+        {currentPage === 1 && popularPosts.length > 0 && (
           <div class="hidden md:block">
             <PopularPosts first={8} posts={popularPosts} />
           </div>

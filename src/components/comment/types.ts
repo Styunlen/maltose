@@ -35,6 +35,10 @@ export interface FlatComment {
   parentContent?: string;
   /** Sanitized rendered HTML of the parent comment (for the quote chip). */
   parentRenderedHtml?: string;
+  /** Approved direct reply count (server field; fallback to loaded children). */
+  replyCount?: number;
+  /** Approved descendant count for the whole subtree (excluding self). */
+  subtreeCount?: number;
   children: FlatComment[];
 }
 
@@ -49,6 +53,68 @@ export function toPlainText(src: string): string {
     .replace(/[#>*`~\-\[\]()!]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/* ─── Comment counts (B + C-lite) ─── */
+
+export interface CommentCountMaps {
+  /** comment_id => approved direct child count */
+  direct: Map<number, number>;
+  /** comment_id => approved descendant count (excluding self) */
+  subtree: Map<number, number>;
+}
+
+export function countMapsFromRows(
+  rows: any[] | null | undefined,
+): CommentCountMaps {
+  const direct = new Map<number, number>();
+  const subtree = new Map<number, number>();
+  for (const row of rows ?? []) {
+    const id = Number(row?.commentId);
+    if (!Number.isFinite(id)) continue;
+    direct.set(id, Number(row?.count) || 0);
+    subtree.set(id, Number(row?.subtreeCount) || 0);
+  }
+  return { direct, subtree };
+}
+
+type CountNode = {
+  databaseId: number;
+  replyCount?: number;
+  subtreeCount?: number;
+};
+
+/**
+ * Freshly fetched nodes: keep the live per-comment field when present (B),
+ * otherwise fall back to the snapshot maps.
+ */
+export function applyFetchedCounts<T extends CountNode>(
+  nodes: T[],
+  maps: CommentCountMaps,
+): T[] {
+  return nodes.map((node) => ({
+    ...node,
+    replyCount:
+      node.replyCount ?? maps.direct.get(node.databaseId) ?? 0,
+    subtreeCount:
+      node.subtreeCount ?? maps.subtree.get(node.databaseId) ?? 0,
+  }));
+}
+
+/**
+ * After an explicit count refresh, the aggregate is authoritative for the
+ * whole post: a comment missing from the list has 0 direct children /
+ * descendants (e.g. its last reply was deleted).
+ */
+export function applyAuthoritativeCounts<T extends CountNode>(
+  nodes: T[],
+  maps: CommentCountMaps,
+): T[] {
+  return nodes.map((node) => ({
+    ...node,
+    replyCount: maps.direct.get(node.databaseId) ?? 0,
+    subtreeCount: maps.subtree.get(node.databaseId) ?? 0,
+  }));
 }
 
 export function buildCommentMap(flat: any[]): Map<number, FlatComment> {
@@ -67,6 +133,9 @@ export function buildCommentMap(flat: any[]): Map<number, FlatComment> {
   }
   for (const c of flat) {
     const p = c.parentDatabaseId ?? c.parentId ?? null;
+    const embeddedParent = c.parent?.node;
+    const embeddedParentName = embeddedParent?.author?.node?.name;
+    const embeddedParentHtml = embeddedParent?.content;
     map.set(c.databaseId, {
       id: c.id,
       databaseId: c.databaseId,
@@ -82,10 +151,19 @@ export function buildCommentMap(flat: any[]): Map<number, FlatComment> {
       editedAt: c.editedAt ?? null,
       historyVisibility: c.historyVisibility ?? null,
       historyPublic: c.historyPublic ?? null,
-      parentAuthorName: p ? nameMap.get(p) : undefined,
+      parentAuthorName: p
+        ? nameMap.get(p) ?? embeddedParentName
+        : undefined,
       parentDatabaseId: p,
-      parentContent: p ? contentMap.get(p) : undefined,
-      parentRenderedHtml: p ? htmlMap.get(p) : undefined,
+      parentContent: p
+        ? contentMap.get(p) ??
+          (embeddedParentHtml ? toPlainText(embeddedParentHtml) : undefined)
+        : undefined,
+      parentRenderedHtml: p
+        ? htmlMap.get(p) ?? embeddedParentHtml
+        : undefined,
+      replyCount: Number(c.replyCount) || 0,
+      subtreeCount: Number(c.subtreeCount) || 0,
       children: [],
     });
   }
@@ -147,4 +225,66 @@ export function buildChatSections(
   }
 
   return sections;
+}
+
+/* ─── Virtualized main timeline rows ─── */
+export interface CommentChatDayRow {
+  kind: "day";
+  key: string;
+  label: string;
+  dayKey: string;
+}
+
+export interface CommentChatCommentRow {
+  kind: "comment";
+  key: string;
+  comment: FlatComment;
+  showAvatar: boolean;
+  showHeader: boolean;
+  dayKey: string;
+  dayLabel: string;
+}
+
+export interface CommentChatSystemRow {
+  kind: "system";
+  key: string;
+  text: string;
+}
+
+export type CommentChatRow =
+  | CommentChatDayRow
+  | CommentChatCommentRow
+  | CommentChatSystemRow;
+
+/**
+ * Flatten `buildChatSections` into rows for the virtualizer: one day separator
+ * row + one row per message. `showAvatar/showHeader` follow the existing
+ * group-first rule, so virtualization does not change the chat grouping.
+ */
+export function buildCommentChatRows(
+  sections: ChatDaySection[],
+): CommentChatRow[] {
+  const rows: CommentChatRow[] = [];
+  for (const section of sections) {
+    rows.push({
+      kind: "day",
+      key: `day-${section.dayKey}`,
+      label: section.label,
+      dayKey: section.dayKey,
+    });
+    for (const group of section.groups) {
+      group.forEach((comment, messageIndex) => {
+        rows.push({
+          kind: "comment",
+          key: comment.id,
+          comment,
+          showAvatar: messageIndex === 0,
+          showHeader: messageIndex === 0,
+          dayKey: section.dayKey,
+          dayLabel: section.label,
+        });
+      });
+    }
+  }
+  return rows;
 }

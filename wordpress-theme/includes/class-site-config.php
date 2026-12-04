@@ -19,8 +19,19 @@ class MaltoseSiteConfig {
     const OPTION_FRIENDS_PAGE_URL  = 'maltose_friends_page_url';
     const OPTION_ABOUT_PAGE_URL    = 'maltose_about_page_url';
     const OPTION_COMMENT_HISTORY_PUBLIC = 'maltose_comment_history_public';
+    const OPTION_COMMENT_GROUP_TITLE     = 'maltose_comment_group_title';
+    const OPTION_COMMENT_GROUP_JOIN_COPY = 'maltose_comment_group_join_copy';
+    const OPTION_COMMENT_GROUP_JOIN_LABEL = 'maltose_comment_group_join_label';
     const DEFAULT_FRIENDS_PAGE_URL = '/warp-gate';
     const DEFAULT_ABOUT_PAGE_URL   = '/me-comments';
+
+    /** 群聊头部 / OTP 副句 / 加入按钮默认文案（站长可配置，空值回退默认）。 */
+    const DEFAULT_COMMENT_GROUP_TITLE     = '群聊';
+    const DEFAULT_COMMENT_GROUP_JOIN_COPY = '用邮箱验证码加入，和大家一起吐槽这篇';
+    const DEFAULT_COMMENT_GROUP_JOIN_LABEL = '加入群聊';
+    /** 标题预设（后台 select），另可自定义。 */
+    const COMMENT_GROUP_TITLE_PRESETS = ['评论', '群聊', '吐槽大会', '来唠会儿', '聊聊这篇文章'];
+
     const SETTINGS_GROUP           = 'maltose_site_config_group';
 
     public static function init(): void {
@@ -133,6 +144,29 @@ class MaltoseSiteConfig {
         return (bool) absint(get_option(self::OPTION_COMMENT_HISTORY_PUBLIC, 0));
     }
 
+    /** 群聊头部标题（空值回退默认「群聊」）。 */
+    public static function commentGroupTitle(): string {
+        $value = trim((string) get_option(self::OPTION_COMMENT_GROUP_TITLE, self::DEFAULT_COMMENT_GROUP_TITLE));
+        return $value !== '' ? $value : self::DEFAULT_COMMENT_GROUP_TITLE;
+    }
+
+    /** 未登录 OTP 加入卡副句（空值回退默认）。 */
+    public static function commentGroupJoinCopy(): string {
+        $value = trim((string) get_option(self::OPTION_COMMENT_GROUP_JOIN_COPY, self::DEFAULT_COMMENT_GROUP_JOIN_COPY));
+        return $value !== '' ? $value : self::DEFAULT_COMMENT_GROUP_JOIN_COPY;
+    }
+
+    /** 加入群聊按钮文案（空值回退默认「加入群聊」）。 */
+    public static function commentGroupJoinLabel(): string {
+        $value = trim((string) get_option(self::OPTION_COMMENT_GROUP_JOIN_LABEL, self::DEFAULT_COMMENT_GROUP_JOIN_LABEL));
+        return $value !== '' ? $value : self::DEFAULT_COMMENT_GROUP_JOIN_LABEL;
+    }
+
+    /** 评论线程展示深度（WP 核心 option `thread_comments_depth`，默认 5）。 */
+    public static function threadCommentsDepth(): int {
+        return max(1, (int) get_option('thread_comments_depth', 5));
+    }
+
     public static function socialLinks(): array {
         $raw = get_option(self::OPTION_SOCIAL_LINKS, '[]');
         $links = json_decode((string) $raw, true);
@@ -196,6 +230,22 @@ class MaltoseSiteConfig {
                     'type'        => 'Boolean',
                     'description' => __('评论编辑历史默认是否公开（逐条可由作者覆盖）。', 'maltose'),
                 ],
+                'commentGroupTitle' => [
+                    'type'        => 'String',
+                    'description' => __('文章群聊头部标题（站长可配置，默认「群聊」）。', 'maltose'),
+                ],
+                'commentGroupJoinCopy' => [
+                    'type'        => 'String',
+                    'description' => __('未登录 OTP 加入卡副句（站长可配置）。', 'maltose'),
+                ],
+                'commentGroupJoinLabel' => [
+                    'type'        => 'String',
+                    'description' => __('加入群聊按钮文案（站长可配置，默认「加入群聊」）。', 'maltose'),
+                ],
+                'threadCommentsDepth' => [
+                    'type'        => 'Int',
+                    'description' => __('评论线程展示深度（WP 核心 thread_comments_depth，默认 5）。', 'maltose'),
+                ],
             ],
         ]);
 
@@ -214,6 +264,10 @@ class MaltoseSiteConfig {
                     'friendsPageUrl' => self::friendsPageUrl(),
                     'aboutPageUrl'   => self::aboutPageUrl(),
                     'commentHistoryPublic' => self::commentHistoryPublicDefault(),
+                    'commentGroupTitle'    => self::commentGroupTitle(),
+                    'commentGroupJoinCopy' => self::commentGroupJoinCopy(),
+                    'commentGroupJoinLabel' => self::commentGroupJoinLabel(),
+                    'threadCommentsDepth'  => self::threadCommentsDepth(),
                 ];
             },
         ]);

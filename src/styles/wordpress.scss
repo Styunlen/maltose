@@ -2,23 +2,28 @@
 @use "sass:list";
 @import url("https://styunlen.cn/wp-includes/css/dist/block-library/style.min.css");
 // ─── CoreHeading ───
-.h1,
-.h2,
-.h3,
-.h4,
-.h5,
-.h6,
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-family: inherit;
-  font-weight: 700;
-  line-height: 1.4;
-  margin-bottom: 0.5rem;
-  color: var(--foreground);
+// Scoped to rendered WordPress content so UI headings (dialogs, drawers) keep
+// their own Tailwind/component sizes instead of inheriting article sizes.
+.post-content,
+.page-content {
+  .h1,
+  .h2,
+  .h3,
+  .h4,
+  .h5,
+  .h6,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: inherit;
+    font-weight: 700;
+    line-height: 1.4;
+    margin-bottom: 0.5rem;
+    color: var(--foreground);
+  }
 }
 
 $heading-sizes: (
@@ -49,11 +54,14 @@ $heading-sizes: (
 );
 
 @each $level, $props in $heading-sizes {
-  .h#{$level},
-  h#{$level} {
-    font-size: list.nth($props, 1);
-    @if list.nth($props, 2) {
-      color: list.nth($props, 2);
+  .post-content,
+  .page-content {
+    .h#{$level},
+    h#{$level} {
+      font-size: list.nth($props, 1);
+      @if list.nth($props, 2) {
+        color: list.nth($props, 2);
+      }
     }
   }
 }

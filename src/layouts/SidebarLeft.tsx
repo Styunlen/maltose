@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import {
-  ArrowUp,
   Circle,
   Clock,
   Home,
@@ -26,7 +25,6 @@ import {
   SidebarMenuItem,
 } from "@/components/animate-ui/radix/sidebar";
 import AnnouncementDialog from "@/components/AnnouncementDialog";
-import { scrollToTop } from "@/lib/scroll";
 import {
   formatAnnouncementDate,
   sortAnnouncements,
@@ -162,16 +160,6 @@ function ToolsGroup() {
           >
             <Settings2 className="size-4" />
             <span>设置</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-        <SidebarMenuItem>
-          <SidebarMenuButton
-            onClick={() => scrollToTop()}
-            tooltip="返回顶部"
-            className="transition-colors duration-200 hover:text-primary"
-          >
-            <ArrowUp className="size-4" />
-            <span>返回顶部</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>

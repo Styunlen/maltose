@@ -11,7 +11,7 @@ import { TooltipProvider } from "@components/animate-ui/components/tooltip";
  */
 export function CommentTooltipProvider({ children }: { children: React.ReactNode }) {
   return (
-    <TooltipProvider openDelay={700} closeDelay={300}>
+    <TooltipProvider openDelay={700} closeDelay={300} zIndex={10000}>
       {children}
     </TooltipProvider>
   );

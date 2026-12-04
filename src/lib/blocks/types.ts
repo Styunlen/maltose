@@ -47,6 +47,8 @@ export interface ImageBlock extends BlockBase {
     height?: number;
     sizeSlug?: string;
     linkDestination?: string;
+    /** WordPress attachment ID (databaseId), used to resolve the original image. */
+    id?: number;
     [key: string]: any;
   };
 }

@@ -1,4 +1,5 @@
 import { ApolloLink, Observable, type Operation, type FetchResult } from "@apollo/client";
+import { finalize, shareReplay, tap } from "rxjs/operators";
 import { createHash } from "node:crypto";
 import type { CacheEntry, CacheStore } from "./cache/types";
 import { MemoryStore } from "./cache/memory-store";
@@ -21,6 +22,12 @@ export interface LruLinkMetrics {
   operationName: string;
   variables: Record<string, unknown>;
   cacheKey: string;
+  /** Cache lookup (hit) or network round trip (miss), in milliseconds. */
+  durationMs?: number;
+  /** Network portion for misses (0 for cache hits). */
+  networkMs?: number;
+  /** "hit" | "stale" | "miss" — useful for Server-Timing. */
+  cacheStatus?: "hit" | "stale" | "miss";
 }
 
 export interface LruLinkOptions {
@@ -73,6 +80,8 @@ export function makeCacheKey(operation: Operation): string {
 export class LruLink extends ApolloLink {
   private cache: CacheStore;
   private inflight = new Map<string, Promise<void>>();
+  /** Shared network request per cache key for concurrent cold misses. */
+  private missInflight = new Map<string, Observable<FetchResult>>();
   private ttlConfig: Record<string, number>;
   private defaultTtlMs: number;
   private threshold: number;
@@ -133,6 +142,7 @@ export class LruLink extends ApolloLink {
       let cancelled = false;
       let sub: { unsubscribe: () => void } | null = null;
 
+      const startedAt = performance.now();
       const run = async () => {
         try {
           // Synchronous stores (memory/lmdb) resolve here in the same JS
@@ -161,6 +171,9 @@ export class LruLink extends ApolloLink {
                 operationName: opName,
                 variables,
                 cacheKey: key,
+                durationMs: performance.now() - startedAt,
+                networkMs: 0,
+                cacheStatus: "hit",
               });
               observer.next(entry.data as FetchResult);
               observer.complete();
@@ -178,6 +191,9 @@ export class LruLink extends ApolloLink {
                 operationName: opName,
                 variables,
                 cacheKey: key,
+                durationMs: performance.now() - startedAt,
+                networkMs: 0,
+                cacheStatus: "stale",
               });
               observer.next(entry.data as FetchResult);
               observer.complete();
@@ -185,20 +201,41 @@ export class LruLink extends ApolloLink {
             }
           }
 
-          // Miss, or expired strong-consistency → hit the network.
-          this.onMetrics?.({
-            hit: false,
-            miss: true,
-            revalidate: false,
-            operationName: opName,
-            variables,
-            cacheKey: key,
-          });
-          sub = forward(operation).subscribe({
+          // Miss, or expired strong-consistency → hit the network. Concurrent
+          // identical queries share one in-flight request (cold-start warm +
+          // page queries, parallel components, multiple users).
+          let shared = this.missInflight.get(key);
+          if (!shared) {
+            shared = forward(operation).pipe(
+              tap((result) => {
+                if (result && !result.errors) {
+                  this.cache.set(key, {
+                    data: result,
+                    storedAt: Date.now(),
+                    hits: 0,
+                  });
+                }
+              }),
+              shareReplay({ bufferSize: 1, refCount: false }),
+              finalize(() => this.missInflight.delete(key)),
+            );
+            this.missInflight.set(key, shared);
+          }
+          sub = shared.subscribe({
             next: (result) => {
-              if (result && !result.errors) {
-                this.cache.set(key, { data: result, storedAt: Date.now(), hits: 0 });
-              }
+              // One metric per caller, even when several share the network
+              // request: each surface needs its own wait time for Server-Timing.
+              this.onMetrics?.({
+                hit: false,
+                miss: true,
+                revalidate: false,
+                operationName: opName,
+                variables,
+                cacheKey: key,
+                durationMs: performance.now() - startedAt,
+                networkMs: 0,
+                cacheStatus: "miss",
+              });
               observer.next(result);
             },
             error: async (err) => {

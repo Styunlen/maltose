@@ -21,6 +21,8 @@ import {
   startCleanupTimer,
 } from "@/lib/cache";
 import { logger } from "@/lib/logger";
+import { getProxyUrl } from "@/lib/graphql-proxy";
+import { recordPerfQuery } from "@/lib/perf/context";
 
 const loggerLink = new ApolloLink((operation, forward) => {
   logger.debug({ op: operation.operationName }, "Starting request");
@@ -59,12 +61,11 @@ const errorLink = new ErrorLink(({ error, operation }) => {
   }
 });
 
-// HTTP Link
-const proxyUrl = process.env.APP_URL
-  ? `${process.env.APP_URL}/api/graphql-proxy`
-  : "http://localhost:4321/api/graphql-proxy";
+// HTTP Link — always the loopback proxy. This module is server-only; using
+// APP_URL here would send every SSR query out through the public domain/CDN
+// and back into this box (see getProxyUrl's warning in lib/graphql-proxy.ts).
 const httpLink = new HttpLink({
-  uri: proxyUrl,
+  uri: getProxyUrl(),
   credentials: "include",
   headers: {
     "Content-Type": "application/json",
@@ -88,9 +89,15 @@ const TTL_CONFIG: Record<string, number> = {
   // SWR background refresh means these are almost always cache hits; on the
   // rare change the stale copy serves once then refreshes. (ADR-0036 2026-09)
   LayoutQuery: 600,
+  LayoutBundle: 600,
+  HomeBundle: 180,
+  SiteConfig: 600,
+  Announcements: 600,
   MegaQuery: 600,
   TimelinePosts: 600,
   TimelineStats: 600,
+  TotalComments: 180,
+  PagesCommentCount: 600,
   PostsByMonth: 600,
   MaltoseSettings: 600,
   StatsCategories: 600,
@@ -108,7 +115,20 @@ const TTL_CONFIG: Record<string, number> = {
   GetPost: 180,
   HomePosts: 180,
   RandomPosts: 180,
+  // Group-chat header/member data changes with comment writes; short TTL and
+  // explicit prefix invalidation in the comment create/delete/rebind routes.
+  CommentGroupMeta: 60,
+  CommentGroupConfig: 300,
+  ArticleBundle: 60,
+  CommentUiBundle: 60,
+  CommentUiMeta: 60,
+  CommentReplyCounts: 60,
+  CommentSubtreeCounts: 60,
+  BlockCommentCounts: 60,
 };
+
+/** Dev-only once-per-operation warning for missing explicit TTLs. */
+const missingTtlWarned = new Set<string>();
 
 // All queries are SWR (stale-while-revalidate): an expired entry is served
 // immediately while a background refresh runs, so reads never block on the
@@ -163,6 +183,37 @@ export const lruLink = new LruLink({
   // events are the interesting signal (a background refetch fired because an
   // entry crossed its revalidate threshold).
   onMetrics: (m) => {
+    if (
+      import.meta.env.DEV &&
+      m.operationName &&
+      !TTL_CONFIG[m.operationName] &&
+      !missingTtlWarned.has(m.operationName)
+    ) {
+      missingTtlWarned.add(m.operationName);
+      logger.warn(
+        { module: "LruLink", op: m.operationName },
+        "query has no explicit TTL (using default 60s)",
+      );
+    }
+    recordPerfQuery({
+      op: m.operationName || "anonymous",
+      durationMs: m.durationMs ?? 0,
+      networkMs: m.networkMs,
+      cacheStatus: m.cacheStatus,
+    });
+    const slowMs = Number(process.env.PERF_SLOW_MS) || 500;
+    if ((m.durationMs ?? 0) >= slowMs) {
+      logger.warn(
+        {
+          event: "graphql.slow",
+          module: "LruLink",
+          op: m.operationName,
+          ms: Math.round(m.durationMs ?? 0),
+          cache: m.cacheStatus ?? (m.hit ? "hit" : "miss"),
+        },
+        "slow GraphQL query",
+      );
+    }
     if (m.revalidate) {
       logger.debug(
         {
@@ -252,6 +303,128 @@ export async function layoutQuery() {
   `;
   const { data } = await client.query({ query, variables: {} });
   return data;
+}
+
+/** One request for the site chrome (menu + identity + social + announcements). */
+export async function layoutBundleQuery() {
+  const query = gql`
+    query LayoutBundle {
+      menus {
+        nodes {
+          name
+          menuItems {
+            nodes {
+              uri
+              url
+              order
+              label
+            }
+          }
+        }
+      }
+      generalSettings {
+        title
+        url
+        description
+      }
+      siteConfig {
+        socialLinks {
+          label
+          url
+          iconType
+          icon
+        }
+        owner {
+          name
+          description
+          avatar {
+            url
+          }
+          url
+        }
+      }
+      announcements(limit: 30) {
+        id
+        date
+        modified
+        content
+        sticky
+      }
+    }
+  `;
+  const { data } = (await client.query({ query, variables: {} })) as {
+    data: any;
+  };
+  return data;
+}
+
+export interface LayoutData {
+  primaryMenu: any;
+  generalSettings: { title: string; url: string; description: string };
+  siteConfig: any;
+  announcements: any;
+}
+
+function layoutDataFrom(value: any): LayoutData {
+  return {
+    primaryMenu: value?.menus?.nodes?.[0] ?? null,
+    generalSettings:
+      value?.generalSettings ?? {
+        title: "AstroPress",
+        url: "",
+        description: "",
+      },
+    siteConfig: value?.siteConfig ?? null,
+    announcements: value?.announcements ?? null,
+  };
+}
+
+/**
+ * Site chrome bundle used by MainLayout and warmCache. Started by middleware so
+ * the page's own data queries run in parallel with it. If the merged query
+ * fails (older theme / partial schema), fall back to the three fail-soft
+ * queries so the chrome still renders.
+ */
+export async function getLayoutData(): Promise<LayoutData> {
+  try {
+    return layoutDataFrom(await layoutBundleQuery());
+  } catch (err) {
+    logger.debug({ err, module: "LayoutData" }, "LayoutBundle failed; fallback");
+  }
+
+  const [layout, siteCfg, anns] = await Promise.allSettled([
+    layoutQuery(),
+    siteConfigQuery(),
+    announcementsQuery(),
+  ]);
+
+  if (layout.status === "rejected") {
+    logger.warn({ err: layout.reason, module: "LayoutData" }, "LayoutQuery failed");
+  }
+  if (siteCfg.status === "rejected") {
+    logger.debug({ err: siteCfg.reason, module: "LayoutData" }, "SiteConfig failed");
+  }
+  if (anns.status === "rejected") {
+    logger.debug({ err: anns.reason, module: "LayoutData" }, "Announcements failed");
+  }
+
+  const layoutValue: any =
+    layout.status === "fulfilled" ? layout.value : null;
+  const siteValue: any =
+    siteCfg.status === "fulfilled" ? siteCfg.value : null;
+  const annValue: any =
+    anns.status === "fulfilled" ? anns.value : null;
+  return {
+    primaryMenu: layoutValue?.menus?.nodes?.[0] ?? null,
+    generalSettings:
+      layoutValue?.generalSettings ?? {
+        title: "AstroPress",
+        url: "",
+        description: "",
+      },
+    siteConfig: siteValue?.siteConfig ?? null,
+    announcements: annValue?.announcements ?? null,
+  };
 }
 
 // Homepage data query: sidebar widgets (recent posts / comments / tags /
@@ -559,22 +732,35 @@ export async function getNodeByURI(
             commentCount
             viewCount
             commentStatus
-            comments(first: 100, where: { order: ASC }) {
+            # 最新 100 条；before/after 游标分页与双向加载由 CommentSection 接入，pageInfo 随节点下发。
+            comments(first: 100, where: { order: DESC }) {
+              pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
               nodes {
                 id
                 databaseId
                 parentId
                 parentDatabaseId
+                parent {
+                  node {
+                    ... on Comment {
+                      databaseId
+                      content
+                      author { node { name } }
+                    }
+                  }
+                }
                 content
                 author {
                   node {
                     name
-                    databaseId
                     email
                     url
                     avatar {
                       url
                       size
+                    }
+                    ... on User {
+                      databaseId
                     }
                   }
                 }
@@ -590,6 +776,9 @@ export async function getNodeByURI(
                   clientId
                   snippet
                 }
+                editedAt
+                historyVisibility
+                historyPublic
               }
             }
             categories {
@@ -626,22 +815,35 @@ export async function getNodeByURI(
             content
             commentCount
             commentStatus
-            comments(first: 100, where: { order: ASC }) {
+            # 最新 100 条；before/after 游标分页与双向加载由 CommentSection 接入，pageInfo 随节点下发。
+            comments(first: 100, where: { order: DESC }) {
+              pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
               nodes {
                 id
                 databaseId
                 parentId
                 parentDatabaseId
+                parent {
+                  node {
+                    ... on Comment {
+                      databaseId
+                      content
+                      author { node { name } }
+                    }
+                  }
+                }
                 content
                 author {
                   node {
                     name
-                    databaseId
                     email
                     url
                     avatar {
                       url
                       size
+                    }
+                    ... on User {
+                      databaseId
                     }
                   }
                 }
@@ -657,6 +859,9 @@ export async function getNodeByURI(
                   clientId
                   snippet
                 }
+                editedAt
+                historyVisibility
+                historyPublic
               }
             }
           }
@@ -936,56 +1141,74 @@ export async function getTimelineStats(): Promise<any[]> {
   return all;
 }
 
-// Total comment count across BOTH posts and pages. getTimelineStats only
-// covers posts (WPGraphQL exposes them as separate root queries), so sites
-// with comments on pages would otherwise undercount. Pages are few (<100)
-// and need no pagination; posts are paged past the 100-node cap like the
-// timeline query.
-export async function getTotalComments(): Promise<number> {
-  const query = gql`
-    query TotalComments($first: Int!, $offset: Int!) {
-      posts(
-        first: $first
-        where: { offsetPagination: { size: $first, offset: $offset } }
-      ) {
-        pageInfo {
-          offsetPagination {
-            total
+/** Approved comments on pages (few; first 100 is enough for this site). */
+async function getPagesCommentCount(): Promise<number> {
+  const { data } = (await client.query({
+    query: gql`
+      query PagesCommentCount {
+        pages(first: 100) {
+          nodes {
+            commentCount
           }
         }
-        nodes {
-          commentCount
-        }
       }
-      pages(first: 100) {
-        nodes {
-          commentCount
+    `,
+    variables: {},
+  })) as any;
+  return (data?.pages?.nodes || []).reduce(
+    (sum: number, p: any) => sum + (p.commentCount || 0),
+    0,
+  );
+}
+
+// Total comment count across BOTH posts and pages. getTimelineStats only
+// covers posts (WPGraphQL exposes them as separate root queries), so sites
+// with comments on pages would otherwise undercount. Callers that already
+// fetched all posts pass them in (or a promise for them) to avoid a second
+// full posts scan on the same page.
+export async function getTotalComments(
+  existingPosts?: any[] | Promise<any[]>,
+): Promise<number> {
+  const pagesPromise = getPagesCommentCount();
+  const postsPromise = existingPosts
+    ? Promise.resolve(existingPosts)
+    : (async () => {
+        const query = gql`
+          query TotalComments($first: Int!, $offset: Int!) {
+            posts(
+              first: $first
+              where: { offsetPagination: { size: $first, offset: $offset } }
+            ) {
+              pageInfo {
+                offsetPagination {
+                  total
+                }
+              }
+              nodes {
+                commentCount
+              }
+            }
+          }
+        `;
+        const all: any[] = [];
+        let offset = 0;
+        for (;;) {
+          const { data } = (await client.query({
+            query,
+            variables: { first: 100, offset },
+          })) as any;
+          all.push(...(data.posts?.nodes || []));
+          const postsTotal = data.posts?.pageInfo?.offsetPagination?.total ?? 0;
+          offset += 100;
+          if (offset >= postsTotal) break;
         }
-      }
-    }
-  `;
-  let total = 0;
-  let offset = 0;
-  for (;;) {
-    const { data } = (await client.query({
-      query,
-      variables: { first: 100, offset },
-    })) as any;
-    total += (data.posts?.nodes || []).reduce(
-      (sum: number, p: any) => sum + (p.commentCount || 0),
-      0,
-    );
-    if (offset === 0) {
-      total += (data.pages?.nodes || []).reduce(
-        (sum: number, p: any) => sum + (p.commentCount || 0),
-        0,
-      );
-    }
-    const postsTotal = data.posts?.pageInfo?.offsetPagination?.total ?? 0;
-    offset += 100;
-    if (offset >= postsTotal) break;
-  }
-  return total;
+        return all;
+      })();
+
+  const [posts, pagesTotal] = await Promise.all([postsPromise, pagesPromise]);
+  return (
+    posts.reduce((sum, p) => sum + (p.commentCount || 0), 0) + pagesTotal
+  );
 }
 
 // ── Hover link preview (ADR-0025) ──────────────────────────────────────────
@@ -1297,6 +1520,256 @@ export async function commentUiMetaQuery(uri: string) {
   return data;
 }
 
+/**
+ * Group-chat metadata (ADR-0051): distinct members / message count / recent
+ * member strip / viewer membership. Fail-soft: an older or not-yet-deployed
+ * WordPress theme returns null and CommentSection derives members from the
+ * loaded window instead.
+ */
+export async function commentGroupMetaQuery(uri: string) {
+  const query = gql`
+    query CommentGroupMeta($uri: String!) {
+      nodeByUri(uri: $uri) {
+        ... on Post {
+          commentGroupMeta {
+            memberCount
+            messageCount
+            members {
+              databaseId
+              name
+              avatarUrl
+              messageCount
+              lastActiveAt
+            }
+            viewerHasCommented
+          }
+        }
+        ... on Page {
+          commentGroupMeta {
+            memberCount
+            messageCount
+            members {
+              databaseId
+              name
+              avatarUrl
+              messageCount
+              lastActiveAt
+            }
+            viewerHasCommented
+          }
+        }
+      }
+    }
+  `;
+  try {
+    const { data } = await client.query({ query, variables: { uri } });
+    return data?.nodeByUri?.commentGroupMeta ?? null;
+  } catch (err) {
+    logger.debug(
+      { err, module: "api" },
+      "commentGroupMeta unavailable (theme deploy lag)",
+    );
+    return null;
+  }
+}
+
+/** Site-configured group-chat copy (title / OTP subcopy / join label) + depth. */
+export async function commentGroupConfigQuery() {
+  const query = gql`
+    query CommentGroupConfig {
+      siteConfig {
+        commentGroupTitle
+        commentGroupJoinCopy
+        commentGroupJoinLabel
+        threadCommentsDepth
+      }
+    }
+  `;
+  try {
+    const { data } = await client.query({ query, variables: {} });
+    return data?.siteConfig ?? null;
+  } catch (err) {
+    logger.debug(
+      { err, module: "api" },
+      "commentGroupConfig unavailable (theme deploy lag)",
+    );
+    return null;
+  }
+}
+
+/**
+ * One request for the whole comment UI shell: group meta, block counts, direct
+ * and subtree counts, plus the site-config copy. Replaces six separate queries
+ * on article pages; comment mutations invalidate the `CommentUiBundle:` prefix.
+ */
+export async function commentUiBundleQuery(uri: string) {
+  const query = gql`
+    query CommentUiBundle($uri: String!) {
+      nodeByUri(uri: $uri) {
+        ... on Post {
+          commentGroupMeta {
+            memberCount
+            messageCount
+            members {
+              databaseId
+              name
+              avatarUrl
+              messageCount
+              lastActiveAt
+            }
+            viewerHasCommented
+          }
+          blockCommentCounts {
+            clientId
+            count
+          }
+          commentReplyCounts {
+            commentId
+            count
+            subtreeCount
+          }
+        }
+        ... on Page {
+          commentGroupMeta {
+            memberCount
+            messageCount
+            members {
+              databaseId
+              name
+              avatarUrl
+              messageCount
+              lastActiveAt
+            }
+            viewerHasCommented
+          }
+          blockCommentCounts {
+            clientId
+            count
+          }
+          commentReplyCounts {
+            commentId
+            count
+            subtreeCount
+          }
+        }
+      }
+      siteConfig {
+        commentHistoryPublic
+        commentGroupTitle
+        commentGroupJoinCopy
+        commentGroupJoinLabel
+        threadCommentsDepth
+      }
+    }
+  `;
+  try {
+    const { data } = await client.query({ query, variables: { uri } });
+    return data;
+  } catch (err) {
+    logger.debug(
+      { err, module: "api" },
+      "commentUiBundle unavailable (theme deploy lag)",
+    );
+    return null;
+  }
+}
+
+/** Paragraph-comment counts per block clientId (approved comments only). */
+export async function blockCommentCountsQuery(uri: string) {
+  const query = gql`
+    query BlockCommentCounts($uri: String!) {
+      nodeByUri(uri: $uri) {
+        ... on Post {
+          blockCommentCounts {
+            clientId
+            count
+          }
+        }
+        ... on Page {
+          blockCommentCounts {
+            clientId
+            count
+          }
+        }
+      }
+    }
+  `;
+  try {
+    const { data } = await client.query({ query, variables: { uri } });
+    return data?.nodeByUri?.blockCommentCounts ?? null;
+  } catch (err) {
+    logger.debug(
+      { err, module: "api" },
+      "blockCommentCounts unavailable (theme deploy lag)",
+    );
+    return null;
+  }
+}
+
+/** Direct approved reply counts per parent comment (independent of window). */
+export async function commentReplyCountsQuery(uri: string) {
+  const query = gql`
+    query CommentReplyCounts($uri: String!) {
+      nodeByUri(uri: $uri) {
+        ... on Post {
+          commentReplyCounts {
+            commentId
+            count
+          }
+        }
+        ... on Page {
+          commentReplyCounts {
+            commentId
+            count
+          }
+        }
+      }
+    }
+  `;
+  try {
+    const { data } = await client.query({ query, variables: { uri } });
+    return data?.nodeByUri?.commentReplyCounts ?? null;
+  } catch (err) {
+    logger.debug(
+      { err, module: "api" },
+      "commentReplyCounts unavailable (theme deploy lag)",
+    );
+    return null;
+  }
+}
+
+/** Descendant counts (subtree) per parent comment; fail-soft before deploy. */
+export async function commentSubtreeCountsQuery(uri: string) {
+  const query = gql`
+    query CommentSubtreeCounts($uri: String!) {
+      nodeByUri(uri: $uri) {
+        ... on Post {
+          commentReplyCounts {
+            commentId
+            subtreeCount
+          }
+        }
+        ... on Page {
+          commentReplyCounts {
+            commentId
+            subtreeCount
+          }
+        }
+      }
+    }
+  `;
+  try {
+    const { data } = await client.query({ query, variables: { uri } });
+    return data?.nodeByUri?.commentReplyCounts ?? null;
+  } catch (err) {
+    logger.debug(
+      { err, module: "api" },
+      "commentSubtreeCounts unavailable (theme deploy lag)",
+    );
+    return null;
+  }
+}
+
 export async function announcementsQuery() {
   const query = gql`
     query Announcements {
@@ -1539,8 +2012,9 @@ export function countContentWords(html: string): number {
  * cold).
  */
 export async function warmCache(): Promise<void> {
+  const timeline = getTimelineStats();
   const jobs: Promise<unknown>[] = [
-    layoutQuery(),
+    getLayoutData(),
     megaQuery({
       sidebarPosts: 5,
       recentComments: 5,
@@ -1548,8 +2022,8 @@ export async function warmCache(): Promise<void> {
       includeSticky: true,
     }),
     homePagePostsQuery(10, 0),
-    getTimelineStats(),
-    getTotalComments(),
+    timeline,
+    getTotalComments(timeline),
   ];
   const results = await Promise.allSettled(jobs);
   results.forEach((r, i) => {

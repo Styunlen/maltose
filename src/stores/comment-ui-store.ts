@@ -69,6 +69,8 @@ export interface CommentDiscussionState {
   /** Which surface opened the modal; only that surface renders it. */
   surface: CommentDiscussionSurface;
   stack: CommentDiscussionLevel[];
+  /** Optional reply target restored after an OTP reload. */
+  replyToId?: number | null;
   /** Latest comment map from the initiating surface (refresh/stack reads). */
   getCommentMap(): Map<number, FlatComment>;
 }
@@ -81,11 +83,13 @@ export function openCommentDiscussion(
   comment: FlatComment,
   surface: CommentDiscussionSurface,
   getCommentMap: () => Map<number, FlatComment>,
+  options?: { replyToId?: number | null },
 ): void {
   const map = getCommentMap();
   const parent = map.get(comment.databaseId) ?? comment;
   commentDiscussionStore.set({
     surface,
+    replyToId: options?.replyToId ?? null,
     stack: [
       {
         parent,

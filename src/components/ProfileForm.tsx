@@ -3,12 +3,25 @@
 import * as React from "react";
 import { useState, useEffect } from "react";
 
+export interface ProfileFormProps {
+  /** 保存成功后回调（内嵌场景用，替代页面跳转）。 */
+  onSaved?: () => void;
+  /** 保存成功后的跳转目标；仅在未提供 `onSaved` 时使用，默认 "/"。 */
+  redirect?: string;
+  /** 内嵌紧凑模式：更紧凑的间距/字段，登录账号字段默认收起。 */
+  compact?: boolean;
+}
+
 /**
  * Profile completion form (ADR-0030 / ADR-0031).
  * Shows after Email OTP login (or from the user menu) to set display name,
  * website URL and description on the WordPress user.
  */
-export default function ProfileForm() {
+export default function ProfileForm({
+  onSaved,
+  redirect,
+  compact = false,
+}: ProfileFormProps) {
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
@@ -18,6 +31,8 @@ export default function ProfileForm() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  // 登录账号（用户名）字段：非 compact 恒显示；compact 默认收起、可展开。
+  const [showUsername, setShowUsername] = useState(!compact);
 
   // Prefill from WP viewer (username / display name / last login) + session
   // name fallback, so the form shows the current account state.
@@ -75,7 +90,11 @@ export default function ProfileForm() {
       }
       setSaved(true);
       setTimeout(() => {
-        window.location.href = "/";
+        if (onSaved) {
+          onSaved();
+        } else {
+          window.location.href = redirect || "/";
+        }
       }, 1200);
     } catch {
       setError("网络异常，请稍后重试");
@@ -87,17 +106,19 @@ export default function ProfileForm() {
   return (
     <div
       style={{
-        maxWidth: 480,
-        margin: "3rem auto 0",
-        padding: "1.5rem",
-        background: "var(--card)",
-        border: "1px solid var(--border)",
+        maxWidth: compact ? undefined : 480,
+        width: "100%",
+        margin: compact ? "0" : "3rem auto 0",
+        padding: compact ? "0.75rem" : "1.5rem",
+        background: compact ? "transparent" : "var(--card)",
+        border: compact ? "none" : "1px solid var(--border)",
         borderRadius: "var(--radius)",
+        boxSizing: "border-box",
       }}
     >
       <h2
         style={{
-          fontSize: "1.25rem",
+          fontSize: compact ? "1rem" : "1.25rem",
           fontWeight: 800,
           marginBottom: "0.25rem",
           color: "var(--foreground)",
@@ -105,7 +126,7 @@ export default function ProfileForm() {
       >
         完善个人资料
       </h2>
-      <p style={{ fontSize: "0.8rem", color: "var(--muted-foreground)", marginBottom: "1.25rem" }}>
+      <p style={{ fontSize: "0.8rem", color: "var(--muted-foreground)", marginBottom: compact ? "0.75rem" : "1.25rem" }}>
         首次登录需要补充基本信息，之后可随时修改。
       </p>
 
@@ -116,35 +137,55 @@ export default function ProfileForm() {
       )}
       {saved && (
         <p style={{ color: "var(--primary)", fontSize: "0.8rem", fontWeight: 600, marginBottom: "0.75rem" }}>
-          保存成功，即将跳转…
+          {onSaved ? "保存成功" : "保存成功，即将跳转…"}
         </p>
       )}
 
       {loading ? (
         <p style={{ fontSize: "0.85rem", color: "var(--muted-foreground)" }}>加载中…</p>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 600 }}>
-            登录账号
-            <input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="字母、数字、下划线、中划线或点"
-              autoCapitalize="none"
+        <div style={{ display: "flex", flexDirection: "column", gap: compact ? "0.5rem" : "0.75rem" }}>
+          {compact && (
+            <button
+              type="button"
+              onClick={() => setShowUsername((v) => !v)}
               style={{
-                padding: "0.55rem 0.8rem",
-                fontSize: "0.9rem",
-                borderRadius: "var(--radius)",
-                border: "1px solid var(--border)",
-                background: "var(--background)",
-                color: "var(--foreground)",
+                alignSelf: "flex-start",
+                background: "none",
+                border: "none",
+                color: "var(--muted-foreground)",
+                fontSize: "0.75rem",
+                cursor: "pointer",
+                textDecoration: "underline",
+                padding: 0,
               }}
-            />
-            <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "var(--muted-foreground)" }}>
-              修改后，下次登录请使用新账号
-            </span>
-          </label>
-          {lastLogin && (
+            >
+              {showUsername ? "收起用户名" : "用户名（高级）"}
+            </button>
+          )}
+          {(!compact || showUsername) && (
+            <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 600 }}>
+              登录账号
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="字母、数字、下划线、中划线或点"
+                autoCapitalize="none"
+                style={{
+                  padding: "0.55rem 0.8rem",
+                  fontSize: "0.9rem",
+                  borderRadius: "var(--radius)",
+                  border: "1px solid var(--border)",
+                  background: "var(--background)",
+                  color: "var(--foreground)",
+                }}
+              />
+              <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "var(--muted-foreground)" }}>
+                修改后，下次登录请使用新账号
+              </span>
+            </label>
+          )}
+          {!compact && lastLogin && (
             <p style={{ fontSize: "0.75rem", color: "var(--muted-foreground)", margin: 0 }}>
               上次登录：{lastLogin}
             </p>

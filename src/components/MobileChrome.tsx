@@ -2,6 +2,7 @@
 
 import { ArrowLeft, FileText, Home, Search, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import ThemeToggle from "@/components/ThemeToggle";
 
 /**
  * Mobile WebApp chrome (ADR-0045): fixed AppBar + bottom Tabbar. Rendered only
@@ -81,7 +82,7 @@ export default function MobileChrome({
               <ArrowLeft className="size-5" />
             </button>
           )}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="truncate font-display text-base font-bold tracking-tight">
               {title}
             </div>
@@ -90,6 +91,9 @@ export default function MobileChrome({
                 {siteDescription}
               </div>
             )}
+          </div>
+          <div className="ml-auto shrink-0">
+            <ThemeToggle />
           </div>
         </div>
       </header>

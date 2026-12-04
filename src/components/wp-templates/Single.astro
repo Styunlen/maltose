@@ -2,7 +2,7 @@
 import WordPressBlocks from "@components/WordPressBlocks";
 import wpBlocks from "@components/wp-blocks";
 import { gql } from "@apollo/client/core";
-const { node } = Astro.props;
+const { node, articleBundle } = Astro.props;
 import { LiquidButton } from "@components/animate-ui/buttons/liquid.tsx";
 import { formatPostDate } from "@lib/time";
 import {
@@ -11,11 +11,16 @@ import {
   getAdjacentPosts,
   layoutQuery,
   countContentWords,
-  commentUiMetaQuery,
+  commentUiBundleQuery,
+  shuffle,
 } from "@api/api";
 import { renderCommentMd } from "@lib/markdown";
 import CommentSection from "../CommentSection";
 import ParagraphComments from "../ParagraphComments";
+import ArticleImageLightbox from "../article/ArticleImageLightbox";
+import {
+  collectArticleMediaIds,
+} from "@lib/article-media-originals";
 
 // Blogger's WordPress user ids (from env, comma-separated, default [1]).
 // Multiple ids cover legacy duplicate accounts (e.g. 1 and 97) so every
@@ -50,6 +55,14 @@ const renderedComments = (node.comments?.nodes ?? []).map((c: any) => ({
   ...c,
   rawContent: c.content || "",
   content: renderCommentMd(c.content || ""),
+  parent: c.parent?.node
+    ? {
+        node: {
+          ...c.parent.node,
+          content: renderCommentMd(c.parent.node.content || ""),
+        },
+      }
+    : c.parent,
   children: (c.children || []).map((child: any) => ({
     ...child,
     rawContent: child.content || "",
@@ -57,46 +70,61 @@ const renderedComments = (node.comments?.nodes ?? []).map((c: any) => ({
   })),
 }));
 
-// Comment UI metadata (ADR-0046): editedAt / history visibility / site default.
-// Separate fail-soft query so an older WordPress theme cannot break the page.
-let historyPublicDefault = false;
-try {
-  const meta = await commentUiMetaQuery(uri);
-  historyPublicDefault = Boolean(meta?.siteConfig?.commentHistoryPublic);
-  const metaNodes = meta?.nodeByUri?.comments?.nodes ?? [];
-  const metaMap = new Map<number, any>();
-  for (const entry of metaNodes) {
-    metaMap.set(entry.databaseId, entry);
-  }
-  for (const comment of renderedComments as any[]) {
-    const entry = metaMap.get(comment.databaseId);
-    if (!entry) continue;
-    comment.editedAt = entry.editedAt ?? null;
-    comment.historyVisibility = entry.historyVisibility ?? "inherit";
-    comment.historyPublic = Boolean(entry.historyPublic);
-    for (const child of comment.children ?? []) {
-      const childEntry = metaMap.get(child.databaseId);
-      if (!childEntry) continue;
-      child.editedAt = childEntry.editedAt ?? null;
-      child.historyVisibility = childEntry.historyVisibility ?? "inherit";
-      child.historyPublic = Boolean(childEntry.historyPublic);
+// Group-chat metadata / config / block counts (ADR-0051). ArticleBundle
+// already includes the shell; the catch-all/legacy path still queries it.
+const commentBundle = articleBundle
+  ? {
+      nodeByUri: {
+        commentGroupMeta: node.commentGroupMeta ?? null,
+        blockCommentCounts: node.blockCommentCounts ?? null,
+        commentReplyCounts: node.commentReplyCounts ?? null,
+      },
+      siteConfig: articleBundle.siteConfig ?? null,
     }
+  : await commentUiBundleQuery(uri);
+const historyPublicDefault = Boolean(
+  commentBundle?.siteConfig?.commentHistoryPublic,
+);
+const commentGroupMeta = commentBundle?.nodeByUri?.commentGroupMeta ?? null;
+const commentGroupConfig = commentBundle?.siteConfig ?? null;
+const blockCommentCounts = commentBundle?.nodeByUri?.blockCommentCounts ?? null;
+const commentReplyCounts = commentBundle?.nodeByUri?.commentReplyCounts ?? null;
+const commentSubtreeCounts = commentReplyCounts;
+
+// Attach direct reply counts independent of the loaded comment window (ADR-0051).
+const replyCountMap = new Map<number, number>();
+for (const row of commentReplyCounts ?? []) {
+  if (row?.commentId != null) {
+    replyCountMap.set(Number(row.commentId), Number(row.count) || 0);
   }
-} catch (err) {
-  logger.debug(
-    { err, module: "Single" },
-    "Comment UI metadata unavailable (theme deploy lag)",
-  );
+}
+const subtreeCountMap = new Map<number, number>();
+for (const row of commentSubtreeCounts ?? []) {
+  if (row?.commentId != null) {
+    subtreeCountMap.set(Number(row.commentId), Number(row.subtreeCount) || 0);
+  }
+}
+for (const comment of renderedComments as any[]) {
+  comment.replyCount = replyCountMap.get(comment.databaseId) ?? 0;
+  comment.subtreeCount = subtreeCountMap.get(comment.databaseId) ?? 0;
 }
 
-// Paragraph-comment aggregation (ADR-0036 P3): clientId → comment count,
-// SSR-computed from the fetched comment list (zero extra requests). The WP
-// response is flat (tree built client-side), so iterate every node incl. replies.
+// Paragraph-comment aggregation (ADR-0036 P3): prefer the WP blockCommentCounts
+// aggregate (independent of the timeline window); fall back to the fetched
+// window when the theme field is not deployed yet.
 const commentsByBlock: Record<string, number> = {};
-for (const c of node.comments?.nodes ?? []) {
-  const ref = c.blockReference;
-  if (ref?.clientId) {
-    commentsByBlock[ref.clientId] = (commentsByBlock[ref.clientId] ?? 0) + 1;
+if (blockCommentCounts?.length) {
+  for (const entry of blockCommentCounts) {
+    if (entry?.clientId) {
+      commentsByBlock[entry.clientId] = Number(entry.count) || 0;
+    }
+  }
+} else {
+  for (const c of node.comments?.nodes ?? []) {
+    const ref = c.blockReference;
+    if (ref?.clientId) {
+      commentsByBlock[ref.clientId] = (commentsByBlock[ref.clientId] ?? 0) + 1;
+    }
   }
 }
 
@@ -120,41 +148,42 @@ if(!isPost && !isPage) {
 }
 
 if (isPost || isPage) {
-  const contentNodeId = node.id;
-  const fragmentEntries = Object.values(wpBlocks)
-    .filter((item: any) => item?.fragments)
-    .map((block: any) => block.fragments.entry)
-    .join("");
+  // ArticleBundle already carries editorBlocks; only the legacy path (e.g.
+  // catch-all pages) needs the separate GetPost query.
+  let rawBlocks = node.editorBlocks ?? null;
+  if (!rawBlocks) {
+    const fragmentEntries = Object.values(wpBlocks)
+      .filter((item: any) => item?.fragments)
+      .map((block: any) => block.fragments.entry)
+      .join("");
 
-const fragmentKeys = Object.values(wpBlocks)
-  .filter((item:any) => item.fragments)
-  .map((block:any) => `...${block.fragments.key}`)
-  .join("  \n");
+    const fragmentKeys = Object.values(wpBlocks)
+      .filter((item: any) => item.fragments)
+      .map((block: any) => `...${block.fragments.key}`)
+      .join("  \n");
 
-const queryString = `
-  ${fragmentEntries}
-  query GetPost($databaseId: ID!, $asPreview: Boolean!) {
-    ${node.__typename.toLowerCase()}(id: $databaseId, asPreview: $asPreview) {
-        editorBlocks {
-          name
-          clientId
-          parentClientId
-          renderedHtml
-          type
-          cssClassNames
-          ${fragmentKeys}
+    const queryString = `
+      ${fragmentEntries}
+      query GetPost($databaseId: ID!, $asPreview: Boolean!) {
+        ${node.__typename.toLowerCase()}(id: $databaseId, asPreview: $asPreview) {
+            editorBlocks {
+              name
+              clientId
+              parentClientId
+              renderedHtml
+              type
+              cssClassNames
+              ${fragmentKeys}
+          }
+        }
       }
-    }
+    `;
+    const queryResult = (await getQuery(gql(queryString), {
+      databaseId: node.id,
+      asPreview: false,
+    })) as any;
+    rawBlocks = queryResult?.[node.__typename.toLowerCase()]?.editorBlocks || [];
   }
-`;
-  // console.log(queryString)
-const queryResult = 
-  (await getQuery(gql(queryString), {
-    databaseId: node.id,
-    asPreview: false,
-  })) as any
-// console.log("GraphQL query result for post ID", node.id, ":", JSON.stringify(queryResult, null, 2));
-  const rawBlocks = (queryResult as any)?.[node.__typename.toLowerCase()]?.editorBlocks || [];
 
 // console.log("Fetched raw blocks for post ID", node.id, ":", JSON.stringify(rawBlocks, null, 2));
 // Transform raw blocks to our supported block format
@@ -212,6 +241,20 @@ const totalPages = pageBlocks.length;
 // Orphan detection: all block clientIds across all pages (ADR-0036 P3).
 blockClientIds = collectClientIds(pageBlocks.flat());
 
+// ── Original-resolution media for the image lightbox ──────────────────────
+// Collect attachment ids from article blocks + comments (including replies and
+// raw Markdown). The lightbox resolves full-size URLs on the client, so this
+// stays network-free and the article keeps a single SSR request.
+const commentMediaSources = (renderedComments as any[]).flatMap((c) => [
+  { content: c.rawContent },
+  c,
+  ...(c.children ?? []).flatMap((child: any) => [
+    { content: child.rawContent },
+    child,
+  ]),
+]);
+const mediaIds = collectArticleMediaIds(rootBlocks, commentMediaSources);
+
 // ── Hero cover ────────────────────────────────────────────────────────────
 const featuredImage = node.featuredImage?.node?.sourceUrl;
 
@@ -255,41 +298,53 @@ const SUMMARY_LEN = 200;
 const summaryText = bodyText.slice(0, SUMMARY_LEN);
 const showSummary = bodyText.length > SUMMARY_LEN;
 
-// ── Author card + related posts (fetched in-component: SSR supports await) ─
+// ── Author card + related posts ───────────────────────────────────────────
 let siteInfo = { title: "", description: "" };
 let relatedPosts: any[] = [];
-// 三个独立查询并行发起（SWR 优化）：layout / 随机推荐 / 相邻文章互不依赖，
-// 串行 await 会各自等待前一个的 WP 往返；Promise.allSettled 同时发出，
-// 总耗时 ≈ 最慢的一个而非三者之和。
-const [layoutRes, randomRes, adjRes] = await Promise.allSettled([
-  layoutQuery(),
-  getRandomPosts(4),
-  isPost && node.date ? getAdjacentPosts(node.date) : Promise.resolve(null),
-]);
-if (layoutRes.status === "fulfilled") {
-  siteInfo = {
-    title: layoutRes.value?.generalSettings?.title ?? "",
-    description: layoutRes.value?.generalSettings?.description ?? "",
-  };
-} else {
-  logger.warn({ ...logContext, event: "single.layout.failed", reason: layoutRes.reason }, "layoutQuery failed");
-}
-if (randomRes.status === "fulfilled") {
-  relatedPosts = (randomRes.value as any[])
-    .filter((p: any) => p.databaseId !== node.databaseId && p.uri !== node.uri)
-    .slice(0, 2);
-} else {
-  logger.warn({ ...logContext, event: "single.random-posts.failed", reason: randomRes.reason }, "getRandomPosts failed");
-}
-// 上一篇/下一篇（按发布时间邻接；仅 Post 有，Page 无）
 let prevPost: any = null;
 let nextPost: any = null;
-if (isPost && node.date) {
-  if (adjRes.status === "fulfilled" && adjRes.value) {
-    prevPost = adjRes.value.prevPost;
-    nextPost = adjRes.value.nextPost;
+
+if (articleBundle) {
+  // Related cards come from the same bundle (most-viewed pool, shuffled so
+  // every article doesn't show the same two). No extra request.
+  siteInfo = {
+    title: articleBundle?.generalSettings?.title ?? "",
+    description: articleBundle?.generalSettings?.description ?? "",
+  };
+  relatedPosts = shuffle(articleBundle?.relatedPosts ?? [])
+    .filter((p: any) => p.databaseId !== node.databaseId && p.uri !== node.uri)
+    .slice(0, 2);
+  prevPost = node.adjacentLinks?.previous ?? null;
+  nextPost = node.adjacentLinks?.next ?? null;
+} else {
+  // Legacy path (catch-all pages / theme fallback).
+  const [layoutRes, randomRes, adjRes] = await Promise.allSettled([
+    layoutQuery(),
+    getRandomPosts(4),
+    isPost && node.date ? getAdjacentPosts(node.date) : Promise.resolve(null),
+  ]);
+  if (layoutRes.status === "fulfilled") {
+    siteInfo = {
+      title: layoutRes.value?.generalSettings?.title ?? "",
+      description: layoutRes.value?.generalSettings?.description ?? "",
+    };
   } else {
-    logger.warn({ ...logContext, event: "single.adjacent-posts.failed", reason: adjRes.reason }, "getAdjacentPosts failed");
+    logger.warn({ ...logContext, event: "single.layout.failed", reason: layoutRes.reason }, "layoutQuery failed");
+  }
+  if (randomRes.status === "fulfilled") {
+    relatedPosts = (randomRes.value as any[])
+      .filter((p: any) => p.databaseId !== node.databaseId && p.uri !== node.uri)
+      .slice(0, 2);
+  } else {
+    logger.warn({ ...logContext, event: "single.random-posts.failed", reason: randomRes.reason }, "getRandomPosts failed");
+  }
+  if (isPost && node.date) {
+    if (adjRes.status === "fulfilled" && adjRes.value) {
+      prevPost = adjRes.value.prevPost;
+      nextPost = adjRes.value.nextPost;
+    } else {
+      logger.warn({ ...logContext, event: "single.adjacent-posts.failed", reason: adjRes.reason }, "getAdjacentPosts failed");
+    }
   }
 }
 ---
@@ -597,11 +652,17 @@ if (isPost && node.date) {
           comments={renderedComments}
           postDatabaseId={node.databaseId}
           postUri={node.uri}
-          canComment={Boolean(Astro.locals.user)}
           currentUserId={Astro.locals.wpUserId}
+          user={Astro.locals.user}
+          commentStatus={node.commentStatus ?? "closed"}
+          groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+          groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
+          groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
           siteOwnerUserIds={siteOwnerUserIds}
           blockClientIds={blockClientIds}
           historyPublicDefault={historyPublicDefault}
+          commentReplyCounts={replyCountMap}
+          commentSubtreeCounts={subtreeCountMap}
         />
 
         <CommentSection 
@@ -616,6 +677,13 @@ if (isPost && node.date) {
           siteOwnerUserIds={siteOwnerUserIds}
           blockClientIds={blockClientIds}
           historyPublicDefault={historyPublicDefault}
+          commentsPageInfo={node.comments?.pageInfo}
+          groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+          groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
+          groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
+          groupMeta={commentGroupMeta}
+          commentReplyCounts={replyCountMap}
+          commentSubtreeCounts={subtreeCountMap}
         />
 
         {
@@ -703,11 +771,17 @@ if (isPost && node.date) {
           comments={renderedComments}
           postDatabaseId={node.databaseId}
           postUri={node.uri}
-          canComment={Boolean(Astro.locals.user)}
           currentUserId={Astro.locals.wpUserId}
+          user={Astro.locals.user}
+          commentStatus={node.commentStatus ?? "closed"}
+          groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+          groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
+          groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
           siteOwnerUserIds={siteOwnerUserIds}
           blockClientIds={blockClientIds}
           historyPublicDefault={historyPublicDefault}
+          commentReplyCounts={replyCountMap}
+          commentSubtreeCounts={subtreeCountMap}
         />
 
         <CommentSection 
@@ -722,6 +796,13 @@ if (isPost && node.date) {
           siteOwnerUserIds={siteOwnerUserIds}
           blockClientIds={blockClientIds}
           historyPublicDefault={historyPublicDefault}
+          commentsPageInfo={node.comments?.pageInfo}
+          groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+          groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
+          groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
+          groupMeta={commentGroupMeta}
+          commentReplyCounts={replyCountMap}
+          commentSubtreeCounts={subtreeCountMap}
         />
       </article>
 
@@ -738,6 +819,12 @@ if (isPost && node.date) {
     </>
   )
 }
+
+<ArticleImageLightbox
+  client:load
+  mediaIds={mediaIds}
+  pathname={Astro.url.pathname}
+/>
 
 <script>
   const summaryText = document.getElementById("article-summary-text");
@@ -783,6 +870,16 @@ if (isPost && node.date) {
       } catch {}
     });
   }
+</script>
+
+<script is:inline data-astro-rerun>
+  // The static (pre-hydration) comment list renders oldest→newest; pin the
+  // scroll container to the newest messages before first paint, matching the
+  // virtualized timeline that takes over after hydration.
+  (() => {
+    const el = document.getElementById("chat-scroll");
+    if (el) el.scrollTop = el.scrollHeight;
+  })();
 </script>
 
 <style>

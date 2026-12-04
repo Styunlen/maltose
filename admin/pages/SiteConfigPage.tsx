@@ -23,6 +23,7 @@ export function SiteConfigPage() {
   const friendsPageUrl = form.friends_page_url ?? "";
   const aboutPageUrl = form.about_page_url ?? "";
   const commentHistoryPublic = form.comment_history_public === 1;
+  const groupTitlePresets = form.comment_group_title_presets ?? [];
   const knownUsers = new Map(users.map((user) => [user.id, user.name]));
 
   const updateLink = (index: number, patch: Partial<SocialLink>) => {
@@ -62,6 +63,9 @@ export function SiteConfigPage() {
                 friends_page_url: friendsPageUrl,
                 about_page_url: aboutPageUrl,
                 comment_history_public: commentHistoryPublic ? 1 : 0,
+                comment_group_title: form.comment_group_title,
+                comment_group_join_copy: form.comment_group_join_copy,
+                comment_group_join_label: form.comment_group_join_label,
               })
             }
             disabled={saving}
@@ -271,6 +275,59 @@ export function SiteConfigPage() {
             placeholder="/me-comments"
             onChange={(e) => set("about_page_url", e.target.value)}
           />
+        </Field>
+      </Card>
+
+      <Card className="mb-4">
+        <div className="mb-3">
+          <div className="text-sm font-semibold">评论区群聊文案</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            标题 / OTP 副句 / 加入按钮文案均可配置；留空由后端回退默认值。
+            ReadingTools 入口仍使用「评论」文案。
+          </div>
+        </div>
+        <Field
+          label="群聊标题"
+          description="用于群聊头部主标与相关 aria 文案，可从预设中选择或直接输入自定义标题。"
+        >
+          <input
+            value={form.comment_group_title}
+            list="comment-group-title-presets"
+            placeholder="群聊"
+            onChange={(e) => set("comment_group_title", e.target.value)}
+          />
+          <datalist id="comment-group-title-presets">
+            {groupTitlePresets.map((preset) => (
+              <option key={preset} value={preset} />
+            ))}
+          </datalist>
+        </Field>
+        <Field
+          label="OTP 副句"
+          description="未登录内嵌 OTP 加入卡的副句，默认「用邮箱验证码加入，和大家一起吐槽这篇」。"
+        >
+          <textarea
+            value={form.comment_group_join_copy}
+            rows={2}
+            onChange={(e) => set("comment_group_join_copy", e.target.value)}
+          />
+        </Field>
+        <Field
+          label="加入按钮文案"
+          description="登录未评论时发送按钮文案，默认「加入群聊」。"
+        >
+          <input
+            value={form.comment_group_join_label}
+            onChange={(e) => set("comment_group_join_label", e.target.value)}
+          />
+        </Field>
+        <Field
+          label="评论嵌套层数"
+          description="来自 WordPress「设置 → 讨论」的 thread_comments_depth；此处只读，修改请到 WP 原生设置。"
+        >
+          <span className="inline-flex h-9 items-center text-sm text-muted-foreground">
+            {form.thread_comments_depth}
+          </span>
         </Field>
       </Card>
 

@@ -74,6 +74,20 @@ function resolveContentTemplate(node) {
 
 const Template = resolveContentTemplate(node);
 
+// The WordPress test page (`MaltoseTestData`) exists only for pagination QA.
+// `wp_robots` only affects WP-native templates, so Astro must emit its own
+// robots meta for this route (ADR-0051).
+const decodedUri = (() => {
+  try {
+    return decodeURI(uri);
+  } catch {
+    return uri;
+  }
+})();
+const isTestPage =
+  node?.__typename === "Page" &&
+  (decodedUri === "/分页测试" || decodedUri === "/分页测试/");
+
 // Posts/pages embed live view counts → never cache at the HTTP layer.
 // Archive (category/tag) pages have no view counts → cacheable.
 if (node?.__typename === "Post" || node?.__typename === "Page") {
@@ -105,7 +119,11 @@ if (node?.__typename === "Post" || node?.__typename === "Page") {
       <p>the requested content could not be found.</p>
     </MainLayout>
   ) : (
-    <MainLayout title={node.title || node.name} description={node.excerpt}>
+    <MainLayout
+      title={node.title || node.name}
+      description={node.excerpt}
+      robots={isTestPage ? "noindex, nofollow" : undefined}
+    >
       <Template
         node={node}
         page={currentPage}

@@ -125,7 +125,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     // blockReference rides inside GetNodeByURI comment nodes — invalidate so
     // the next read reflects the new anchor (ADR-0024).
     __internalLruCache.deleteByPrefix("GetNodeByURI:");
+    __internalLruCache.deleteByPrefix("CommentUiBundle:");
+    __internalLruCache.deleteByPrefix("ArticleBundle:");
     __internalLruCache.deleteByPrefix("PreviewByUri:");
+    __internalLruCache.deleteByPrefix("CommentGroupMeta:");
+    __internalLruCache.deleteByPrefix("BlockCommentCounts:");
 
     return new Response(
       JSON.stringify({ success: true }),

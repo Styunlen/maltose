@@ -7,7 +7,7 @@
 # regardless of how they were installed, so the deploy scripts are portable
 # across environments.
 #
-# Usage: source it from deploy.sh / deploy-gate.sh before invoking pnpm/pm2.
+# Usage: source it from deploy.sh / deploy-gate.sh before invoking bun/pm2.
 # Override: set DEPLOY_TOOLCHAIN_PATH to force a specific toolchain bin dir.
 
 # 1. Explicit override — validate, else warn and fall through to probing.
@@ -86,10 +86,11 @@ if [ -d "$HOME/.nvm/versions/node" ]; then
   fi
 fi
 
-# 3. Probe remaining per-user version managers + pnpm global bin + system
+# 3. Probe remaining per-user version managers + Bun/pnpm global bins + system
 #    locations, in order. First dir that contains a `node` binary wins.
 for dir in \
   "$HOME/.local/bin" \
+  "$HOME/.bun/bin" \
   "$HOME/.local/share/pnpm/bin" \
   "$HOME/.volta/bin" \
   "$HOME/.fnm" \
@@ -105,7 +106,18 @@ do
   fi
 done
 
-# 3b. pnpm global bin: tools installed with `pnpm add -g` (e.g. pm2) live in a
+# 3a. Bun global bin: the official installer puts Bun in ~/.bun/bin (or
+#     $BUN_INSTALL/bin). It is independent of the Node dir selected above.
+bun_bin="${BUN_INSTALL:-$HOME/.bun}/bin"
+if [ -d "$bun_bin" ]; then
+  case ":$PATH:" in
+    *":$bun_bin:"*) ;;
+    *) export PATH="$bun_bin:$PATH" ;;
+  esac
+fi
+
+# 3b. pnpm global bin: kept as a compatibility probe for existing servers where
+#     pm2 was installed with `pnpm add -g`; Bun is now the package manager.
 #     separate dir, NOT next to node — so the node-anchored probe above can't
 #     see them. We derive it from pnpm's OWN default (avoiding `pnpm bin -g`,
 #     which ERRORS with exit 1 whenever the bin dir is not already on PATH —
@@ -141,9 +153,10 @@ if [ "${DEPLOY_DEBUG:-0}" = "1" ]; then
     echo "HOME=$HOME"
     echo "DEPLOY_TOOLCHAIN_PATH=${DEPLOY_TOOLCHAIN_PATH:-<unset>}"
     echo "nvm_node_bin=${nvm_node_bin:-<none>}"
+    echo "bun_bin=${bun_bin:-<none>}"
     echo "pnpm_global_bin=${pnpm_global_bin:-<none>}"
     echo "node=$(command -v node 2>/dev/null || echo MISSING) ($(node -v 2>/dev/null || echo '?') 2>/dev/null)"
-    echo "pnpm=$(command -v pnpm 2>/dev/null || echo MISSING)"
+    echo "bun=$(command -v bun 2>/dev/null || echo MISSING)"
     echo "pm2=$(command -v pm2 2>/dev/null || echo MISSING)"
     echo "PATH=$PATH"
     echo "===== end ====="
@@ -154,9 +167,10 @@ if [ "${DEPLOY_DEBUG:-0}" = "1" ]; then
     echo "HOME=$HOME"
     echo "DEPLOY_TOOLCHAIN_PATH=${DEPLOY_TOOLCHAIN_PATH:-<unset>}"
     echo "nvm_node_bin=${nvm_node_bin:-<none>}"
+    echo "bun_bin=${bun_bin:-<none>}"
     echo "pnpm_global_bin=${pnpm_global_bin:-<none>}"
     echo "node=$(command -v node 2>/dev/null || echo MISSING)"
-    echo "pnpm=$(command -v pnpm 2>/dev/null || echo MISSING)"
+    echo "bun=$(command -v bun 2>/dev/null || echo MISSING)"
     echo "pm2=$(command -v pm2 2>/dev/null || echo MISSING)"
     echo "PATH=$PATH"
     echo "===== end ====="

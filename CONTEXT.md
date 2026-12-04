@@ -119,4 +119,4 @@ Mint-green theme (user's final choice): `--primary` / `--ring` = `#00f0a0`, `--a
 
 ## Deployment
 
-GitHub Actions `Deploy Staging` on `develop` push → rsync to server → `pnpm install` + pm2 reload. Push uses SSH port 443. `docs/blog/` is never committed.
+GitHub Actions `Deploy Staging` on `develop` push → rsync to server → `bun install` + pm2 delete/start. Push uses SSH port 443. `docs/blog/` is never committed.

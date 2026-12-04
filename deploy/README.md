@@ -64,7 +64,7 @@ bash deploy/setup.sh
 
 脚本会交互式引导你：
 1. **选择本机角色**（production / staging / both）——决定创建哪些目录和 SSH key
-2. 检测发行版并安装 Node 22 + pnpm + pm2 + rsync
+2. 检测发行版并安装 Node 22 + Bun + pm2 + rsync
    （支持 apt / dnf / pacman / apk；**未知发行版提示手动安装后继续**）
 3. 创建受限部署用户 + 目标目录（**自动检测跨用户 home 的 700 权限风险**）
 4. 安装 deploy.sh / deploy-gate.sh 到服务器
@@ -101,10 +101,12 @@ sudo -u deploy chmod +x /home/deploy/.local/bin/maltose-deploy/deploy.sh /home/d
 ### 1.3 安装运行时
 
 ```bash
-# Node 22 + pnpm + pm2（以 deploy 用户安装）
+# Node 22 + Bun + pm2（以 deploy 用户安装）
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt-get install -y nodejs
-sudo -u deploy npm install -g pnpm pm2
+sudo -u deploy bash -c 'curl -fsSL https://bun.sh/install | bash'
+sudo -u deploy npm install -g pm2
+sudo ln -sf /home/deploy/.bun/bin/bun /usr/local/bin/bun
 ```
 
 ### 1.4 受限 SSH key（核心安全机制）
@@ -134,7 +136,7 @@ command="/home/deploy/.local/bin/maltose-deploy/deploy-gate.sh",no-port-forwardi
 
 > **部署目录配置**：目录**以 GitHub secret 为准**（方案 2，ADR-0033）。workflow 的
 > rsync 目标 = `PRODUCTION_PATH`/`STAGING_PATH` secret，并把同一路径传给服务器
-> `deploy <env> <path>`。服务器脚本在**该精确目录**执行 `pnpm install` + `pm2 reload`。
+> `deploy <env> <path>`。服务器脚本在**该精确目录**执行 `bun install` + `pm2 delete/start`。
 > **改 GitHub variable 即可切换部署目录**，无需碰服务器。deploy-gate 校验路径为绝对路径
 > 且无 `..` 穿越；目录由 deploy 用户权限（非 root）兜底。
 
@@ -239,7 +241,7 @@ SSH `authorized_keys` 的 `command=` 触发的是**非交互 shell**——PATH �
 **不会加载** `.bashrc` / `.zshrc` / `.profile`。因此用 nvm 等版本管理器安装的
 node/pm2 在部署时可能报 `pm2: command not found`（exit 127）。
 
-`deploy/env.sh`（随脚本一起部署）自动解决：它在运行 `pnpm`/`pm2` 前**探测常见
+`deploy/env.sh`（随脚本一起部署）自动解决：它在运行 `bun`/`pm2` 前**探测常见
 工具链位置**并加入 PATH：
 
 ```bash
@@ -249,7 +251,8 @@ node/pm2 在部署时可能报 `pm2: command not found`（exit 127）。
 #   2. 无 default → 按版本号取最新已装（v26 优先于 v18，非字典序）
 # 其他工具链探测顺序（第一个含 node 的目录生效）：
 #   ~/.local/bin                 # XDG 用户可执行目录
-#   ~/.local/share/pnpm/bin      # pnpm 全局 bin（pnpm add -g 装的 pm2 在这!）
+#   ~/.bun/bin                   # Bun 官方安装器路径
+#   ~/.local/share/pnpm/bin      # pnpm 全局 bin（兼容旧 pm2 安装）
 #   ~/.volta/bin                 # volta
 #   ~/.fnm                       # fnm
 #   ~/.asdf/shims                # asdf
@@ -258,17 +261,16 @@ node/pm2 在部署时可能报 `pm2: command not found`（exit 127）。
 #   $PNPM_HOME → $XDG_DATA_HOME/pnpm → ~/.local/share/pnpm）
 ```
 
-> **pm2 用 `pnpm add -g` 安装的服务器**：pm2 的 shim 在 pnpm 全局 bin 目录
-> （pnpm 10 为 `~/.local/share/pnpm`，pnpm 11 为 `~/.local/share/pnpm/bin`），
-> **不在** node 的 bin 目录里。env.sh 按 pnpm 官方默认值自动推导该位置
-> （显式设置了 `global-bin-dir` 时优先用配置值）。
+> **Bun**：官方安装器默认放在 `~/.bun/bin`（或 `$BUN_INSTALL/bin`），env.sh
+> 会主动加入 PATH。若 pm2 仍是用旧的 `pnpm add -g` 安装的，env.sh 保留 pnpm
+> 全局 bin 探测作为兼容路径；新服务器建议用 `npm install -g pm2`。
 
 - **零配置**：上述任一工具链安装方式都能自动找到；nvm 多版本自动取 default 或最新
 - **强制覆盖**：设置环境变量 `DEPLOY_TOOLCHAIN_PATH=/path/to/bin` 可跳过探测
   （校验该路径下有可执行 `node`；若路径无效，打印警告并自动回退到探测）
 - **不修改任何 shell 配置**：`.bashrc`/`.zshrc`/`.profile` 均无需改动
 - **调试**：设置 `DEPLOY_DEBUG=1`（可写在 `authorized_keys` 的 `command=` 前缀）时，
-  env.sh 在 stderr 打印 node/pnpm/pm2 的解析结果与最终 PATH，并追加
+  env.sh 在 stderr 打印 node/bun/pm2 的解析结果与最终 PATH，并追加
   `env-debug.log` 到部署脚本同目录——部署失败时把这个文件发给我们即可定位
 
 > 若你的 node/pm2 安装在上述列表之外的路径，设置 `DEPLOY_TOOLCHAIN_PATH`

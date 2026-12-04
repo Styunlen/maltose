@@ -2,7 +2,7 @@
 
 - Status: Accepted (direction)
 - Date: 2026-12-04
-- Implementation: POC validated; production migration is phased and not applied yet
+- Implementation: POC validated. Phase 1 (Bun packaging/CI/deploy scripts) is in progress on a worktree; production is not migrated yet.
 - Related: ADR-0033 (CI/CD), ADR-0044 (React admin), ADR-0052/0056 (perf)
 
 ## Context

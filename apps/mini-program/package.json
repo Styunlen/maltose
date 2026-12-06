@@ -14,7 +14,8 @@
     "@dcloudio/uni-mp-weixin": "3.0.0-5030420261029002",
     "@maltose/core": "workspace:*",
     "nanostores": "^1.5.5",
-    "vue": "^3.4.21"
+    "vue": "^3.4.21",
+    "uview-plus": "3.8.138"
   },
   "devDependencies": {
     "@dcloudio/types": "^3.4.8",
@@ -23,6 +24,7 @@
     "@vue/runtime-core": "^3.4.21",
     "typescript": "^5.9.2",
     "vite": "5.2.8",
-    "vue-tsc": "^3.4.0"
+    "vue-tsc": "^3.4.0",
+    "sass": "1.63.2"
   }
 }

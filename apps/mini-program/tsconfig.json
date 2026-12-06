@@ -23,7 +23,8 @@
     ],
     "types": [
       "@dcloudio/types",
-      "vite/client"
+      "vite/client",
+      "uview-plus/types"
     ]
   },
   "include": [

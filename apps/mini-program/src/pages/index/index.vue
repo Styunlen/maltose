@@ -1,9 +1,9 @@
 <template>
   <view class="page">
     <text class="title">Maltose</text>
-    <text class="line">core date: {{ formatted }}</text>
-    <text class="line">chat sections: {{ sectionCount }}</text>
-    <button class="counter" @click="increment">count: {{ count }}</button>
+    <up-cell title="core date" :value="formatted" />
+    <up-cell title="chat sections" :value="String(sectionCount)" />
+    <up-button type="primary" :text="`count: ${count}`" @click="increment" />
   </view>
 </template>
 
@@ -61,17 +61,5 @@ function increment() {
   font-size: 44rpx;
   font-weight: 600;
   color: #0f172a;
-}
-
-.line {
-  font-size: 28rpx;
-  color: #475569;
-}
-
-.counter {
-  margin-top: 16rpx;
-  background: #00f0a0;
-  color: #0f172a;
-  border-radius: 12rpx;
 }
 </style>

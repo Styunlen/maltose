@@ -137,6 +137,11 @@ command="/home/deploy/.local/bin/maltose-deploy/deploy-gate.sh",no-port-forwardi
 > **部署目录配置**：目录**以 GitHub secret 为准**（方案 2，ADR-0033）。workflow 的
 > rsync 目标 = `PRODUCTION_PATH`/`STAGING_PATH` secret，并把同一路径传给服务器
 > `deploy <env> <path>`。服务器脚本在**该精确目录**执行 `bun install` + `pm2 delete/start`。
+>
+> **monorepo 产物**：CI 上传 `apps/web/dist/` + `apps/web/package.json` +
+> `packages/shared/package.json` + 根 `package.json`/`bun.lock`。服务器在部署根目录
+> 执行 `bun install --production --frozen-lockfile`，Bun 会按 workspace 清单安装
+> web 的生产依赖；未上传的 `apps/admin` 会被跳过（仅提示，不报错）。
 > **改 GitHub variable 即可切换部署目录**，无需碰服务器。deploy-gate 校验路径为绝对路径
 > 且无 `..` 穿越；目录由 deploy 用户权限（非 root）兜底。
 

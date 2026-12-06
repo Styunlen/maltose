@@ -42,7 +42,9 @@ jobs:
         with:
           name: dist
           path: |
-            dist/
+            apps/web/dist/
+            apps/web/package.json
+            packages/shared/package.json
             ecosystem.config.cjs
             package.json
             bun.lock

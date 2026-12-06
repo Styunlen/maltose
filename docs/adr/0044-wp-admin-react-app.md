@@ -1,5 +1,8 @@
 # ADR-0044: Argon-Style WordPress Admin App (React + REST)
 
+> Tooling note (ADR-0057): the admin app now lives in `apps/admin`
+> (`apps/admin/vite.config.ts`) and builds with `bun run build:admin`.
+
 - Status: Accepted
 - Date: 2026-11-20
 

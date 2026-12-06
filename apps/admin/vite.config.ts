@@ -13,7 +13,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   root,
-  // The repo's public/ is the Astro frontend's static dir; never copy it.
+  // The repo's public/ belongs to the web app; never copy it.
   publicDir: false,
   plugins: [react(), tailwindcss()],
   resolve: {
@@ -22,10 +22,10 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: "wordpress-theme/assets/admin",
+    outDir: "../../wordpress-theme/assets/admin",
     emptyOutDir: true,
     rollupOptions: {
-      input: path.resolve(root, "admin/main.tsx"),
+      input: path.resolve(root, "src/main.tsx"),
       output: {
         entryFileNames: "admin.js",
         assetFileNames: (assetInfo) =>

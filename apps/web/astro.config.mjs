@@ -21,11 +21,8 @@ const BUILD_TIME = new Date().toISOString();
 // so for local dev we explicitly load `.env` into the process before the
 // config is evaluated. Production is unaffected: pm2 already injects the
 // deploy-dir `.env` via `node_args: --env-file=.env`.
-const env = loadEnv(process.env.NODE_ENV || "development", process.cwd(), "");
-for (const [k, v] of Object.entries(env)) {
-  if (process.env[k] === undefined) process.env[k] = v;
-}
-
+// `.env` stays at the deploy/workspace root (apps/web is not the repo root);
+// loaded after `dirname` below.
 // https://astro.build/config
 import node from "@astrojs/node";
 import path from "path";
@@ -35,6 +32,12 @@ import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
 const filename = fileURLToPath(import.meta.url); // 这里不能声明__filename,因为已经有内部的__filename了，重复声明会报错
 const dirname = path.dirname(filename);
+const repoRoot = path.resolve(dirname, "../..");
+const env = loadEnv(process.env.NODE_ENV || "development", repoRoot, "");
+for (const [k, v] of Object.entries(env)) {
+  if (process.env[k] === undefined) process.env[k] = v;
+}
+
 import viteCommonjs from "vite-plugin-commonjs";
 import Icons from "unplugin-icons/vite";
 
@@ -70,6 +73,9 @@ adapter: node({
   },
 
   vite: {
+    // `.env` lives at the deploy/workspace root (see repoRoot above); keep
+    // Vite's import.meta.env loading aligned with that instead of apps/web.
+    envDir: repoRoot,
     define: {
       __BUILD_COMMIT__: JSON.stringify(BUILD_COMMIT),
       __BUILD_TIME__: JSON.stringify(BUILD_TIME),
@@ -82,8 +88,8 @@ adapter: node({
     ],
     server: {
       fs: {
-        allow: [path.resolve(dirname)],
-        deny: [path.resolve(dirname, "../blogFriends")],
+        allow: [path.resolve(dirname), path.resolve(repoRoot, "packages")],
+        deny: [path.resolve(repoRoot, "../blogFriends")],
       },
       allowedHosts: true,
     },

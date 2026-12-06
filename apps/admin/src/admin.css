@@ -18,9 +18,10 @@
 @import "tailwindcss/theme" layer(theme);
 @import "tailwindcss/utilities";
 
-/* Only scan the admin app for utilities — the Astro frontend lives in ../src
-   and its classes would bloat this bundle and could leak into the WP admin. */
-@source not "../src";
+/* Only scan the admin app for utilities — the Astro frontend lives in
+   ../../web/src and its classes would bloat this bundle and could leak into
+   the WP admin. */
+@source not "../../web/src";
 
 @custom-variant dark (&:is(.dark *));
 

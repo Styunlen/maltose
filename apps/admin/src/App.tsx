@@ -20,7 +20,7 @@ import { DataPage } from "./pages/DataPage";
 import { UninstallPage } from "./pages/UninstallPage";
 import { OrphansPage } from "./pages/OrphansPage";
 import { TestDataPage } from "./pages/TestDataPage";
-import { cn } from "@/lib/utils";
+import { cn } from "@maltose/shared";
 
 const NAV_GROUPS = [
   { id: "general", label: "常规", icon: Settings },

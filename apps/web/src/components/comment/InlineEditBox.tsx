@@ -3,7 +3,7 @@
 import * as React from "react";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import type { MarkdownEditorHandle } from "@/components/MarkdownEditor";
-import type { FlatComment } from "./types";
+import type { FlatComment } from "@maltose/core/comment";
 
 /* ─── Inline Edit Box ─── */
 // Renders in place below the comment's collapsed bubble. Fetches the raw

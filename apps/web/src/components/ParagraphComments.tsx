@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { commentDateValue } from "@lib/time";
+import { commentDateValue } from "@maltose/core/time";
 import {
   useCommentEditing,
   startCommentEdit,
@@ -16,7 +16,7 @@ import {
   countMapsFromRows,
   type CommentCountMaps,
   type FlatComment,
-} from "@/components/comment/types";
+} from "@maltose/core/comment";
 import {
   COMMENT_BY_ID_QUERY,
   COMMENT_CHILDREN_QUERY,

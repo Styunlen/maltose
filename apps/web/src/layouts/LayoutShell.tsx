@@ -16,7 +16,7 @@ import MobileChrome from "@/components/MobileChrome";
 import AnnouncementBar from "@/components/AnnouncementBar";
 import SidebarLeft from "./SidebarLeft";
 import SidebarRight from "./SidebarRight";
-import type { Announcement, SiteConfig } from "@/lib/site-config";
+import type { Announcement, SiteConfig } from "@maltose/core/site-config";
 import {
   SidebarProvider,
   SidebarInset,

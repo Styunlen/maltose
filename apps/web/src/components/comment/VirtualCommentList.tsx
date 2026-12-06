@@ -10,7 +10,7 @@ import {
   type CommentChatCommentRow,
   type CommentChatRow,
   type FlatComment,
-} from "./types";
+} from "@maltose/core/comment";
 
 /**
  * Shared virtualized comment timeline (ADR-0051).

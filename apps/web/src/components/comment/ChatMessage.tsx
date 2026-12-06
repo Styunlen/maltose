@@ -7,7 +7,7 @@ import {
   type EditScope,
 } from "@/stores/comment-ui-store";
 import { ChatBubble } from "./ChatBubble";
-import type { FlatComment } from "./types";
+import type { FlatComment } from "@maltose/core/comment";
 import { useCommentUi } from "./CommentUiContext";
 
 /**

@@ -4,7 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { History, Trash2, X } from "lucide-react";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import type { FlatComment } from "./types";
+import type { FlatComment } from "@maltose/core/comment";
 
 interface HistoryEntry {
   id: string;

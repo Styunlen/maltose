@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Megaphone, X } from "lucide-react";
-import { formatAnnouncementDate, type Announcement } from "@/lib/site-config";
+import { formatAnnouncementDate, type Announcement } from "@maltose/core/site-config";
 
 /**
  * Centered announcement timeline dialog (ADR-0043). Opens from the left-rail

@@ -32,7 +32,7 @@ import {
   type Announcement,
   type SiteConfig,
   type SocialLink,
-} from "@/lib/site-config";
+} from "@maltose/core/site-config";
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   menu?: {

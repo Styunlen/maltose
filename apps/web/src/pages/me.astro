@@ -2,7 +2,7 @@
 import MainLayout from "@/layouts/MainLayout.astro";
 import MePage from "@/components/MePage";
 import { layoutQuery, meStatsQuery, siteConfigQuery, sitePageLinksQuery } from "@api/api";
-import { stripHtml } from "@/lib/site-config";
+import { stripHtml } from "@maltose/core/site-config";
 import { logger } from "@/lib/logger";
 
 export const prerender = false;

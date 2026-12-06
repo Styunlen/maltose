@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { commentDateValue, formatCommentTime } from "@lib/time";
+import { commentDateValue, formatCommentTime } from "@maltose/core/time";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { CommentTooltipProvider } from "@/components/comment/CommentTooltipProvider";
@@ -23,7 +23,7 @@ import {
   countMapsFromRows,
   type CommentCountMaps,
   type FlatComment,
-} from "@/components/comment/types";
+} from "@maltose/core/comment";
 import { CommentUiProvider } from "@/components/comment/CommentUiContext";
 import { ReplyPopupModal } from "@/components/comment/ReplyPopupModal";
 import {

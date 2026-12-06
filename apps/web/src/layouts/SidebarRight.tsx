@@ -51,7 +51,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatCommentTime, formatPostDate } from "@lib/time";
+import { formatCommentTime, formatPostDate } from "@maltose/core/time";
 import { setRightRailOpen, useRightRailOpen } from "@/lib/right-rail-store";
 import { MotionHighlight } from "@/components/animate-ui/effects/motion-highlight";
 

@@ -2,7 +2,7 @@ import {
   COMMENT_NODE_FIELDS,
   requestCommentGraphQL,
 } from "./comment-fetch";
-import type { FlatComment } from "./types";
+import type { FlatComment } from "@maltose/core/comment";
 
 /**
  * Whole-thread loader (explicit "展开全部讨论").

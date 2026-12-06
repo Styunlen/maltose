@@ -2,7 +2,7 @@
 
 - Status: Accepted (direction)
 - Date: 2026-12-04
-- Implementation: POC validated. Phase 1 (Bun packaging/CI/deploy scripts) is committed on `bun-phase1` (`578a9fa`); Phase 2 (workspace split) is implemented on branch `bun-phase2`; production is not migrated yet.
+- Implementation: POC validated. Phase 1 (Bun packaging/CI/deploy scripts) is committed on `bun-phase1` (`578a9fa`); Phase 2 (workspace split) is committed on `bun-phase2` (`098c627`). Phase 3a (`packages/core`) is implemented on branch `core-extract`; the mini-program framework is still undecided and production is not migrated yet.
 - Related: ADR-0033 (CI/CD), ADR-0044 (React admin), ADR-0052/0056 (perf)
 
 ## Context
@@ -73,6 +73,10 @@ wordpress-theme/      PHP theme (kept outside JS workspaces)
   get externalized and fail at runtime on `virtual:` imports.
 - `packages/core` must not import Astro, React DOM or `window`; it should be
   consumable by a Taro React app or a uniapp/Vue app through an adapter.
+  Phase 3a moves the comment model/grouping + GraphQL comment documents,
+  time/UA/site-config/search models into `@maltose/core`; a boundary test
+  fails on Astro/React/`node:` imports or browser globals. The web-only
+  `/api/graphql-proxy` transport stays in `apps/web`.
 - Shared UI is platform-specific: web/adm can share React components; a
   mini-program gets its own UI layer.
 - Do not split until the current app is migrated to Bun and CI/deploy are

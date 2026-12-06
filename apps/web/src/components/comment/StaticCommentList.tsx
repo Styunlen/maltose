@@ -5,7 +5,7 @@ import {
   buildChatSections,
   buildCommentChatRows,
   type FlatComment,
-} from "./types";
+} from "@maltose/core/comment";
 
 /**
  * Non-virtualized first window, rendered on the server and during hydration.

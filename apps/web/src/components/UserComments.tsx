@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
-import { commentDateTime, formatCommentTime } from "@lib/time";
+import { commentDateTime, formatCommentTime } from "@maltose/core/time";
 
 interface CommentNode {
   id: string;

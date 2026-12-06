@@ -6,7 +6,7 @@ import {
   formatCommentClock,
   formatCommentEdited,
   formatCommentTime,
-} from "@lib/time";
+} from "@maltose/core/time";
 import IconChrome from "virtual:icons/tabler/brand-chrome";
 import IconFirefox from "virtual:icons/tabler/brand-firefox";
 import IconSafari from "virtual:icons/tabler/brand-safari";
@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/message";
 import { Bubble, BubbleContent, BubbleReactions } from "@/components/ui/bubble";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import type { FlatComment } from "./types";
+import type { FlatComment } from "@maltose/core/comment";
 import { cn } from "@/lib/utils";
 import { InlineEditBox } from "./InlineEditBox";
 import { CommentHistoryDialog } from "./CommentHistoryDialog";

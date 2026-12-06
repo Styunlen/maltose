@@ -1,6 +1,6 @@
-import { parseUa } from "@lib/ua";
-import type { UaInfo } from "@lib/ua";
-import { commentLocalDayKey, formatCommentDayLabel } from "@lib/time";
+import { parseUa } from "../ua";
+import type { UaInfo } from "../ua";
+import { commentLocalDayKey, formatCommentDayLabel } from "../time";
 
 /* ─── Types ─── */
 export interface CommentAuthor {

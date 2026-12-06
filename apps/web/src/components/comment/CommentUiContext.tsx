@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { FlatComment } from "./types";
+import type { FlatComment } from "@maltose/core/comment";
 import type { EditScope } from "@/stores/comment-ui-store";
 import type { CommentViewer } from "./MemberPanel";
 

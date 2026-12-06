@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { MessageGroup } from "@/components/ui/message";
-import { buildChatSections, type FlatComment } from "./types";
-import { commentDateValue } from "@lib/time";
+import { buildChatSections, type FlatComment } from "@maltose/core/comment";
+import { commentDateValue } from "@maltose/core/time";
 import { cn } from "@/lib/utils";
 import type { EditScope } from "@/stores/comment-ui-store";
 import { ChatMessage } from "./ChatMessage";

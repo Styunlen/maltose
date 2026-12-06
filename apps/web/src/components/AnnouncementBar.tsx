@@ -8,7 +8,7 @@ import {
   sortAnnouncements,
   stripHtml,
   type Announcement,
-} from "@/lib/site-config";
+} from "@maltose/core/site-config";
 
 /**
  * Mobile-only announcement bar (ADR-0045). Sits at the top of the home feed on

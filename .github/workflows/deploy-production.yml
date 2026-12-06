@@ -48,6 +48,7 @@ jobs:
             apps/web/dist/
             apps/web/package.json
             packages/shared/package.json
+            packages/core/package.json
             ecosystem.config.cjs
             package.json
             bun.lock

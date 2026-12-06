@@ -10,7 +10,7 @@ import {
   startCommentEdit,
   truncateCommentDiscussionStack,
 } from "./comment-ui-store";
-import type { FlatComment } from "@/components/comment/types";
+import type { FlatComment } from "@maltose/core/comment";
 
 function comment(id: number, children: FlatComment[] = []): FlatComment {
   return {

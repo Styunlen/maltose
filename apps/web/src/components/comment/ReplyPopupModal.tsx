@@ -21,8 +21,8 @@ import {
 } from "./VirtualCommentList";
 import CommentComposerGate from "./CommentComposerGate";
 import { CommentUiProvider, useCommentUi } from "./CommentUiContext";
-import { commentDateValue } from "@lib/time";
-import type { FlatComment } from "./types";
+import { commentDateValue } from "@maltose/core/time";
+import type { FlatComment } from "@maltose/core/comment";
 
 /* ─── Reply Popup Modal (store-driven) ─── */
 export function ReplyPopupModal({

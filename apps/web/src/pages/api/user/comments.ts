@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { getProxyUrl } from "@lib/graphql-proxy";
 import { renderCommentMd } from "@lib/markdown";
-import { commentDateValue } from "@lib/time";
+import { commentDateValue } from "@maltose/core/time";
 import { logger } from "@/lib/logger";
 
 export const GET: APIRoute = async ({ cookies, url }) => {

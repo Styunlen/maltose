@@ -1,6 +1,6 @@
 import { atom } from "nanostores";
 import { useStore } from "@nanostores/react";
-import type { FlatComment } from "@/components/comment/types";
+import type { FlatComment } from "@maltose/core/comment";
 
 /**
  * Comment UI store (ADR-0046).

@@ -15,7 +15,8 @@
     "build:admin": "bun --filter @maltose/admin build",
     "check:php": "node scripts/check-php.mjs",
     "perf": "node scripts/perf/pages.mjs",
-    "perf:check": "node scripts/perf/pages.mjs --check"
+    "perf:check": "node scripts/perf/pages.mjs --check",
+    "build:mini-program": "bun --filter @maltose/mini-program build:mp-weixin"
   },
   "devDependencies": {
     "php-parser": "^3.7.0",

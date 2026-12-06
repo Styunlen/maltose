@@ -2,7 +2,7 @@
 
 - Status: Accepted (direction)
 - Date: 2026-12-04
-- Implementation: POC validated. Phase 1 (Bun packaging/CI/deploy scripts) is committed on `bun-phase1` (`578a9fa`); Phase 2 (workspace split) is committed on `bun-phase2` (`098c627`). Phase 3a (`packages/core`) is implemented on branch `core-extract`; the mini-program framework is still undecided and production is not migrated yet.
+- Implementation: POC validated. Phase 1 (Bun packaging/CI/deploy scripts) is committed on `bun-phase1` (`578a9fa`); Phase 2 (workspace split) is committed on `bun-phase2` (`098c627`). Phase 3a (`packages/core`) is committed on `core-extract` (`e42ad84`). Phase 3b-1 (uni-app WeChat scaffold) is implemented on branch `mini-program`; the framework decision is recorded in ADR-0058 and production is not migrated yet.
 - Related: ADR-0033 (CI/CD), ADR-0044 (React admin), ADR-0052/0056 (perf)
 
 ## Context
@@ -83,7 +83,9 @@ wordpress-theme/      PHP theme (kept outside JS workspaces)
   green; a monorepo split during a runtime migration makes regressions hard to
   attribute.
 
-### 4. Mini-program framework decision is deferred
+### 4. Mini-program framework (decided in ADR-0058)
+
+> ADR-0058 selects uni-app Vue 3 with WeChat first; the criteria below are kept as the original evaluation record.
 
 uniapp and Taro are both candidates. Selection criteria:
 

@@ -13,6 +13,21 @@
  *
  * Pick the cache driver per app via the env block you uncomment.
  */
+const { execFileSync } = require("node:child_process");
+
+// Resolve Bun to an absolute path in the deploy CLI environment (which sources
+// deploy/env.sh and therefore sees mise/nvm/etc). PM2 passes this absolute
+// interpreter to the daemon, so the daemon's PATH does not matter.
+function resolveBunInterpreter() {
+  if (process.env.PM2_BUN_INTERPRETER) return process.env.PM2_BUN_INTERPRETER;
+  try {
+    return execFileSync("which", ["bun"], { encoding: "utf8" }).trim();
+  } catch {
+    return "bun";
+  }
+}
+const bunInterpreter = resolveBunInterpreter();
+
 module.exports = {
   apps: [
     {
@@ -44,7 +59,12 @@ module.exports = {
     {
       name: "maltose-staging",
       script: "./apps/web/dist/server/entry.mjs",
-      instances: process.env.PM2_INSTANCES || 2,
+      // Staging runs Astro SSR under Bun (Phase 4a). PM2 >= 7.1 supports Bun
+      // in cluster mode; production intentionally stays on Node for rollback.
+      // deploy.sh exports an absolute PM2_BUN_INTERPRETER so the pm2 daemon
+      // PATH does not affect resolution (servers install Bun via mise).
+      interpreter: bunInterpreter,
+      instances: 4,
       exec_mode: "cluster",
       autorestart: true,
       max_memory_restart: "1G",

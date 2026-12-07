@@ -1,6 +1,7 @@
 ---
 import "@/styles/tailwind.css";
 import "@/styles/global.scss";
+import { SITE_NAME } from "@/lib/site-meta";
 
 interface Props {
   title?: string;
@@ -17,7 +18,7 @@ const {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>{title} | AstroPress</title>
+    <title>{title} | {SITE_NAME}</title>
   </head>
   <body class="maintenance-body">
     <main class="maintenance-container">

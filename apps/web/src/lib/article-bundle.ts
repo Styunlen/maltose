@@ -1,5 +1,6 @@
 import { gql } from "@apollo/client/core";
 import { blockFragments } from "@maltose/blocks";
+import { SITE_NAME } from "@/lib/site-meta";
 import { client } from "@/api/api";
 import { COMMENT_NODE_FIELDS } from "@/components/comment/comment-fetch";
 
@@ -130,7 +131,7 @@ export function layoutDataFromBundle(data: any) {
     primaryMenu: data?.menus?.nodes?.[0] ?? null,
     generalSettings:
       data?.generalSettings ?? {
-        title: "AstroPress",
+        title: SITE_NAME,
         url: "",
         description: "",
       },

@@ -21,6 +21,7 @@ import {
   startCleanupTimer,
 } from "@/lib/cache";
 import { logger } from "@/lib/logger";
+import { SITE_NAME } from "@/lib/site-meta";
 import { getProxyUrl } from "@/lib/graphql-proxy";
 import { recordPerfQuery } from "@/lib/perf/context";
 
@@ -370,7 +371,7 @@ function layoutDataFrom(value: any): LayoutData {
     primaryMenu: value?.menus?.nodes?.[0] ?? null,
     generalSettings:
       value?.generalSettings ?? {
-        title: "AstroPress",
+        title: SITE_NAME,
         url: "",
         description: "",
       },
@@ -418,7 +419,7 @@ export async function getLayoutData(): Promise<LayoutData> {
     primaryMenu: layoutValue?.menus?.nodes?.[0] ?? null,
     generalSettings:
       layoutValue?.generalSettings ?? {
-        title: "AstroPress",
+        title: SITE_NAME,
         url: "",
         description: "",
       },

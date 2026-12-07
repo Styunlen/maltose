@@ -7,9 +7,10 @@ import MobileSplash from "../components/MobileSplash.astro";
 import LayoutShell from "./LayoutShell";
 import { getLayoutData } from "@api/api.ts";
 import { logger } from "@/lib/logger";
+import { SITE_NAME } from "@/lib/site-meta";
 
 let primaryMenu: any = null;
-let generalSettings: any = { title: "AstroPress", url: "", description: "" };
+let generalSettings: any = { title: SITE_NAME, url: "", description: "" };
 let siteConfig: any = null;
 let announcements: any = null;
 const {

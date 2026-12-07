@@ -1,5 +1,8 @@
 # ADR-0033: Git Flow 双环境 CI/CD（GitHub Actions + rsync + 受限 SSH）
 
+> Tooling note: the pnpm commands in this ADR are superseded by the Bun
+> migration in ADR-0057. Keep this record for the pipeline/SSH design.
+
 ## 状态
 
 已接受

@@ -6,7 +6,8 @@ Headless WordPress blog built with Astro 7 (SSR, Node adapter) + React + Tailwin
 
 - **ADRs** live in `docs/adr/` (numbered `0001-…` – `0057-…`). Read the ones touching the area you're working in. The most load-bearing: `0024` (in-process LRU cache / SWR), `0025` (hover link preview), `0026` (site stats dashboard + comment geo), `0030` (mutation auth), `0032` (cache driver), `0033` (CI/CD deploy), `0034` (runtime env), `0035` (friends data cache), `0036` (paragraph comments + image placeholders + theme data management), `0040` (homepage banner scroll model; supersedes the ADR-0038 Welcome Gate paradigm), `0041` (site-wide Lenis + banner release-to-snap switch), `0042` (banner backdrop random image carousel), `0045` (mobile WebApp shell), `0046` (comment discussion presentation + edit history), `0048` (global reading tools), `0050` (Base UI message menu), `0051` (comment group chat + virtualized pagination + block panels), `0052` (SSR performance observability), `0053` (route page bundles + shared client comment refresh), `0054` (mobile comment virtual viewport), `0055` (mobile reading tools offset above the docked composer), `0056` (idle CPU budget: on-demand Lenis, parked hero effects, offscreen shimmer, 30fps Live2D), `0057` (Bun + workspace monorepo direction for the future mini-program).
 - **Glossary** lives in `docs/glossary/` (e.g. `lru-cache.md`, `comment-message.md`, `hydration.md`, `stale-content.md`, `paragraph-comment.md`, `welcome-banner.md`).
-- **Source aliases**: `@/` → `src/`, `@api` → `src/api`, `@components` → `src/components`, `@lib` → `src/lib`.
+- **Workspace layout**: `apps/web` (Astro SSR site), `apps/admin` (React/Vite WP admin), `apps/mini-program` (uni-app Vue 3 + WeChat, ADR-0058), `packages/core` (framework-agnostic domain: comment model/grouping, GraphQL comment documents, time/UA/site-config/search), `packages/blocks` (shared WordPress block model/fragments/tree, ADR-0060), `packages/shared` (`cn()` helper), `wordpress-theme/` (PHP, outside JS workspaces). Root scripts use `bun --filter`; each app/package owns its dependencies.
+- **Source aliases** (inside `apps/web`): `@/` → `apps/web/src/`, `@api` → `apps/web/src/api`, `@components` → `apps/web/src/components`, `@lib` → `apps/web/src/lib`.
 
 ## Core architecture
 
@@ -119,4 +120,4 @@ Mint-green theme (user's final choice): `--primary` / `--ring` = `#00f0a0`, `--a
 
 ## Deployment
 
-GitHub Actions `Deploy Staging` on `develop` push → rsync to server → `pnpm install` + pm2 reload. Push uses SSH port 443. `docs/blog/` is never committed.
+GitHub Actions `Deploy Staging` on `develop` push → rsync to server → `bun install` + pm2 delete/start. Push uses SSH port 443. `docs/blog/` is never committed.

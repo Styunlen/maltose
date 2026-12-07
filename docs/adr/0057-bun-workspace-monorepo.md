@@ -2,7 +2,7 @@
 
 - Status: Accepted (direction)
 - Date: 2026-12-04
-- Implementation: POC validated; production migration is phased and not applied yet
+- Implementation: POC validated. Phase 1 (Bun packaging/CI/deploy scripts) is committed on `bun-phase1` (`578a9fa`); Phase 2 (workspace split) is committed on `bun-phase2` (`098c627`). Phase 3a (`packages/core`) is committed on `core-extract` (`e42ad84`). Phase 3b (uni-app WeChat scaffold + uview-plus) and Phase 3d (shared `packages/blocks` + mini article detail) are implemented on branch `mini-program`; framework/UI decisions are recorded in ADR-0058/0059/0060 and production is not migrated yet.
 - Related: ADR-0033 (CI/CD), ADR-0044 (React admin), ADR-0052/0056 (perf)
 
 ## Context
@@ -66,16 +66,26 @@ wordpress-theme/      PHP theme (kept outside JS workspaces)
 ```
 
 - Root `package.json` owns `workspaces` and scripts; use `bun --filter` for
-  per-app tasks.
+  per-app tasks. Root keeps only repo-wide tooling (prettier, php-parser,
+  typescript); each app/package declares its own dependencies. Astro's
+  `vitefu` crawl reads the app-root `package.json` only, so `apps/web` must
+  declare `astro` and the `@astrojs/*` integrations or SSR renderer entrypoints
+  get externalized and fail at runtime on `virtual:` imports.
 - `packages/core` must not import Astro, React DOM or `window`; it should be
   consumable by a Taro React app or a uniapp/Vue app through an adapter.
+  Phase 3a moves the comment model/grouping + GraphQL comment documents,
+  time/UA/site-config/search models into `@maltose/core`; a boundary test
+  fails on Astro/React/`node:` imports or browser globals. The web-only
+  `/api/graphql-proxy` transport stays in `apps/web`.
 - Shared UI is platform-specific: web/adm can share React components; a
   mini-program gets its own UI layer.
 - Do not split until the current app is migrated to Bun and CI/deploy are
   green; a monorepo split during a runtime migration makes regressions hard to
   attribute.
 
-### 4. Mini-program framework decision is deferred
+### 4. Mini-program framework (decided in ADR-0058)
+
+> ADR-0058 selects uni-app Vue 3 with WeChat first; the criteria below are kept as the original evaluation record.
 
 uniapp and Taro are both candidates. Selection criteria:
 
@@ -145,6 +155,12 @@ Local macOS, Node 26.5, pnpm 11.15, Bun 1.4.4, Astro 7.3.1, same commit and
    docs.
 4. **Monorepo**: create `apps/web` / `apps/admin` / `packages/*`; move shared
    code first, keep the deploy path stable; verify each app build in isolation.
+   Implemented layout: `apps/web` (Astro root, `src/`, `public/`, config,
+   vitest), `apps/admin` (React/Vite, output stays in
+   `wordpress-theme/assets/admin`), `packages/shared` (`cn()`); deploy/CI
+   artifacts now carry `apps/web/package.json` + `packages/shared/package.json`
+   alongside `apps/web/dist/` so `bun install --production --frozen-lockfile`
+   resolves the workspace graph on the server.
 5. **Mini-program**: choose uniapp or Taro, then add `apps/mini-program` and a
    platform UI package.
 

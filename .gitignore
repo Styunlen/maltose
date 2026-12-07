@@ -30,6 +30,5 @@ skills-lock.json
 # agent scratch space (plans, evidence, temp files)
 .omo/
 
-# local agent tooling / alternate package manager
+# local agent tooling
 .claude/
-bun.lock

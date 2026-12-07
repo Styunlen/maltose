@@ -17,7 +17,7 @@ module.exports = {
   apps: [
     {
       name: "maltose-production",
-      script: "./dist/server/entry.mjs",
+      script: "./apps/web/dist/server/entry.mjs",
       instances: process.env.PM2_INSTANCES || 2,
       exec_mode: "cluster",
       autorestart: true,
@@ -43,7 +43,7 @@ module.exports = {
     },
     {
       name: "maltose-staging",
-      script: "./dist/server/entry.mjs",
+      script: "./apps/web/dist/server/entry.mjs",
       instances: process.env.PM2_INSTANCES || 2,
       exec_mode: "cluster",
       autorestart: true,

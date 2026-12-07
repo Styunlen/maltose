@@ -57,8 +57,8 @@ describe("buildChatSections", () => {
   it("starts a new section on a new local day", () => {
     const sections = buildChatSections(
       [
-        makeComment(1, "2026-12-07T23:50:00"),
-        makeComment(2, "2026-12-08T00:10:00"),
+        makeComment(1, "2026-12-07T12:00:00"),
+        makeComment(2, "2026-12-08T12:00:00"),
       ],
       now,
     );

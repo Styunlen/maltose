@@ -44,6 +44,15 @@ if ! command -v pm2 >/dev/null 2>&1; then
   exit 1
 fi
 
+# Staging runs Bun via ecosystem.config.cjs. Export an absolute interpreter
+# path so the pm2 daemon's PATH cannot pick a different/missing Bun shim.
+if command -v bun >/dev/null 2>&1; then
+  export PM2_BUN_INTERPRETER="$(command -v bun)"
+  echo "[deploy:${ENV_NAME}] bun=${PM2_BUN_INTERPRETER} ($(bun -v))"
+else
+  echo "[deploy:${ENV_NAME}] WARN: bun not found; staging Bun interpreter may fail" >&2
+fi
+
 echo "[deploy:${ENV_NAME}] (re)creating pm2 app ${APP_NAME} from ecosystem.config.cjs"
 # delete + start is the ONLY pm2 path that reliably applies BOTH env changes
 # AND structural attributes (script, instances, exec_mode, node_args) from the

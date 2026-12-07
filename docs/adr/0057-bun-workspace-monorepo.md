@@ -2,7 +2,7 @@
 
 - Status: Accepted (direction)
 - Date: 2026-12-04
-- Implementation: POC validated. Phase 1 (Bun packaging/CI/deploy scripts) is committed on `bun-phase1` (`578a9fa`); Phase 2 (workspace split) is committed on `bun-phase2` (`098c627`). Phase 3a (`packages/core`) is committed on `core-extract` (`e42ad84`). Phase 3b (uni-app WeChat scaffold + uview-plus) and Phase 3d (shared `packages/blocks` + mini article detail) are implemented on branch `mini-program`; framework/UI decisions are recorded in ADR-0058/0059/0060 and production is not migrated yet.
+- Implementation: POC validated. Phase 1 (Bun packaging/CI/deploy scripts) is committed on `bun-phase1` (`578a9fa`); Phase 2 (workspace split) is committed on `bun-phase2` (`098c627`). Phase 3a (`packages/core`) is committed on `core-extract` (`e42ad84`). Phase 3b (uni-app WeChat scaffold + uview-plus) and Phase 3d (shared `packages/blocks` + mini article detail) are merged in `develop`. Phase 4a (staging Bun runtime: `bun --bun` CI + pm2 cluster 4 with Bun interpreter) is implemented on branch `feature/bun-runtime`; production still runs Node.
 - Related: ADR-0033 (CI/CD), ADR-0044 (React admin), ADR-0052/0056 (perf)
 
 ## Context
@@ -43,8 +43,11 @@ A POC at commit `826612c` validated Bun 1.4.4 for this repo:
 
 ### 2. Bun runtime where validated
 
-- Bun is the default build/test/dev runtime for the web app, and the production
-  SSR entry may run under Bun (`bun --env-file=.env dist/server/entry.mjs`).
+- Bun is the default build/test/dev runtime for the web app; CI uses
+  `bun --bun run test` / `bun --bun run build`.
+- Staging runs the SSR entry under Bun: pm2 cluster 4 with `interpreter: bun`
+  (absolute path exported by `deploy.sh`). Production stays on Node cluster 2
+  until staging soak completes; rollback is a revert + redeploy.
 - pm2 runs in **fork** mode for the Astro Node adapter by default. Cluster is
   supported only when the pm2 daemon itself is started under Bun
   (`bun ./node_modules/.bin/pm2 ...`); this remains an option, not a default

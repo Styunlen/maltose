@@ -17,7 +17,9 @@
     "vue": "^3.4.21",
     "uview-plus": "3.8.138",
     "@maltose/blocks": "workspace:*",
-    "highlight.js": "^11.11.1"
+    "highlight.js": "^11.11.1",
+    "marked": "^18.0.7",
+    "xss": "^1.0.17"
   },
   "devDependencies": {
     "@dcloudio/types": "^3.4.8",

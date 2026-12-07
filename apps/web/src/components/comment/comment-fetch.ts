@@ -10,6 +10,8 @@ export {
   LATEST_COMMENTS_QUERY,
   COMMENT_CHILDREN_QUERY,
   COMMENT_BY_ID_QUERY,
+  normalizeCommentNodes,
+  mergeCommentLists,
 } from "@maltose/core/comment";
 
 export async function requestCommentGraphQL(
@@ -27,35 +29,3 @@ export async function requestCommentGraphQL(
   }
   return data.data;
 }
-
-export function normalizeCommentNodes(
-  nodes: any[],
-  render: (md: string) => string,
-): any[] {
-  return (nodes || []).filter(Boolean).map((node: any) => {
-    const parentNode = node.parent?.node;
-    return {
-      ...node,
-      rawContent: node.content || "",
-      content: render(node.content || ""),
-      parent: parentNode
-        ? {
-            node: {
-              ...parentNode,
-              content: render(parentNode.content || ""),
-            },
-          }
-        : node.parent,
-    };
-  });
-}
-
-export function mergeCommentLists(prev: any[], next: any[]): any[] {
-  const byId = new Map(prev.map((comment) => [comment.databaseId, comment]));
-  for (const comment of next) {
-    const existing = byId.get(comment.databaseId);
-    byId.set(comment.databaseId, { ...existing, ...comment });
-  }
-  return [...byId.values()];
-}
-

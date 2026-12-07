@@ -10,7 +10,8 @@
     "./time": "./src/time.ts",
     "./ua": "./src/ua.ts",
     "./site-config": "./src/site-config.ts",
-    "./search": "./src/search.ts"
+    "./search": "./src/search.ts",
+    "./wpautop": "./src/wpautop.ts"
   },
   "scripts": {
     "test": "vitest run"

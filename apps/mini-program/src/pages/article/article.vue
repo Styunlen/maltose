@@ -28,6 +28,13 @@
         <BlockRenderer v-for="block in currentBlocks" :key="block.clientId" :block="block" />
       </view>
 
+      <CommentSection
+        :sections="commentSections"
+        :total="post.commentCount || comments.length"
+        :loading="commentsLoading"
+        :error="commentsError"
+      />
+
       <view v-if="pages.length > 1" class="pager">
         <up-button type="primary" size="small" text="上一页" :disabled="pageIndex === 0" @click="prevPage" />
         <text class="pager-text">{{ pageIndex + 1 }} / {{ pages.length }}</text>
@@ -43,9 +50,16 @@ import { onLoad } from "@dcloudio/uni-app";
 import { formatPostDate } from "@maltose/core/time";
 import type { SupportedBlock } from "@maltose/blocks";
 import { fetchArticle, type ArticlePost } from "@/api/article";
+import { fetchComments } from "@/api/comments";
+import type { ChatDaySection, FlatComment } from "@maltose/core/comment";
+import CommentSection from "@/components/comment/CommentSection.vue";
 import BlockRenderer from "@/components/block-renderer/block-renderer.vue";
 
 const post = ref<ArticlePost | null>(null);
+const comments = ref<FlatComment[]>([]);
+const commentSections = ref<ChatDaySection[]>([]);
+const commentsLoading = ref(false);
+const commentsError = ref("");
 const pages = ref<SupportedBlock[][]>([]);
 const pageIndex = ref(0);
 const loading = ref(true);
@@ -71,10 +85,25 @@ async function load() {
     post.value = result.post;
     pages.value = result.pages.length ? result.pages : [[]];
     pageIndex.value = 0;
+    await loadComments(result.post.uri);
   } catch (err) {
     error.value = err instanceof Error ? err.message : "加载失败";
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadComments(uri: string) {
+  commentsLoading.value = true;
+  commentsError.value = "";
+  try {
+    const result = await fetchComments(uri);
+    comments.value = result.comments;
+    commentSections.value = result.sections;
+  } catch (err) {
+    commentsError.value = err instanceof Error ? err.message : "评论加载失败";
+  } finally {
+    commentsLoading.value = false;
   }
 }
 

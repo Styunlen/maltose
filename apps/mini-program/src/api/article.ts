@@ -13,6 +13,7 @@ export interface ArticlePost {
   date: string;
   uri: string;
   excerpt?: string | null;
+  commentCount?: number | null;
   featuredImage?: { node?: { sourceUrl?: string | null } | null } | null;
   categories?: { nodes: { name: string; uri: string }[] } | null;
   editorBlocks?: any[] | null;
@@ -34,6 +35,7 @@ const ARTICLE_QUERY = `
       date
       uri
       excerpt
+      commentCount
       featuredImage {
         node {
           sourceUrl

@@ -129,3 +129,34 @@ export const COMMENT_BY_ID_QUERY = `
     comment(id: $id, idType: DATABASE_ID) { ${COMMENT_NODE_FIELDS} }
   }
 `;
+
+export function normalizeCommentNodes(
+  nodes: any[],
+  render: (md: string) => string,
+): any[] {
+  return (nodes || []).filter(Boolean).map((node: any) => {
+    const parentNode = node.parent?.node;
+    return {
+      ...node,
+      rawContent: node.content || "",
+      content: render(node.content || ""),
+      parent: parentNode
+        ? {
+            node: {
+              ...parentNode,
+              content: render(parentNode.content || ""),
+            },
+          }
+        : node.parent,
+    };
+  });
+}
+
+export function mergeCommentLists(prev: any[], next: any[]): any[] {
+  const byId = new Map(prev.map((comment) => [comment.databaseId, comment]));
+  for (const comment of next) {
+    const existing = byId.get(comment.databaseId);
+    byId.set(comment.databaseId, { ...existing, ...comment });
+  }
+  return [...byId.values()];
+}

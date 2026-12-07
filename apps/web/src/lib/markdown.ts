@@ -1,7 +1,7 @@
 import { JSDOM } from "jsdom";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
-import { reverseWpautop } from "./wpautop";
+import { reverseWpautop } from "@maltose/core/wpautop";
 
 const window = new JSDOM("").window;
 const purify = DOMPurify(window as any);

@@ -257,6 +257,7 @@ node/pm2 在部署时可能报 `pm2: command not found`（exit 127）。
 # 其他工具链探测顺序（第一个含 node 的目录生效）：
 #   ~/.local/bin                 # XDG 用户可执行目录
 #   ~/.bun/bin                   # Bun 官方安装器路径
+#   ~/.local/share/mise/shims    # mise 管理的 node/bun/pm2
 #   ~/.local/share/pnpm/bin      # pnpm 全局 bin（兼容旧 pm2 安装）
 #   ~/.volta/bin                 # volta
 #   ~/.fnm                       # fnm

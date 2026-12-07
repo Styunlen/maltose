@@ -3,7 +3,7 @@
 #
 # SSH `authorized_keys` command= runs a non-interactive shell whose PATH is the
 # system default — it does NOT load .bashrc/.zshrc/.profile, so per-user
-# toolchains (nvm/fnm/volta/asdf) are invisible. This file locates node/pm2
+# toolchains (nvm/fnm/volta/asdf/mise) are invisible. This file locates node/pm2
 # regardless of how they were installed, so the deploy scripts are portable
 # across environments.
 #
@@ -95,6 +95,7 @@ for dir in \
   "$HOME/.volta/bin" \
   "$HOME/.fnm" \
   "$HOME/.asdf/shims" \
+  "${MISE_DATA_DIR:-$HOME/.local/share}/mise/shims" \
   /usr/local/bin
 do
   if [ -x "$dir/node" ]; then
@@ -113,6 +114,16 @@ if [ -d "$bun_bin" ]; then
   case ":$PATH:" in
     *":$bun_bin:"*) ;;
     *) export PATH="$bun_bin:$PATH" ;;
+  esac
+fi
+
+# 3a-bis. mise shims: servers may install Bun/Node through mise
+#     (~/.local/share/mise/shims) instead of ~/.bun/bin.
+mise_shims="${MISE_DATA_DIR:-$HOME/.local/share}/mise/shims"
+if [ -d "$mise_shims" ]; then
+  case ":$PATH:" in
+    *":$mise_shims:"*) ;;
+    *) export PATH="$mise_shims:$PATH" ;;
   esac
 fi
 
@@ -154,6 +165,7 @@ if [ "${DEPLOY_DEBUG:-0}" = "1" ]; then
     echo "DEPLOY_TOOLCHAIN_PATH=${DEPLOY_TOOLCHAIN_PATH:-<unset>}"
     echo "nvm_node_bin=${nvm_node_bin:-<none>}"
     echo "bun_bin=${bun_bin:-<none>}"
+    echo "mise_shims=${mise_shims:-<none>}"
     echo "pnpm_global_bin=${pnpm_global_bin:-<none>}"
     echo "node=$(command -v node 2>/dev/null || echo MISSING) ($(node -v 2>/dev/null || echo '?') 2>/dev/null)"
     echo "bun=$(command -v bun 2>/dev/null || echo MISSING)"
@@ -168,6 +180,7 @@ if [ "${DEPLOY_DEBUG:-0}" = "1" ]; then
     echo "DEPLOY_TOOLCHAIN_PATH=${DEPLOY_TOOLCHAIN_PATH:-<unset>}"
     echo "nvm_node_bin=${nvm_node_bin:-<none>}"
     echo "bun_bin=${bun_bin:-<none>}"
+    echo "mise_shims=${mise_shims:-<none>}"
     echo "pnpm_global_bin=${pnpm_global_bin:-<none>}"
     echo "node=$(command -v node 2>/dev/null || echo MISSING)"
     echo "bun=$(command -v bun 2>/dev/null || echo MISSING)"

@@ -1,6 +1,5 @@
 import React from "react";
 import type { EmbedBlock, BlockRendererProps } from "@lib/blocks/types";
-import { gql } from "@apollo/client";
 import { sanitizeHtml } from "@/lib/sanitize";
 
 export default function CoreEmbed({ block, className }: BlockRendererProps) {
@@ -34,19 +33,5 @@ export default function CoreEmbed({ block, className }: BlockRendererProps) {
   );
 }
 
-CoreEmbed.fragments = {
-  key: "EmbedBlockFragment",
-  entry: `
-    fragment EmbedBlockFragment on CoreEmbed {
-      attributes {
-        url
-        type
-        providerNameSlug
-        caption
-        allowResponsive
-      }
-    }
-  `,
-};
 
 CoreEmbed.displayName = "CoreEmbed";

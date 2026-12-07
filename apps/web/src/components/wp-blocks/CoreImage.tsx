@@ -1,6 +1,5 @@
 import React from "react";
 import type { ImageBlock, BlockRendererProps } from "@lib/blocks/types";
-import { gql } from "@apollo/client";
 import LazyImage from "@/components/LazyImage";
 import { sanitizeHtml } from "@/lib/sanitize";
 
@@ -51,23 +50,5 @@ export default function CoreImage({ block, className }: BlockRendererProps) {
   );
 }
 
-CoreImage.fragments = {
-  key: "ImageBlockFragment",
-  entry: `
-    fragment ImageBlockFragment on CoreImage {
-      attributes {
-        cssClassName
-        url
-        alt
-        caption
-        href
-        width
-        height
-        sizeSlug
-        id
-      }
-    }
-  `,
-};
 
 CoreImage.displayName = "CoreImage";

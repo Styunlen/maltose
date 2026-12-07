@@ -15,7 +15,9 @@
     "@maltose/core": "workspace:*",
     "nanostores": "^1.5.5",
     "vue": "^3.4.21",
-    "uview-plus": "3.8.138"
+    "uview-plus": "3.8.138",
+    "@maltose/blocks": "workspace:*",
+    "highlight.js": "^11.11.1"
   },
   "devDependencies": {
     "@dcloudio/types": "^3.4.8",

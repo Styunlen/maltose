@@ -11,7 +11,7 @@
     "preview": "bun --filter @maltose/web preview",
     "astro": "bun --filter @maltose/web astro",
     "generate:types": "bun --filter @maltose/web generate:types",
-    "test": "bun --filter @maltose/web test && bun --filter @maltose/core test",
+    "test": "bun --filter @maltose/web test && bun --filter @maltose/core test && bun --filter @maltose/blocks test",
     "build:admin": "bun --filter @maltose/admin build",
     "check:php": "node scripts/check-php.mjs",
     "perf": "node scripts/perf/pages.mjs",

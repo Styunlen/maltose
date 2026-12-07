@@ -2,7 +2,7 @@
 
 - Status: Accepted (direction)
 - Date: 2026-12-04
-- Implementation: POC validated. Phase 1 (Bun packaging/CI/deploy scripts) is committed on `bun-phase1` (`578a9fa`); Phase 2 (workspace split) is committed on `bun-phase2` (`098c627`). Phase 3a (`packages/core`) is committed on `core-extract` (`e42ad84`). Phase 3b-1 (uni-app WeChat scaffold) is implemented on branch `mini-program`; the framework decision is recorded in ADR-0058 and production is not migrated yet.
+- Implementation: POC validated. Phase 1 (Bun packaging/CI/deploy scripts) is committed on `bun-phase1` (`578a9fa`); Phase 2 (workspace split) is committed on `bun-phase2` (`098c627`). Phase 3a (`packages/core`) is committed on `core-extract` (`e42ad84`). Phase 3b (uni-app WeChat scaffold + uview-plus) and Phase 3d (shared `packages/blocks` + mini article detail) are implemented on branch `mini-program`; framework/UI decisions are recorded in ADR-0058/0059/0060 and production is not migrated yet.
 - Related: ADR-0033 (CI/CD), ADR-0044 (React admin), ADR-0052/0056 (perf)
 
 ## Context

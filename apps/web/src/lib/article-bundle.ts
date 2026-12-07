@@ -1,5 +1,5 @@
 import { gql } from "@apollo/client/core";
-import wpBlocks from "@components/wp-blocks";
+import { blockFragments } from "@maltose/blocks";
 import { client } from "@/api/api";
 import { COMMENT_NODE_FIELDS } from "@/components/comment/comment-fetch";
 
@@ -11,19 +11,6 @@ import { COMMENT_NODE_FIELDS } from "@/components/comment/comment-fetch";
  * the block registry (`wpBlocks`). If the theme lacks the new fields
  * (adjacentLinks etc.), the caller falls back to the legacy getNodeByURI path.
  */
-
-function blockFragments(): { entries: string; keys: string } {
-  const items = Object.values(wpBlocks) as any[];
-  const entries = items
-    .filter((item) => item?.fragments)
-    .map((item) => item.fragments.entry)
-    .join("");
-  const keys = items
-    .filter((item) => item?.fragments)
-    .map((item) => `...${item.fragments.key}`)
-    .join("  \n");
-  return { entries, keys };
-}
 
 export const LAYOUT_FIELDS = `
   menus {

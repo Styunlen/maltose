@@ -32,14 +32,4 @@ export default function CoreListItem({
     </li>
   );
 }
-CoreListItem.fragments = {
-  key: "ListItemBlockFragment",
-  entry: `
-    fragment ListItemBlockFragment on CoreListItem {
-      attributes {
-        content
-      }
-    }
-  `,
-};
 CoreListItem.displayName = "CoreListItem";

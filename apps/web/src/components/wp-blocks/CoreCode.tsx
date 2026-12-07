@@ -291,14 +291,3 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
   );
 }
 CoreCode.displayName = "CoreCode";
-CoreCode.fragments = {
-  key: `CoreCodeBlockFragment`,
-  entry: `
-    fragment CoreCodeBlockFragment on CoreCode {
-      attributes {
-        content
-        cssClassName
-      }
-    }
-  `,
-};

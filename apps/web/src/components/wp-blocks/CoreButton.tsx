@@ -39,19 +39,5 @@ export default function CoreButton({
   );
 }
 
-CoreButton.fragments = {
-  key: "ButtonBlockFragment",
-  entry: `
-    fragment ButtonBlockFragment on CoreButton {
-      attributes {
-        text
-        url
-        linkTarget
-        rel
-        cssClassName
-      }
-    }
-  `,
-};
 
 CoreButton.displayName = "CoreButton";

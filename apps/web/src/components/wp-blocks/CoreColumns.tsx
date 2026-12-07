@@ -1,6 +1,5 @@
 import React, { Children } from "react";
 import type { ColumnsBlock, BlockRendererProps } from "@lib/blocks/types";
-import { gql } from "@apollo/client";
 
 export default function CoreColumns({
   block,
@@ -82,18 +81,5 @@ export default function CoreColumns({
   return <div className={finalClass}>{children}</div>;
 }
 
-CoreColumns.fragments = {
-  key: "ColumnsBlockFragment",
-  entry: `
-    fragment ColumnsBlockFragment on CoreColumns {
-      attributes {
-        cssClassName
-        isStackedOnMobile
-        verticalAlignment
-        style
-      }
-    }
-  `,
-};
 
 CoreColumns.displayName = "CoreColumns";

@@ -25,16 +25,5 @@ export default function CoreSeparator({
   );
 }
 
-CoreSeparator.fragments = {
-  key: "SeparatorBlockFragment",
-  entry: `
-    fragment SeparatorBlockFragment on CoreSeparator {
-      attributes {
-        opacity
-        cssClassName
-      }
-    }
-  `,
-};
 
 CoreSeparator.displayName = "CoreSeparator";

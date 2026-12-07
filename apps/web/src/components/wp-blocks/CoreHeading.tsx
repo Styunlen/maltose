@@ -49,18 +49,5 @@ export default function CoreHeading({ block, className }: BlockRendererProps) {
   );
 }
 
-CoreHeading.fragments = {
-  key: "HeadingBlockFragment",
-  entry: `
-    fragment HeadingBlockFragment on CoreHeading {
-      attributes {
-        cssClassName
-        content
-        level
-        align
-      }
-    }
-  `,
-};
 
 CoreHeading.displayName = "CoreHeading";

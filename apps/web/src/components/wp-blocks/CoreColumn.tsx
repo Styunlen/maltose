@@ -63,18 +63,5 @@ export default function CoreColumn({
   );
 }
 
-CoreColumn.fragments = {
-  key: "ColumnBlockFragment",
-  entry: `
-    fragment ColumnBlockFragment on CoreColumn {
-      attributes {
-        cssClassName
-        width
-        style
-        verticalAlignment
-      }
-    }
-  `,
-};
 
 CoreColumn.displayName = "CoreColumn";

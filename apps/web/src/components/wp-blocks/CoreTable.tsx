@@ -80,51 +80,5 @@ export default function CoreTable({ block, className }: BlockRendererProps) {
   );
 }
 
-CoreTable.fragments = {
-  key: "TableBlockFragment",
-  entry: `
-    fragment TableBlockFragment on CoreTable {
-      attributes {
-        caption
-        align
-        head {
-          cells {
-            align
-            content
-            colspan
-            rowspan
-            scope
-            tag
-          }
-        }
-        foot {
-          cells {
-            align
-            colspan
-            content
-            rowspan
-            scope
-            tag
-          }
-        }
-        fontSize
-        fontFamily
-        className
-        body {
-          cells {
-            align
-            colspan
-            content
-            scope
-            rowspan
-            tag
-          }
-        }
-        backgroundColor
-        align
-      }
-    }
-  `,
-};
 
 CoreTable.displayName = "CoreTable";

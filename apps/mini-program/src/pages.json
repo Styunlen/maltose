@@ -7,6 +7,12 @@
         "enablePullDownRefresh": true,
         "backgroundTextStyle": "dark"
       }
+    },
+    {
+      "path": "pages/article/article",
+      "style": {
+        "navigationBarTitleText": "\u6587\u7ae0"
+      }
     }
   ],
   "globalStyle": {

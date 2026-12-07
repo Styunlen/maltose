@@ -33,5 +33,6 @@ proxy calls with `Missing signature headers`.
 
 ## Status
 
-Implemented: home post list with pagination, pull-to-refresh, loading/error/empty
-states. Not yet: article detail/rich text, comments, login/OTP.
+Implemented: home post list with pagination/pull-to-refresh, article detail with
+shared block model, native block rendering and a highlight.js code block. Not yet:
+comments (including paragraph anchors), login/OTP, image lightbox.

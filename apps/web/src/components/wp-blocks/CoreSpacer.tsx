@@ -1,4 +1,4 @@
-import { BlockRendererProps } from "@lib/block/types";
+import { BlockRendererProps } from "@lib/blocks/types";
 export default function CoreSpace({
   block,
   className,
@@ -13,16 +13,5 @@ export default function CoreSpace({
   );
 }
 
-CoreSpace.fragments = {
-  key: "SpacerBlockFragment",
-  entry: `
-    fragment SpacerBlockFragment on CoreSpacer {
-      attributes {
-        spacerHeight: height
-        # Alias to solve conflict with image block height attribute
-      }
-    }
-  `,
-};
 
 CoreSpace.displayName = "CoreSpacer";

@@ -1,10 +1,16 @@
 ---
 import WordPressBlocks from "@components/WordPressBlocks";
-import wpBlocks from "@components/wp-blocks";
 import { gql } from "@apollo/client/core";
 const { node, articleBundle } = Astro.props;
 import { LiquidButton } from "@components/animate-ui/buttons/liquid.tsx";
 import { formatPostDate } from "@maltose/core/time";
+import {
+  blockFragments,
+  buildBlockTree,
+  collectClientIds,
+  normalizeEditorBlocks,
+  splitBlockPages,
+} from "@maltose/blocks";
 import {
   getQuery,
   getRandomPosts,
@@ -131,14 +137,6 @@ if (blockCommentCounts?.length) {
 // All block clientIds in this article (for orphan detection: a paragraph
 // comment whose clientId is absent here is "orphaned" and can be re-bound).
 let blockClientIds: string[] = [];
-const collectClientIds = (blocks: any[]): string[] => {
-  const ids: string[] = [];
-  for (const b of blocks ?? []) {
-    if (b?.clientId) ids.push(b.clientId);
-    if (b?.innerBlocks?.length) ids.push(...collectClientIds(b.innerBlocks));
-  }
-  return ids;
-};
 
 // Fetch editor blocks for both Post and Page
 let rootBlocks: any[] = [];
@@ -152,15 +150,7 @@ if (isPost || isPage) {
   // catch-all pages) needs the separate GetPost query.
   let rawBlocks = node.editorBlocks ?? null;
   if (!rawBlocks) {
-    const fragmentEntries = Object.values(wpBlocks)
-      .filter((item: any) => item?.fragments)
-      .map((block: any) => block.fragments.entry)
-      .join("");
-
-    const fragmentKeys = Object.values(wpBlocks)
-      .filter((item: any) => item.fragments)
-      .map((block: any) => `...${block.fragments.key}`)
-      .join("  \n");
+    const { entries: fragmentEntries, keys: fragmentKeys } = blockFragments();
 
     const queryString = `
       ${fragmentEntries}
@@ -185,55 +175,9 @@ if (isPost || isPage) {
     rawBlocks = queryResult?.[node.__typename.toLowerCase()]?.editorBlocks || [];
   }
 
-// console.log("Fetched raw blocks for post ID", node.id, ":", JSON.stringify(rawBlocks, null, 2));
-// Transform raw blocks to our supported block format
-const postBlocks = rawBlocks.map((block) => {
-  let attributes = {};
-  if (block.attributes) {
-    attributes = block.attributes;
-  }
-  if (!(attributes as any).content && block.renderedHtml) {
-    (attributes as any).content = block.renderedHtml;
-  }
-  return {
-    name: block.name,
-    renderedHtml: block.renderedHtml,
-    clientId: block.clientId,
-    parentClientId: block.parentClientId,
-    attributes,
-    cssClassNames: block.cssClassNames,
-    type: block.type,
-    innerBlocks: [],
-  };
-});
-
-// Build block tree
-const blockMap = new Map();
-postBlocks.forEach((block) => blockMap.set(block.clientId, block));
-postBlocks.forEach((block) => {
-  if (block.parentClientId && blockMap.has(block.parentClientId)) {
-    const parent = blockMap.get(block.parentClientId);
-    parent.innerBlocks.push(block);
-  } else {
-    rootBlocks.push(block);
-  }
-});
+rootBlocks = buildBlockTree(normalizeEditorBlocks(rawBlocks || []));
 }
-// Split blocks into pages at CoreNextpage markers
-const pageBlocks: any[][] = [];
-let currentPage: any[] = [];
-rootBlocks.forEach((block) => {
-  if (block.type === "CoreNextpage" || block.name === "core/nextpage") {
-    if (currentPage.length > 0) {
-      currentPage.push(block);
-      pageBlocks.push(currentPage);
-      currentPage = [];
-    }
-  } else {
-    currentPage.push(block);
-  }
-});
-if (currentPage.length > 0) pageBlocks.push(currentPage);
+const pageBlocks = splitBlockPages(rootBlocks);
 
 const hasPages = pageBlocks.length > 1;
 const totalPages = pageBlocks.length;

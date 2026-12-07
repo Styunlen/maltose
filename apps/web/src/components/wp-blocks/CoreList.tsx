@@ -1,6 +1,5 @@
 import React from "react";
 import type { ListBlock, BlockRendererProps } from "@lib/blocks/types";
-import { gql } from "@apollo/client";
 import { sanitizeHtml } from "@/lib/sanitize";
 
 export default function CoreList({
@@ -31,20 +30,5 @@ export default function CoreList({
   );
 }
 
-CoreList.fragments = {
-  key: "ListBlockFragment",
-  entry: `
-    fragment ListBlockFragment on CoreList {
-      attributes {
-        cssClassName
-        ordered
-        values
-        reversed
-        start
-        type
-      }
-    }
-  `,
-};
 
 CoreList.displayName = "CoreList";

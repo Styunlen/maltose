@@ -1,4 +1,5 @@
 import type { SupportedBlock } from "@lib/blocks/types";
+import { mergeBlockClasses } from "@maltose/blocks";
 import BlockRenderer from "./BlockRenderer";
 
 interface WordPressBlocksProps {
@@ -23,15 +24,7 @@ export default function WordPressBlocks({
   // console.log("WordPressBlocks rendering blocks:", blocks);
 
   const content = blocks.map((block) => {
-    // cssClassNames (array at editorBlocks level) = user's custom className merged
-    // attributes.cssClassName (per-block attribute) = Gutenberg auto-generated style
-    // Both may overlap — deduplicate after merging
-    const allClasses = [
-      ...((block as any)?.attributes?.cssClassName || "").split(/\s+/),
-      ...(block?.cssClassNames || []),
-      "wp-block",
-    ].filter(Boolean);
-    const merged = [...new Set(allClasses)].join(" ");
+    const merged = mergeBlockClasses(block);
     return (
       <BlockRenderer
         key={block.clientId}

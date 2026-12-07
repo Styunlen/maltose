@@ -24,7 +24,7 @@
     </view>
 
     <view v-else class="list">
-      <view v-for="post in posts" :key="post.id" class="card">
+      <view v-for="post in posts" :key="post.id" class="card" @click="openPost(post.id)">
         <image
           v-if="post.image"
           class="cover"
@@ -110,6 +110,10 @@ async function load(reset = false) {
 
 function refresh() {
   load(true);
+}
+
+function openPost(id: number) {
+  uni.navigateTo({ url: `/pages/article/article?id=${id}` });
 }
 
 function loadMore() {

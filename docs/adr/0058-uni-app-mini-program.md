@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-07
 - Implementation: Phase 3b-1 scaffold on branch `mini-program` (`apps/mini-program`, build-only verification).
-- Related: ADR-0057 (Bun + workspace monorepo), ADR-0059 (uview-plus), `docs/research/mini-program-ui-libraries.md`
+- Related: ADR-0057 (Bun + workspace monorepo), ADR-0059 (uview-plus), ADR-0060 (shared block model), `docs/research/mini-program-ui-libraries.md`
 
 ## Context
 

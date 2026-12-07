@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import type { SupportedBlock, BlockRendererProps } from "@lib/blocks/types";
+import { COMMENTABLE_BLOCK_TYPES, INLINE_TAIL_BLOCK_TYPES } from "@maltose/blocks";
 import WordPressBlocks from "./WordPressBlocks";
 
 // Core block components
@@ -77,19 +78,7 @@ export default function BlockRenderer({
   // whose content is a raw HTML string (quote value / html content / table /
   // code / preformatted) anchor as a whole block. Nested CoreParagraph inside
   // a quote becomes independently anchorable once parentClientId is fixed.
-  const COMMENTABLE_TYPES = new Set([
-    "CoreParagraph",
-    "CoreListItem",
-    "CoreQuote",
-    "CorePullquote",
-    "CoreHtml",
-    "CoreFreeform",
-    "CoreTable",
-    "CoreCode",
-    "CorePreformatted",
-    "CoreImage",
-  ]);
-  const commentable = dataBlockId && COMMENTABLE_TYPES.has(block.type);
+  const commentable = dataBlockId && COMMENTABLE_BLOCK_TYPES.has(block.type);
   const count = commentable && commentsByBlock ? (commentsByBlock[dataBlockId] ?? 0) : 0;
 
   // Leaf text blocks with a clean React text flow (CoreParagraph) get the
@@ -99,8 +88,7 @@ export default function BlockRenderer({
   // as a WHOLE: their chip stays as an overlay at the host's top-right, and
   // showing the chip also outlines the whole container so the user sees the
   // comment applies to the entire block (ADR-0036 2026-09-07).
-  const INLINE_TAIL_TYPES = new Set(["CoreParagraph", "CoreListItem"]);
-  const useInlineTail = commentable && INLINE_TAIL_TYPES.has(block.type);
+  const useInlineTail = commentable && INLINE_TAIL_BLOCK_TYPES.has(block.type);
 
   const wrapperProps = commentable
     ? {

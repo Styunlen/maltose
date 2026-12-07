@@ -37,15 +37,5 @@ export default function CoreShortcode({
   );
 }
 
-CoreShortcode.fragments = {
-  key: "ShortcodeBlockFragment",
-  entry: `
-    fragment ShortcodeBlockFragment on CoreShortcode {
-      attributes {
-        text
-      }
-    }
-  `,
-};
 
 CoreShortcode.displayName = "CoreShortcode";

@@ -55,18 +55,5 @@ export default function CoreQuote({
   );
 }
 
-CoreQuote.fragments = {
-  key: "QuoteBlockFragment",
-  entry: `
-    fragment QuoteBlockFragment on CoreQuote {
-      attributes {
-        cssClassName
-        value
-        citation
-        textAlign
-      }
-    }
-  `,
-};
 
 CoreQuote.displayName = ["CoreQuote", "CorePullquote"];

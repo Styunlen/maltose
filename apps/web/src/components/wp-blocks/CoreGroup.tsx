@@ -1,6 +1,5 @@
 import React from "react";
 import type { GroupBlock, BlockRendererProps } from "@lib/blocks/types";
-import { gql } from "@apollo/client";
 
 export default function CoreGroup({
   block,
@@ -18,18 +17,5 @@ export default function CoreGroup({
   );
 }
 
-CoreGroup.fragments = {
-  key: "GroupBlockFragment",
-  entry: `
-    fragment GroupBlockFragment on CoreGroup {
-      attributes {
-        cssClassName
-        tagName
-        layout
-        style
-      }
-    }
-  `,
-};
 
 CoreGroup.displayName = "CoreGroup";

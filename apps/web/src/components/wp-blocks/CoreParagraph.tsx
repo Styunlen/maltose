@@ -1,6 +1,5 @@
 import React from "react";
 import type { ParagraphBlock, BlockRendererProps } from "@lib/blocks/types";
-import { gql } from "@apollo/client";
 
 export default function CoreParagraph({
   block,
@@ -66,17 +65,5 @@ export default function CoreParagraph({
   );
 }
 
-CoreParagraph.fragments = {
-  key: "ParagraphBlockFragment",
-  entry: `
-    fragment ParagraphBlockFragment on CoreParagraph {
-      attributes {
-        cssClassName
-        content
-        dropCap
-      }
-    }
-  `,
-};
 
 CoreParagraph.displayName = "CoreParagraph";

@@ -28,18 +28,5 @@ export default function CorePreformatted({
   );
 }
 
-CorePreformatted.fragments = {
-  key: "PreformattedBlockFragment",
-  entry: `
-    fragment PreformattedBlockFragment on CorePreformatted {
-      attributes {
-        content
-        fontFamily
-        fontSize
-        style
-      }
-    }
-  `,
-};
 
 CorePreformatted.displayName = "CorePreformatted";

@@ -77,21 +77,5 @@ export default function CoreFile({ block, className }: BlockRendererProps) {
   );
 }
 
-CoreFile.fragments = {
-  key: "FileBlockFragment",
-  entry: `
-    fragment FileBlockFragment on CoreFile {
-      attributes {
-        id
-        href
-        fileName
-        textLinkHref
-        textLinkTarget
-        showDownloadButton
-        downloadButtonText
-      }
-    }
-  `,
-};
 
 CoreFile.displayName = "CoreFile";

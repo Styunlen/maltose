@@ -15,6 +15,7 @@ onHide(() => {
 <style lang="scss">
 /* Must stay the first rule; uview-plus needs its base styles. */
 @import "uview-plus/index.scss";
+@import "highlight.js/styles/atom-one-dark.css";
 
 page {
   --up-primary: #00f0a0;

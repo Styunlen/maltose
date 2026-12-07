@@ -72,7 +72,8 @@
     "vite": "^8.1.2",
     "vue": "^3.5.13",
     "yet-another-react-lightbox": "^3.33.1",
-    "@maltose/core": "workspace:*"
+    "@maltose/core": "workspace:*",
+    "@maltose/blocks": "workspace:*"
   },
   "devDependencies": {
     "@astrojs/node": "^11.1.5",

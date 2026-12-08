@@ -35,5 +35,6 @@ proxy calls with `Missing signature headers`.
 
 Implemented: home post list with pagination/pull-to-refresh, article detail with
 shared block model, native block rendering, highlight.js code blocks, and a
-read-only comment section (latest 100, sanitized Markdown). Not yet: comment
-compose/reply, paragraph anchors, login/OTP, image lightbox.
+read-only comment section (latest 100, sanitized Markdown), email OTP login and
+top-level comment posting. Not yet: replies, edit/delete, WeChat login,
+paragraph anchors, image lightbox.

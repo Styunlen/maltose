@@ -5,7 +5,8 @@
  * uni.request and an HTTPS domain whitelisted in the WeChat console. Auth is
  * intentionally out of scope for the scaffold.
  */
-const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || "https://styunlen.cn";
+export const API_BASE =
+  (import.meta.env.VITE_API_BASE as string | undefined) || "https://styunlen.cn";
 
 interface GraphQLBody<T> {
   data?: T;

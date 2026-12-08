@@ -56,6 +56,10 @@ security: {
     { hostname: "dev.styunlen.cn", protocol: "https" },
     { hostname: "styunlen.cn", protocol: "https" },
     { hostname: "localhost", protocol: "http" },
+    // WeChat DevTools sends a fake origin like http://127.0.0.1:<random>
+    // for its dev-server requests; allow loopback so Astro's sec-fetch guard
+    // does not reject local mini-program debugging.
+    { hostname: "127.0.0.1", protocol: "http" },
   ],
 },
 

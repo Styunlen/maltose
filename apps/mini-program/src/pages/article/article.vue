@@ -28,6 +28,8 @@
         <BlockRenderer v-for="block in currentBlocks" :key="block.clientId" :block="block" />
       </view>
 
+      <CommentComposer :post-database-id="post.databaseId" @submitted="onCommentSubmitted" />
+
       <CommentSection
         :sections="commentSections"
         :total="post.commentCount || comments.length"
@@ -53,6 +55,7 @@ import { fetchArticle, type ArticlePost } from "@/api/article";
 import { fetchComments } from "@/api/comments";
 import type { ChatDaySection, FlatComment } from "@maltose/core/comment";
 import CommentSection from "@/components/comment/CommentSection.vue";
+import CommentComposer from "@/components/comment/CommentComposer.vue";
 import BlockRenderer from "@/components/block-renderer/block-renderer.vue";
 
 const post = ref<ArticlePost | null>(null);
@@ -111,6 +114,13 @@ onLoad((options) => {
   articleId = Number((options as any)?.id || 0);
   load();
 });
+
+function onCommentSubmitted() {
+  if (post.value) {
+    post.value.commentCount = (post.value.commentCount || 0) + 1;
+  }
+  if (post.value?.uri) loadComments(post.value.uri);
+}
 
 function prevPage() {
   if (pageIndex.value > 0) pageIndex.value -= 1;

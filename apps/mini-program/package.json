@@ -19,7 +19,8 @@
     "@maltose/blocks": "workspace:*",
     "highlight.js": "^11.11.1",
     "marked": "^18.0.7",
-    "xss": "^1.0.17"
+    "xss": "^1.0.17",
+    "cssfilter": "0.0.10"
   },
   "devDependencies": {
     "@dcloudio/types": "^3.4.8",

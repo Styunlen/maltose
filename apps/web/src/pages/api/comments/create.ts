@@ -3,10 +3,11 @@ import { getProxyUrl } from "@lib/graphql-proxy";
 import { sanitizeMarkdownSource } from "@lib/markdown";
 import { __internalLruCache } from "@api/api";
 import { logger } from "@/lib/logger";
+import { getRequestWpToken } from "@lib/auth/request-token";
 
 export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
   try {
-    const wpToken = cookies.get("wp_token")?.value;
+    const wpToken = getRequestWpToken(request, cookies);
     if (!wpToken) {
       return new Response(
         JSON.stringify({ error: "尚未登录 WordPress，请重新登录" }),

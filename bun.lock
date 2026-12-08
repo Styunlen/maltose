@@ -39,6 +39,7 @@
         "@dcloudio/uni-mp-weixin": "3.0.0-5030420261029002",
         "@maltose/blocks": "workspace:*",
         "@maltose/core": "workspace:*",
+        "cssfilter": "0.0.10",
         "highlight.js": "^11.11.1",
         "marked": "^18.0.7",
         "nanostores": "^1.5.5",

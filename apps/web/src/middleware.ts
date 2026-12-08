@@ -104,6 +104,34 @@ const SLOW_PAGE_MS = Number(process.env.PERF_PAGE_SLOW_MS) || 1000;
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const pathname = context.url.pathname;
+
+  // Local H5 / WeChat DevTools debugging: the tool sends a fake
+  // `Origin: http://127.0.0.1:<random>` (or localhost:5173) and enforces CORS
+  // preflight. Native mini-programs do not need this; production never gets
+  // the headers. Keep the allowance dev-only and local-origin-only.
+  if (import.meta.env.DEV && pathname.startsWith("/api/")) {
+    const origin = context.request.headers.get("origin");
+    const localOrigin =
+      origin &&
+      /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(origin);
+    if (localOrigin) {
+      const corsHeaders: Record<string, string> = {
+        "Access-Control-Allow-Origin": origin!,
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        "Access-Control-Max-Age": "600",
+        Vary: "Origin",
+      };
+      if (context.request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: corsHeaders });
+      }
+      const response = await next();
+      for (const [key, value] of Object.entries(corsHeaders)) {
+        response.headers.set(key, value);
+      }
+      return response;
+    }
+  }
   const isPageRequest =
     !pathname.startsWith("/api/") &&
     !pathname.startsWith("/_astro/") &&

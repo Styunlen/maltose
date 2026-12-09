@@ -46,7 +46,7 @@ export default function CoreQuote({
         <div dangerouslySetInnerHTML={{ __html: value }} />
         {citation && (
           <cite
-            className="block mt-3 text-sm not-italic text-muted-foreground before:content-['—\00a0']"
+            className="block mt-3 text-sm not-italic text-muted-foreground before:content-['—'] before:mr-1"
             dangerouslySetInnerHTML={{ __html: citation }}
           />
         )}

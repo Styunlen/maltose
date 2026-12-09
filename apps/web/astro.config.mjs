@@ -126,7 +126,14 @@ adapter: node({
     ],
     server: {
       fs: {
-        allow: [path.resolve(dirname), path.resolve(repoRoot, "packages")],
+        // Bun's isolated install resolves deps into <root>/node_modules/.bun;
+        // Astro's React client script (and any other dep served to the browser
+        // in dev) lives there, so the root modules folder must be servable.
+        allow: [
+          path.resolve(dirname),
+          path.resolve(repoRoot, "packages"),
+          path.resolve(repoRoot, "node_modules"),
+        ],
         deny: [path.resolve(repoRoot, "../blogFriends")],
       },
       allowedHosts: true,

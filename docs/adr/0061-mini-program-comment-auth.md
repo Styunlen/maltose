@@ -26,8 +26,19 @@ mutations directly through the proxy.
 - `/api/comments/create` accepts either `Authorization: Bearer <wp_token>` or
   the existing `wp_token` cookie via a shared request-token helper; web
   behavior is unchanged.
-- First phase supports **top-level comments only**. Replies, edit/delete,
-  paragraph anchors and WeChat login are deferred.
+- Replies (`parent`), edit, delete and edit-history now work from the
+  mini-program: `/api/comments/create|update|delete|history` all accept the
+  same `Authorization: Bearer <wp_token>` through the shared request-token
+  helper, so web cookies and mini-program tokens stay interchangeable.
+  Ownership (`author.node.databaseId`) decides which actions the UI offers; the
+  server still re-checks it, and history visibility is server-decided.
+- Rich text is Markdown, not WYSIWYG: a toolbar inserts Markdown and a preview
+  toggle reuses `renderCommentMd`. Images are Markdown URLs only — there is no
+  upload endpoint on the web side either, so no storage was invented.
+- Mentions match the web implementation: the reply quote renders `@author` and
+  scrolls to the parent comment; there is no autocomplete or notification
+  chain.
+- Paragraph anchors (`blockReference`) and WeChat login remain deferred.
 - Tokens are treated as credentials: no logging, no display, cleared on logout.
 - A dev-only CORS layer answers `localhost` / `127.0.0.1` and
   `servicewechat.com` origins for `/api/*`: WeChat DevTools runs its request

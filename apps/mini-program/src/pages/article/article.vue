@@ -108,24 +108,55 @@
       </view>
 
       <!-- Comments -->
-      <CommentComposer :post-database-id="post.databaseId" @submitted="onCommentSubmitted" />
+      <view id="comment-composer" class="composer-anchor">
+        <CommentComposer
+          :mode="composerMode"
+          :reply-to="replyTarget"
+          :initial-content="composerInitial"
+          :submitting="commentSubmitting"
+          :reset-signal="composerResetSignal"
+          @submit="handleCommentSubmit"
+          @cancel="cancelComposerContext"
+        />
+      </view>
 
       <CommentSection
+        ref="commentSection"
         :sections="commentSections"
         :total="post.commentCount || comments.length"
         :loading="commentsLoading"
         :error="commentsError"
+        :current-user-id="currentUserId"
+        @reply="startReply"
+        @edit="startEditComment"
+        @delete="confirmDeleteComment"
+        @history="openHistory"
+        @mention="scrollToComment"
+      />
+
+      <CommentHistory
+        :visible="historyVisible"
+        :comment="historyComment"
+        :entries="historyData ? historyData.entries : []"
+        :visibility="historyData ? historyData.visibility : 'inherit'"
+        :is-public="historyData ? historyData.public : false"
+        :can-manage="canManageHistory"
+        :loading="historyLoading"
+        @close="closeHistory"
+        @delete-entry="removeHistoryEntry"
+        @change-visibility="changeHistoryVisibility"
       />
     </template>
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { onLoad, onShareAppMessage } from "@dcloudio/uni-app";
 import { formatPostDate } from "@maltose/core/time";
 import { countContentWords } from "@maltose/core/text";
 import { categoryHue } from "@maltose/core/design";
+import { toPlainText } from "@maltose/core/comment";
 import type { SupportedBlock } from "@maltose/blocks";
 import {
   fetchAdjacentPosts,
@@ -136,15 +167,36 @@ import {
   type RelatedPost,
 } from "@/api/article";
 import { fetchSiteInfo, type SiteInfo } from "@/api/site";
-import { fetchComments } from "@/api/comments";
+import {
+  createComment,
+  deleteComment,
+  deleteCommentHistoryEntry,
+  fetchCommentHistory,
+  fetchComments,
+  setCommentHistoryVisibility,
+  updateComment,
+  type CommentHistory as CommentHistoryData,
+} from "@/api/comments";
 import type { ChatDaySection, FlatComment } from "@maltose/core/comment";
+import { useStore } from "@/composables/useStore";
+import { authStore } from "@/stores/auth-store";
 import CommentSection from "@/components/comment/CommentSection.vue";
 import CommentComposer from "@/components/comment/CommentComposer.vue";
+import CommentHistory from "@/components/comment/CommentHistory.vue";
 import BlockRenderer from "@/components/BlockRenderer.vue";
 import AuthorCard from "@/components/article/AuthorCard.vue";
 import CopyrightCard from "@/components/article/CopyrightCard.vue";
 import AdjacentNav from "@/components/article/AdjacentNav.vue";
 import RelatedPosts from "@/components/article/RelatedPosts.vue";
+
+type ComposerMode = "new" | "reply" | "edit";
+type HistoryVisibility = "inherit" | "public" | "private";
+
+interface ReplyTarget {
+  databaseId: number;
+  author: string;
+  excerpt?: string;
+}
 
 const SITE_ORIGIN = "https://styunlen.cn";
 
@@ -161,6 +213,25 @@ const siteInfo = ref<SiteInfo>({ title: "", description: "" });
 const adjacent = ref<AdjacentPosts | null>(null);
 const related = ref<RelatedPost[]>([]);
 let articleId = 0;
+
+const session = useStore(authStore);
+const currentUserId = computed(() => session.value?.user?.databaseId ?? null);
+
+/* Comment orchestration */
+const composerMode = ref<ComposerMode>("new");
+const replyTarget = ref<ReplyTarget | null>(null);
+const editingComment = ref<FlatComment | null>(null);
+const composerInitial = ref("");
+const commentSubmitting = ref(false);
+const composerResetSignal = ref(0);
+const historyVisible = ref(false);
+const historyComment = ref<FlatComment | null>(null);
+const historyData = ref<CommentHistoryData | null>(null);
+const historyLoading = ref(false);
+const commentSection = ref<any>(null);
+const canManageHistory = computed(
+  () => !!historyComment.value && isOwnComment(historyComment.value),
+);
 
 const cover = computed(() => post.value?.featuredImage?.node?.sourceUrl || "");
 const dateLabel = computed(() => (post.value ? formatPostDate(post.value.date) : ""));
@@ -258,11 +329,205 @@ onShareAppMessage(() => ({
   imageUrl: cover.value || undefined,
 }));
 
-function onCommentSubmitted() {
-  if (post.value) {
-    post.value.commentCount = (post.value.commentCount || 0) + 1;
+function toast(message: string) {
+  uni.showToast({ title: message || "操作失败", icon: "none", duration: 2200 });
+}
+
+function isOwnComment(comment: FlatComment): boolean {
+  return (
+    currentUserId.value != null &&
+    comment.author?.node?.databaseId === currentUserId.value
+  );
+}
+
+function scrollToComposer() {
+  nextTick(() => {
+    uni.pageScrollTo({
+      selector: "#comment-composer",
+      duration: 250,
+      fail: () => {},
+    });
+  });
+}
+
+function scrollToComment(parentId: number) {
+  if (!parentId) return;
+  // The anchor lives inside CommentSection; page-level selectors cannot see
+  // into a custom component, so the section resolves its own node and scrolls.
+  const section = commentSection.value;
+  if (section && typeof section.scrollToComment === "function") {
+    section.scrollToComment(parentId);
+    return;
   }
-  if (post.value?.uri) loadComments(post.value.uri);
+  uni.pageScrollTo({
+    selector: `#comment-${parentId}`,
+    duration: 250,
+    fail: () => {},
+  });
+}
+
+function startReply(comment: FlatComment) {
+  replyTarget.value = {
+    databaseId: comment.databaseId,
+    author: comment.author?.node?.name || "匿名",
+    excerpt: toPlainText(comment.rawContent || comment.content || "").slice(0, 80),
+  };
+  editingComment.value = null;
+  composerInitial.value = "";
+  composerMode.value = "reply";
+  if (!session.value) toast("登录后即可回复");
+  scrollToComposer();
+}
+
+function startEditComment(comment: FlatComment) {
+  if (!isOwnComment(comment)) return;
+  editingComment.value = comment;
+  replyTarget.value = null;
+  composerInitial.value =
+    comment.rawContent || toPlainText(comment.content || "");
+  composerMode.value = "edit";
+  scrollToComposer();
+}
+
+function cancelComposerContext() {
+  composerMode.value = "new";
+  replyTarget.value = null;
+  editingComment.value = null;
+  composerInitial.value = "";
+}
+
+function resetComposer() {
+  composerMode.value = "new";
+  replyTarget.value = null;
+  editingComment.value = null;
+  composerInitial.value = "";
+  composerResetSignal.value += 1;
+}
+
+async function refreshComments() {
+  if (post.value?.uri) await loadComments(post.value.uri);
+}
+
+async function handleCommentSubmit(payload: { content: string }) {
+  if (!post.value) return;
+  if (currentUserId.value == null) {
+    toast("请先登录后评论");
+    return;
+  }
+  const mode = composerMode.value;
+  const editing = editingComment.value;
+  const target = replyTarget.value;
+
+  commentSubmitting.value = true;
+  try {
+    if (mode === "edit" && editing) {
+      await updateComment(editing.databaseId, payload.content);
+    } else {
+      await createComment(
+        post.value.databaseId,
+        payload.content,
+        mode === "reply" ? target?.databaseId ?? undefined : undefined,
+      );
+      post.value.commentCount = (post.value.commentCount || 0) + 1;
+    }
+  } catch (err) {
+    toast(err instanceof Error ? err.message : "提交失败");
+    return;
+  } finally {
+    commentSubmitting.value = false;
+  }
+
+  resetComposer();
+  await refreshComments();
+  toast(mode === "edit" ? "已保存" : mode === "reply" ? "已回复" : "已发表");
+}
+
+function confirmDeleteComment(comment: FlatComment) {
+  if (!isOwnComment(comment)) return;
+  uni.showModal({
+    title: "删除评论",
+    content: "删除后无法恢复。",
+    confirmText: "删除",
+    confirmColor: "#953e32",
+    success: async (res) => {
+      if (!res.confirm) return;
+      try {
+        await deleteComment(comment.databaseId);
+        if (post.value) {
+          post.value.commentCount = Math.max(
+            0,
+            (post.value.commentCount || 1) - 1,
+          );
+        }
+        if (editingComment.value?.databaseId === comment.databaseId) {
+          resetComposer();
+        }
+        if (replyTarget.value?.databaseId === comment.databaseId) {
+          composerMode.value = "new";
+          replyTarget.value = null;
+        }
+        if (historyComment.value?.databaseId === comment.databaseId) {
+          closeHistory();
+        }
+        await refreshComments();
+        toast("已删除");
+      } catch (err) {
+        toast(err instanceof Error ? err.message : "删除失败");
+      }
+    },
+  });
+}
+
+async function loadHistory(commentId: number) {
+  historyLoading.value = true;
+  try {
+    const data = await fetchCommentHistory(commentId);
+    if (historyComment.value?.databaseId === commentId) {
+      historyData.value = data;
+    }
+  } catch (err) {
+    toast(err instanceof Error ? err.message : "编辑历史加载失败");
+  } finally {
+    historyLoading.value = false;
+  }
+}
+
+function openHistory(comment: FlatComment) {
+  historyComment.value = comment;
+  historyData.value = null;
+  historyVisible.value = true;
+  void loadHistory(comment.databaseId);
+}
+
+function closeHistory() {
+  historyVisible.value = false;
+  historyComment.value = null;
+  historyData.value = null;
+  historyLoading.value = false;
+}
+
+async function removeHistoryEntry(entryId: string) {
+  const target = historyComment.value;
+  if (!target) return;
+  try {
+    await deleteCommentHistoryEntry(target.databaseId, entryId);
+    await loadHistory(target.databaseId);
+    toast("已删除该版本");
+  } catch (err) {
+    toast(err instanceof Error ? err.message : "删除版本失败");
+  }
+}
+
+async function changeHistoryVisibility(visibility: HistoryVisibility) {
+  const target = historyComment.value;
+  if (!target) return;
+  try {
+    await setCommentHistoryVisibility(target.databaseId, visibility);
+    await loadHistory(target.databaseId);
+    toast("可见性已更新");
+  } catch (err) {
+    toast(err instanceof Error ? err.message : "更新可见性失败");
+  }
 }
 
 function prevPage() {
@@ -277,7 +542,7 @@ function nextPage() {
 <style>
 .page {
   min-height: 100vh;
-  padding: 0 32rpx 64rpx;
+  padding: 0 32rpx calc(64rpx + env(safe-area-inset-bottom));
   background: var(--c-bg);
   box-sizing: border-box;
 }

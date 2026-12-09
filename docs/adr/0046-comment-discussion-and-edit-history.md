@@ -59,6 +59,20 @@ default and per-comment author control over whether history is public.
   global function atoms. Composer replies route back through that context.
 - **Bubble width**: desktop keeps the 80% cap; phones use 88% (was 72%).
 
+### Ordering contract
+
+`/api/comments/history` returns versions **newest first** (descending `time`).
+WP emits them oldest-first; the bridge normalizes the order so both clients
+share one contract.
+
+- The newest entry stores no body — its content is the live comment. Both the
+  web dialog and the mini-program substitute `comment.content` for it via the
+  shared `resolveHistoryEntries` model (`packages/core/src/comment/history.ts`).
+- The oldest entry is the original version. Only the snapshots in between can
+  be deleted; the two ends are immutable.
+- Both UIs display newest first (current version on top), matching the document
+  revision-history convention.
+
 ### Edit history data model
 
 - Own comment meta `maltose_comment_edit_history` is the single write source:

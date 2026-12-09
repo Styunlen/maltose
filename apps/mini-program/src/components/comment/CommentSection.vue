@@ -27,6 +27,7 @@
         <view v-for="(group, groupIndex) in section.groups" :key="groupIndex" class="group">
           <view
             v-for="(comment, messageIndex) in group"
+            :id="'comment-' + comment.databaseId"
             :key="comment.id"
             :class="['message', messageIndex === 0 ? 'message-first' : '']"
           >
@@ -48,8 +49,13 @@
                 <text class="message-time">{{ timeLabel(comment) }}</text>
               </view>
 
-              <view v-if="comment.parentAuthorName" class="quote">
-                <text class="quote-author">{{ comment.parentAuthorName }}</text>
+              <view
+                v-if="comment.parentAuthorName"
+                class="quote"
+                hover-class="quote--pressed"
+                @click.stop="mention(comment)"
+              >
+                <text class="quote-author">@{{ comment.parentAuthorName }}</text>
                 <text class="quote-text">{{ comment.parentContent }}</text>
               </view>
 
@@ -62,6 +68,32 @@
                 <text v-if="comment.commentGeo?.country" class="meta-chip">{{ comment.commentGeo.country }}</text>
                 <text v-if="comment.replyCount" class="meta-chip">{{ comment.replyCount }} 回复</text>
               </view>
+
+              <view class="message-actions">
+                <text
+                  class="action"
+                  hover-class="action--pressed"
+                  @click.stop="emit('reply', comment)"
+                >回复</text>
+                <template v-if="isMine(comment)">
+                  <text
+                    class="action"
+                    hover-class="action--pressed"
+                    @click.stop="emit('edit', comment)"
+                  >编辑</text>
+                  <text
+                    class="action action--danger"
+                    hover-class="action--pressed"
+                    @click.stop="emit('delete', comment)"
+                  >删除</text>
+                </template>
+                <text
+                  v-if="comment.editedAt"
+                  class="action action--edited"
+                  hover-class="action--pressed"
+                  @click.stop="emit('history', comment)"
+                >已编辑</text>
+              </view>
             </view>
           </view>
         </view>
@@ -71,14 +103,33 @@
 </template>
 
 <script setup lang="ts">
+import { getCurrentInstance } from "vue";
 import type { ChatDaySection, FlatComment } from "@maltose/core/comment";
 import { formatCommentTime } from "@maltose/core/time";
 
-defineProps<{
-  sections: ChatDaySection[];
-  total: number;
-  loading?: boolean;
-  error?: string;
+const instance = getCurrentInstance();
+
+const props = withDefaults(
+  defineProps<{
+    sections: ChatDaySection[];
+    total: number;
+    loading?: boolean;
+    error?: string;
+    currentUserId?: number | null;
+  }>(),
+  {
+    loading: false,
+    error: "",
+    currentUserId: null,
+  },
+);
+
+const emit = defineEmits<{
+  reply: [comment: FlatComment];
+  edit: [comment: FlatComment];
+  delete: [comment: FlatComment];
+  history: [comment: FlatComment];
+  mention: [parentId: number];
 }>();
 
 function avatar(comment: FlatComment): string {
@@ -92,13 +143,56 @@ function initial(comment: FlatComment): string {
 function timeLabel(comment: FlatComment): string {
   return formatCommentTime(comment).relative;
 }
+
+function isMine(comment: FlatComment): boolean {
+  return (
+    props.currentUserId != null &&
+    comment.author?.node?.databaseId === props.currentUserId
+  );
+}
+
+/**
+ * Page-level `pageScrollTo({ selector })` cannot see nodes inside a custom
+ * component (verified in DevTools), so the section scrolls itself: query the
+ * anchor inside this component, then offset by the viewport scroll position.
+ */
+function scrollToComment(id: number) {
+  const proxy = instance?.proxy as any;
+  if (!proxy) return;
+  // uni-app exposes the underlying WeChat component instance as `$scope`.
+  const scope = proxy.$scope || proxy;
+  const query = uni.createSelectorQuery().in(scope);
+  query.select(`#comment-${id}`).boundingClientRect();
+  query.exec((res: any) => {
+    const rect = res?.[0];
+    if (!rect) return;
+    uni
+      .createSelectorQuery()
+      .selectViewport()
+      .scrollOffset((offset: any) => {
+        if (!offset) return;
+        uni.pageScrollTo({
+          scrollTop: offset.scrollTop + rect.top - 12,
+          duration: 250,
+        });
+      })
+      .exec();
+  });
+}
+
+function mention(comment: FlatComment) {
+  const parentId = comment.parentDatabaseId;
+  if (parentId) emit("mention", parentId);
+}
+
+defineExpose({ scrollToComment });
 </script>
 
 <style>
 .comments {
   margin-top: 48rpx;
   padding-top: 32rpx;
-  border-top: 1rpx solid #e2e8f0;
+  border-top: 1rpx solid var(--c-border);
 }
 
 .comments-head {
@@ -109,14 +203,14 @@ function timeLabel(comment: FlatComment): string {
 
 .comments-title {
   font-size: 34rpx;
-  font-weight: 600;
-  color: #0f172a;
+  font-weight: 700;
+  color: var(--c-fg);
 }
 
 .comments-count {
   margin-left: 12rpx;
   font-size: 24rpx;
-  color: #94a3b8;
+  color: var(--c-fg-subtle);
 }
 
 .state {
@@ -129,7 +223,7 @@ function timeLabel(comment: FlatComment): string {
 .state-text {
   margin-top: 12rpx;
   font-size: 24rpx;
-  color: #94a3b8;
+  color: var(--c-fg-subtle);
 }
 
 .day-section {
@@ -145,9 +239,9 @@ function timeLabel(comment: FlatComment): string {
 .day-pill text {
   padding: 6rpx 20rpx;
   font-size: 22rpx;
-  color: #94a3b8;
-  background: #f1f5f9;
-  border-radius: 999rpx;
+  color: var(--c-fg-subtle);
+  background: var(--c-surface);
+  border-radius: var(--r-pill);
 }
 
 .group {
@@ -174,8 +268,8 @@ function timeLabel(comment: FlatComment): string {
 .avatar {
   width: 64rpx;
   height: 64rpx;
-  border-radius: 50%;
-  background: #e2e8f0;
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
 }
 
 .avatar-fallback {
@@ -183,8 +277,9 @@ function timeLabel(comment: FlatComment): string {
   align-items: center;
   justify-content: center;
   font-size: 24rpx;
-  color: #0f766e;
-  background: rgba(0, 240, 160, 0.15);
+  font-weight: 600;
+  color: var(--c-mint-700);
+  background: var(--c-mint-50);
 }
 
 .bubble-col {
@@ -201,57 +296,89 @@ function timeLabel(comment: FlatComment): string {
 .message-name {
   font-size: 26rpx;
   font-weight: 600;
-  color: #334155;
+  color: var(--c-fg);
 }
 
 .message-time {
   margin-left: 12rpx;
   font-size: 22rpx;
-  color: #94a3b8;
+  color: var(--c-fg-subtle);
 }
 
 .quote {
   margin-bottom: 8rpx;
   padding: 12rpx 16rpx;
-  background: #f8fafc;
-  border-left: 4rpx solid #cbd5e1;
-  border-radius: 8rpx;
+  background: var(--c-surface);
+  border-left: 4rpx solid var(--c-border);
+  border-radius: var(--r-sm);
+}
+
+.quote--pressed {
+  background: var(--c-mint-50);
 }
 
 .quote-author {
   display: block;
   font-size: 22rpx;
-  color: #64748b;
+  font-weight: 600;
+  color: var(--c-mint-700);
 }
 
 .quote-text {
   display: block;
   margin-top: 4rpx;
   font-size: 24rpx;
-  color: #94a3b8;
+  line-height: 1.5;
+  color: var(--c-fg-subtle);
 }
 
 .bubble {
   display: inline-block;
   max-width: 100%;
   padding: 16rpx 20rpx;
-  font-size: 28rpx;
-  line-height: 1.7;
-  color: #1f2937;
-  background: #f1f5f9;
-  border-radius: 4rpx 20rpx 20rpx 20rpx;
+  font-size: 30rpx;
+  line-height: 1.65;
+  color: var(--c-fg);
+  background: var(--c-surface);
+  border-radius: var(--r-sm) var(--r-card) var(--r-card) var(--r-card);
   box-sizing: border-box;
 }
 
 .message-meta {
   display: flex;
   flex-wrap: wrap;
-  margin-top: 6rpx;
+  margin-top: 8rpx;
 }
 
 .meta-chip {
   margin-right: 12rpx;
-  font-size: 20rpx;
-  color: #94a3b8;
+  font-size: 22rpx;
+  color: var(--c-fg-subtle);
+}
+
+.message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 10rpx;
+}
+
+.action {
+  margin-right: 24rpx;
+  padding: 4rpx 0;
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--c-fg-muted);
+}
+
+.action--pressed {
+  opacity: 0.6;
+}
+
+.action--danger {
+  color: var(--c-coral-700);
+}
+
+.action--edited {
+  color: var(--c-mint-700);
 }
 </style>

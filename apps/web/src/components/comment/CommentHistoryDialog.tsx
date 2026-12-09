@@ -4,7 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { History, Trash2, X } from "lucide-react";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import type { FlatComment } from "@maltose/core/comment";
+import { resolveHistoryEntries, type FlatComment } from "@maltose/core/comment";
 
 interface HistoryEntry {
   id: string;
@@ -26,8 +26,11 @@ function formatEntryTime(unix: number): string {
 
 /**
  * Comment edit history (ADR-0046). Fetched lazily from /api/comments/history
- * when the edited label is opened. The latest version has no stored content
- * (it is the live comment), so it reuses the already-rendered `comment.content`.
+ * when the edited label is opened. The endpoint returns newest first; the
+ * newest entry has no stored content (it is the live comment), so it reuses
+ * the already-rendered `comment.content`. Ordering/label rules live in the
+ * shared `resolveHistoryEntries` model so the web and the mini-program cannot
+ * drift apart again.
  */
 export function CommentHistoryDialog({
   comment,
@@ -158,10 +161,8 @@ export function CommentHistoryDialog({
     }
   };
 
-  const chronological = entries ?? [];
-  const newestFirst = chronological
-    .map((entry, index) => ({ entry, index }))
-    .reverse();
+  // Newest first, current version on top (shared model with the mini-program).
+  const resolved = resolveHistoryEntries(entries ?? [], comment.content, canManage);
 
   const body = (
     <div
@@ -180,7 +181,7 @@ export function CommentHistoryDialog({
           <History className="size-4 text-primary" />
           <h2 className="font-display text-base font-bold">编辑历史</h2>
           <span className="text-xs text-muted-foreground">
-            {chronological.length} 个版本
+            {resolved.length} 个版本
           </span>
           <button
             type="button"
@@ -233,17 +234,13 @@ export function CommentHistoryDialog({
             </p>
           ) : error ? (
             <p className="py-8 text-center text-sm text-destructive">{error}</p>
-          ) : newestFirst.length === 0 ? (
+          ) : resolved.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               暂无编辑记录。
             </p>
           ) : (
             <ol className="flex flex-col gap-3">
-              {newestFirst.map(({ entry, index }) => {
-                const isFirst = index === 0;
-                const isLast = index === chronological.length - 1;
-                const html = isLast ? comment.content : entry.contentHtml;
-                const deletable = canManage && !isFirst && !isLast;
+              {resolved.map(({ entry, isCurrent, isOriginal, html, deletable }) => {
                 return (
                   <li
                     key={entry.id}
@@ -251,12 +248,12 @@ export function CommentHistoryDialog({
                   >
                     <div className="flex items-center gap-2 text-[0.7rem] text-muted-foreground">
                       <time>{formatEntryTime(entry.time)}</time>
-                      {isFirst && (
+                      {isOriginal && (
                         <span className="rounded bg-muted px-1.5 py-0.5 font-semibold">
                           原始版本
                         </span>
                       )}
-                      {isLast && (
+                      {isCurrent && (
                         <span className="rounded bg-primary/15 px-1.5 py-0.5 font-semibold text-primary">
                           当前版本
                         </span>

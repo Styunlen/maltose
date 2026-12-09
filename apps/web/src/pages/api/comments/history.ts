@@ -3,6 +3,7 @@ import { getProxyUrl } from "@lib/graphql-proxy";
 import { renderCommentMd } from "@lib/markdown";
 import { __internalLruCache } from "@api/api";
 import { logger } from "@/lib/logger";
+import { getRequestWpToken } from "@lib/auth/request-token";
 
 /**
  * Comment edit history bridge (ADR-0046).
@@ -15,6 +16,11 @@ import { logger } from "@/lib/logger";
  * WP does the authorization (comment author / blog owner / moderator), using
  * the wp_token when present. Public reads omit the token; the WP resolver then
  * only returns data when the site/comment setting makes history public.
+ *
+ * Ordering contract (ADR-0046): entries are returned **newest first**. WP emits
+ * them oldest-first, the newest entry carries no stored body (it is the live
+ * comment), and both clients render newest-first through the shared
+ * `resolveHistoryEntries` model.
  */
 
 const HISTORY_QUERY = `
@@ -85,7 +91,7 @@ export const GET: APIRoute = async ({ request, cookies }) => {
   }
 
   try {
-    const wpToken = cookies.get("wp_token")?.value;
+    const wpToken = getRequestWpToken(request, cookies);
     const result = await callWp(HISTORY_QUERY, { commentId }, wpToken);
     if (result.errors?.length) {
       return json(
@@ -98,15 +104,20 @@ export const GET: APIRoute = async ({ request, cookies }) => {
       return json({ error: "无权查看该评论的编辑历史" }, 403);
     }
 
-    const entries = (history.entries ?? []).map((entry: any) => ({
-      id: String(entry.id ?? ""),
-      time: Number(entry.time ?? 0),
-      initial: Boolean(entry.initial),
-      contentHtml:
-        typeof entry.content === "string" && entry.content !== ""
-          ? renderCommentMd(entry.content)
-          : null,
-    }));
+    // Newest first. The web dialog assumes this contract (it reverses the list
+    // for display and marks the newest entry as the live "当前版本"), and the
+    // mini-program history sheet reads it directly.
+    const entries = [...(history.entries ?? [])]
+      .sort((a: any, b: any) => Number(b?.time ?? 0) - Number(a?.time ?? 0))
+      .map((entry: any) => ({
+        id: String(entry.id ?? ""),
+        time: Number(entry.time ?? 0),
+        initial: Boolean(entry.initial),
+        contentHtml:
+          typeof entry.content === "string" && entry.content !== ""
+            ? renderCommentMd(entry.content)
+            : null,
+      }));
 
     return json({
       entries,
@@ -120,7 +131,7 @@ export const GET: APIRoute = async ({ request, cookies }) => {
 };
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const wpToken = cookies.get("wp_token")?.value;
+  const wpToken = getRequestWpToken(request, cookies);
   if (!wpToken) {
     return json({ error: "尚未登录 WordPress" }, 401);
   }

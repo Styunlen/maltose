@@ -18,6 +18,19 @@ class MaltoseRestController {
     }
 
     public static function registerRoutes(): void {
+        // Block registry introspection. Public on purpose: it only exposes
+        // block names/handles/asset URLs (no content, no credentials) and lets
+        // a headless front-end support plugin blocks it has never heard of.
+        register_rest_route(self::NAMESPACE, '/block-types', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => '__return_true',
+            'callback'            => [self::class, 'listBlockTypes'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/block-assets', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => '__return_true',
+            'callback'            => [self::class, 'listBlockAssets'],
+        ]);
         register_rest_route(self::NAMESPACE, '/settings', [
             'methods'             => WP_REST_Server::READABLE,
             'permission_callback' => [self::class, 'canManage'],
@@ -588,5 +601,134 @@ class MaltoseRestController {
 
     public static function testCommentsCleanup(): WP_REST_Response {
         return rest_ensure_response(MaltoseTestData::cleanup());
+    }
+
+    /* ── Block registry (audit + asset bridge) ───────────────────────── */
+
+    /**
+     * Every registered block type (core + theme + plugins).
+     * `dynamic` mirrors WP_Block_Type::is_dynamic(): a render_callback exists,
+     * so the front-end must not expect saved innerHTML for it.
+     */
+    public static function listBlockTypes(): WP_REST_Response {
+        $registry = WP_Block_Type_Registry::get_instance();
+        $out = [];
+        foreach ($registry->get_all_registered() as $name => $block) {
+            $out[] = [
+                'name'      => (string) $name,
+                'title'     => (string) ($block->title ?? $name),
+                'category'  => (string) ($block->category ?? ''),
+                'dynamic'   => is_callable($block->render_callback),
+                'apiVersion' => (int) ($block->api_version ?? 0),
+                'styles' => array_values(array_filter((array) ($block->style_handles ?? []))),
+                'scripts' => array_values(array_filter((array) ($block->view_script_handles ?? []))),
+            ];
+        }
+        usort($out, static fn($a, $b) => strcmp($a['name'], $b['name']));
+        return rest_ensure_response($out);
+    }
+
+    /**
+     * Resolve the stylesheet URLs a set of blocks needs.
+     *
+     * GET /maltose/v1/block-assets?names=core/verse,foo/bar
+     * → { styles: [{ handle, src, version }], scripts: [{ handle, src, version }] }
+     *
+     * This is the piece that makes unknown plugin blocks look right: the
+     * plugin registers `style` in block.json, WP stores the handle, and we
+     * resolve it to a real URL without the plugin knowing we exist.
+     */
+    public static function listBlockAssets(WP_REST_Request $request): WP_REST_Response {
+        $raw = (string) $request->get_param('names');
+        $names = array_values(array_filter(array_map('trim', explode(',', $raw))));
+        $registry = WP_Block_Type_Registry::get_instance();
+
+        // Core styles are already handled by the front-end theme; only the
+        // per-block handles (usually plugin-provided) are resolved here.
+        // `includeGlobal=1` opts back in to `wp-block-library` (the front-end
+        // proxies it through its own same-origin CSS route).
+        $includeGlobal = (bool) $request->get_param('includeGlobal');
+        $styleHandles = [];
+        if ($includeGlobal) {
+            $styleHandles['wp-block-library'] = true;
+        }
+        $scriptHandles = [];
+        foreach ($names as $name) {
+            $block = $registry->get_registered($name);
+            if (!$block) {
+                continue;
+            }
+            foreach ((array) ($block->style_handles ?? []) as $handle) {
+                $styleHandles[(string) $handle] = true;
+            }
+            // Older plugins only set the deprecated `style` property.
+            foreach ((array) ($block->style ?? []) as $handle) {
+                $styleHandles[(string) $handle] = true;
+            }
+            foreach ((array) ($block->view_script_handles ?? []) as $handle) {
+                $scriptHandles[(string) $handle] = true;
+            }
+        }
+
+        return rest_ensure_response([
+            // Part of the cache contract: a WP upgrade changes block CSS in
+            // place, so clients key their caches on this version.
+            'wpVersion' => (string) get_bloginfo('version'),
+            'styles'  => self::resolveAssetHandles(array_keys($styleHandles), 'styles', $includeGlobal),
+            'scripts' => self::resolveAssetHandles(array_keys($scriptHandles), 'scripts'),
+        ]);
+    }
+
+    /**
+     * Walk a handle list (plus their deps) and resolve each to a URL.
+     * Unknown handles are skipped silently — a broken plugin must not break
+     * the response for the rest.
+     */
+    private static function resolveAssetHandles(array $handles, string $kind, bool $allowGlobal = false): array {
+        $registry = $kind === 'styles' ? wp_styles() : wp_scripts();
+        // Global WordPress assets assume a classic/block theme wrapper and would
+        // fight our own design (margins, alignwide widths, resets). Plugin
+        // block styles often list `wp-block-library` in their deps, so it has
+        // to be filtered here, not only at the top-level request.
+        $ignored = [
+            'wp-block-library',
+            'wp-block-library-theme',
+            'classic-theme-styles',
+            'global-styles',
+            'wp-block-directory',
+        ];
+        $seen = [];
+        $queue = $handles;
+        $out = [];
+        while ($queue) {
+            $handle = (string) array_shift($queue);
+            if ('' === $handle || isset($seen[$handle])) {
+                continue;
+            }
+            if (!$allowGlobal && in_array($handle, $ignored, true)) {
+                continue;
+            }
+            $seen[$handle] = true;
+            $item = $registry->query($handle, 'registered');
+            if (!$item) {
+                continue;
+            }
+            foreach ((array) ($item->deps ?? []) as $dep) {
+                $queue[] = (string) $dep;
+            }
+            $src = (string) ($item->src ?? '');
+            if ('' === $src) {
+                continue;
+            }
+            if (0 !== strpos($src, 'http://') && 0 !== strpos($src, 'https://')) {
+                $src = home_url('/' . ltrim($src, '/'));
+            }
+            $out[] = [
+                'handle'  => $handle,
+                'src'     => $src,
+                'version' => (string) ($item->ver ?? ''),
+            ];
+        }
+        return $out;
     }
 }

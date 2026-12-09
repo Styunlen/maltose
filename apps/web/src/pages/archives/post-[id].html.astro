@@ -6,6 +6,7 @@ import Single from "@/components/wp-templates/Single.astro";
 import { getNodeByURI, getAllUris } from "@api/api";
 import { getArticleBundle, layoutDataFromBundle } from "@/lib/article-bundle";
 import { logger } from "@/lib/logger";
+import { getInlineBlockStyles } from "@/lib/block-assets";
 
 const uri = Astro.url.pathname ?? `/archives/post-${Astro.params.id}.html`;
 const parsedPostId = Number(Astro.params.id);
@@ -80,6 +81,12 @@ function resolveContentTemplate(node) {
 }
 
 const Template = resolveContentTemplate(node);
+
+// Same strategy as WordPress' `wp_maybe_inline_styles()`: ship only the block
+// styles this post uses, inlined, instead of one 140 KB global stylesheet.
+const inlineBlockCss = await getInlineBlockStyles(
+  Array.isArray(node?.editorBlocks) ? node.editorBlocks : [],
+);
 ---
 
 {
@@ -105,6 +112,11 @@ const Template = resolveContentTemplate(node);
     </MainLayout>
   ) : (
     <MainLayout title={node.title || node.name} description={node.excerpt}>
+      {inlineBlockCss ? (
+        <style slot="head" set:html={inlineBlockCss} />
+      ) : (
+        <link slot="head" rel="stylesheet" href="/api/block-library" />
+      )}
       <Template node={node} articleBundle={articleBundle} />
     </MainLayout>
   )

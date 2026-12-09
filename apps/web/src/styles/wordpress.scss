@@ -1,6 +1,9 @@
 //// WordPress Block Styles ////
 @use "sass:list";
-@import url("https://styunlen.cn/wp-includes/css/dist/block-library/style.min.css");
+// wp-block-library is loaded as a same-origin <link> from MainLayout.astro,
+// served by src/pages/api/block-library.ts (resolves WP's enqueue_style URL
+// through the theme REST bridge, caches 12h). Keeping it out of this file
+// avoids postcss-import trying to resolve a runtime path at build time.
 // ─── CoreHeading ───
 // Scoped to rendered WordPress content so UI headings (dialogs, drawers) keep
 // their own Tailwind/component sizes instead of inheriting article sizes.
@@ -247,33 +250,48 @@ ol.wp-block-list {
 }
 
 // ─── CoreSeparator ───
+// Border reset comes from wp-block-library (`border: none; border-top: 2px`);
+// only the colour/thickness and spacing are ours.
 .wp-block-separator {
-  border: none;
   border-top: 1px solid var(--border);
   margin: 2rem 0;
   width: 100%;
-
-  // WP 的 "薄/短" 变体（className 含 is-style-wide 或默认）：短居中线
-  &:not(.is-style-wide):not(.is-style-dots) {
-    width: 100%;
-  }
 }
 
 // ─── CoreColumn ───
-.is-vertically-aligned-top {
-  align-self: flex-start;
+// `.wp-block-column.is-vertically-aligned-* { align-self }` already ships in
+// wp-block-library (identical values), so it is not redefined here. The mobile
+// override lives in tailwind.css' @layer utilities block — the layer is what
+// lets it beat WP's unlayered rules.
+
+// ─── Block alignment (theme responsibility) ───
+// WordPress only emits the classes (`alignwide` / `alignfull`); sizing them is
+// the theme's job. This build follows the classic-theme behaviour the live
+// Argon site has: both alignments stay inside the article column (800px), so
+// nothing bleeds past the reading measure or under the sidebars.
+// Block themes would instead map these to theme.json's wideSize with
+// `--wp--style--global--wide-size`; we deliberately do not.
+.post-content,
+.page-content {
+  .alignwide,
+  .alignfull {
+    width: 100%;
+    max-width: 100%;
+    margin-inline: 0;
+  }
+
+  // Legacy media alignment (pre-block-editor content and non-image blocks).
+  // `.wp-block-image .aligncenter` keeps its own shrink-wrap rule above.
+  .alignleft {
+    float: left;
+    margin: 0 1.5em 1em 0;
+  }
+
+  .alignright {
+    float: right;
+    margin: 0 0 1em 1.5em;
+  }
 }
-.is-vertically-aligned-center {
-  align-self: center;
-}
-.is-vertically-aligned-bottom {
-  align-self: flex-end;
-}
-.is-vertically-aligned-stretch {
-  align-self: stretch;
-}
-// 移动端 columns 的 align-self 覆盖与 flex-wrap 修复见 tailwind.css 的
-// @layer utilities 块——那里的 !important 在层内，才能胜过 WP 的非层规则。
 
 // ─── CoreGroup ───
 .wp-block-group {
@@ -359,16 +377,6 @@ ol.wp-block-list {
   .aligncenter {
     margin-left: auto;
     margin-right: auto;
-  }
-
-  .has-text-align-left {
-    text-align: left;
-  }
-  .has-text-align-center {
-    text-align: center;
-  }
-  .has-text-align-right {
-    text-align: right;
   }
   .is-style-stripes tbody tr:nth-child(odd) {
     background-color: var(--accent);

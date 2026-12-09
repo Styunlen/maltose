@@ -1,5 +1,6 @@
 ---
 import WordPressBlocks from "@components/WordPressBlocks";
+import { getBlockAssetsForBlocks } from "@/lib/block-assets";
 import { gql } from "@apollo/client/core";
 const { node, articleBundle } = Astro.props;
 import { LiquidButton } from "@components/animate-ui/buttons/liquid.tsx";
@@ -178,6 +179,10 @@ if (isPost || isPage) {
 rootBlocks = buildBlockTree(normalizeEditorBlocks(rawBlocks || []));
 }
 const pageBlocks = splitBlockPages(rootBlocks);
+// Plugin blocks we have no component for: ask WP for their block.json styles
+// so the HTML fallback still looks right. Empty for the current content set
+// (all core), and a no-op when the theme endpoint is unavailable.
+const blockAssets = await getBlockAssetsForBlocks(pageBlocks.flat());
 
 const hasPages = pageBlocks.length > 1;
 const totalPages = pageBlocks.length;
@@ -413,6 +418,13 @@ if (articleBundle) {
       <div class="divider" aria-hidden="true">✿ ✿ ✿</div>
 
       <article class="post-content">
+        {blockAssets.styles.length > 0 && (
+          <Fragment
+            set:html={blockAssets.styles
+              .map((asset) => `<link rel="stylesheet" href="${asset.src}">`)
+              .join("")}
+          />
+        )}
         <div class="post-timestamps">
           <time datetime={node.date}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

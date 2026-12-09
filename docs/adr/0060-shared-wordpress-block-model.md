@@ -29,6 +29,33 @@ Component-level unified UI is therefore not feasible for this repository.
 What *is* framework-agnostic is the block model, query fragments, tree/page
 logic and commentable metadata.
 
+### How block data reaches a renderer
+
+1. `post_content` stores Gutenberg's serialized form: HTML plus
+   `<!-- wp:name {attrs} -->` comments. There is no block table; blocks are
+   text parsed by `parse_blocks()`.
+2. WordPress renders through `do_blocks()` → `render_block()` →
+   `WP_Block::render()`: dynamic blocks run their `render_callback`, static
+   blocks emit the saved `innerHTML`. `core/shortcode` is *not* expanded here —
+   the block outputs its raw text, which is why the project parses shortcodes
+   itself (ADR-0063).
+3. This project never runs the WP theme. `wp-graphql-content-blocks` parses
+   `post_content`, flattens the tree (`clientId` / `parentClientId`), and
+   exposes each block with `name`, `type`, `attributes`, `cssClassNames` and
+   `renderedHtml` — the latter is `render_block()` applied to that single
+   block, so dynamic blocks already carry their HTML.
+4. The plugin generates a fresh `clientId` per request. Theme filters
+   (`wpgraphql_content_blocks_resolve_blocks`) replace it with the persisted
+   `attrs.clientId` (written back by `content_save_pre`) or a content-hash
+   fallback, and rewrite `parentClientId` so the flattened list can be rebuilt
+   into a tree (ADR-0036).
+5. `packages/blocks` normalises the payload, rebuilds the tree, splits pages at
+   `CoreNextpage`, and hands the result to the platform renderer.
+
+Block **styles** are a separate pipeline: the theme never runs WP's enqueue
+queue, so the front-end resolves block style handles through a REST bridge and
+inlines the CSS it needs (ADR-0065).
+
 ## Decision
 
 Add `packages/blocks` (`@maltose/blocks`) with:

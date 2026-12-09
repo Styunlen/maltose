@@ -43,6 +43,11 @@ const pageTitle = `${title} | ${generalSettings.title}`;
 
 <html lang="en">
   <head>
+    <!-- WordPress block styles for this page. Pages inline the per-block CSS
+         (mirrors wp_maybe_inline_styles) via this slot so it stays ahead of our
+         own CSS; anything that cannot inline a stylesheet falls back to the
+         global /api/block-library link. -->
+    <slot name="head" />
     <!-- First-frame stability for the right sidebar (dev-only FOUC fix).
          Astro dev inlines component CSS as <style data-vite-dev-id> AFTER
          this head content, so on a streamed first paint the sidebar's

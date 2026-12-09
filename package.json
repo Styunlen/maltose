@@ -16,7 +16,8 @@
     "check:php": "node scripts/check-php.mjs",
     "perf": "node scripts/perf/pages.mjs",
     "perf:check": "node scripts/perf/pages.mjs --check",
-    "build:mini-program": "bun --filter @maltose/mini-program build:mp-weixin"
+    "build:mini-program": "bun --filter @maltose/mini-program build:mp-weixin",
+    "audit:blocks": "bun scripts/audit-blocks.ts"
   },
   "devDependencies": {
     "php-parser": "^3.7.0",

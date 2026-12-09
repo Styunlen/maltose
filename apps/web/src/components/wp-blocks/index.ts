@@ -19,6 +19,9 @@ import CoreButton from "./CoreButton.tsx";
 import CoreFile from "./CoreFile.tsx";
 import CoreShortcode from "./CoreShortcode.tsx";
 import CoreSeparator from "./CoreSeparator.tsx";
+import CoreVerse from "./CoreVerse.tsx";
+import CoreAudio from "./CoreAudio.tsx";
+import CoreMediaText from "./CoreMediaText.tsx";
 
 export default {
   CoreCode,
@@ -42,4 +45,7 @@ export default {
   CoreFile,
   CoreShortcode,
   CoreSeparator,
+  CoreVerse,
+  CoreAudio,
+  CoreMediaText,
 };

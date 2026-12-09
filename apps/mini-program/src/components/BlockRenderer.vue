@@ -66,6 +66,21 @@
     :block="block"
     :extra-class="extraClass"
   />
+  <CoreAudio
+    v-else-if="componentKey === 'CoreAudio'"
+    :block="block"
+    :extra-class="extraClass"
+  />
+  <CoreVerse
+    v-else-if="componentKey === 'CoreVerse'"
+    :block="block"
+    :extra-class="extraClass"
+  />
+  <CoreMediaText
+    v-else-if="componentKey === 'CoreMediaText'"
+    :block="block"
+    :extra-class="extraClass"
+  />
   <CoreEmbed
     v-else-if="componentKey === 'CoreEmbed'"
     :block="block"
@@ -121,6 +136,9 @@ import CoreSpacer from "./wp-blocks/CoreSpacer.vue";
 import CoreHtml from "./wp-blocks/CoreHtml.vue";
 import CoreTable from "./wp-blocks/CoreTable.vue";
 import CoreVideo from "./wp-blocks/CoreVideo.vue";
+import CoreAudio from "./wp-blocks/CoreAudio.vue";
+import CoreVerse from "./wp-blocks/CoreVerse.vue";
+import CoreMediaText from "./wp-blocks/CoreMediaText.vue";
 import CoreEmbed from "./wp-blocks/CoreEmbed.vue";
 import CoreButton from "./wp-blocks/CoreButton.vue";
 import CoreFile from "./wp-blocks/CoreFile.vue";

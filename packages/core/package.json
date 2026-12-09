@@ -11,7 +11,10 @@
     "./ua": "./src/ua.ts",
     "./site-config": "./src/site-config.ts",
     "./search": "./src/search.ts",
-    "./wpautop": "./src/wpautop.ts"
+    "./wpautop": "./src/wpautop.ts",
+    "./shortcodes": "./src/shortcodes/index.ts",
+    "./design": "./src/design/index.ts",
+    "./text": "./src/text.ts"
   },
   "scripts": {
     "test": "vitest run"

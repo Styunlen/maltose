@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import type { BlockRendererProps } from "@lib/blocks/types";
-import { parseShortcodes } from "@/lib/shortcodes/parser";
+import { parseShortcodes } from "@maltose/core/shortcodes";
 import { resolveShortcode } from "@/lib/shortcodes/registry";
 import { sanitizeHtml } from "@/lib/sanitize";
 

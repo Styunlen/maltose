@@ -1985,21 +1985,7 @@ export async function getStatsContents(): Promise<string[]> {
 // Approximate 字数: strip HTML tags, collapse whitespace, then count
 // CJK characters + latin/numeric words individually. Matches how the
 // reference dashboard counts 累计字数.
-export function countContentWords(html: string): number {
-  if (!html) return 0;
-  const text = html
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&[a-zA-Z#0-9]+;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const cjk = text.match(/[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g) || [];
-  const cjkCount = cjk.length;
-  const latin = text
-    .replace(/[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length > 0).length;
-  return cjkCount + latin;
-}
+export { countContentWords } from "@maltose/core/text";
 
 /**
  * Warm the in-process LruLink cache after server boot (ADR-0036 2026-09).

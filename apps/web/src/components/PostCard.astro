@@ -1,6 +1,7 @@
 ---
 import { LAZY_PLACEHOLDER } from "@/lib/lazy";
 import { formatPostRelative, isPostNew } from "@maltose/core/time";
+import { categoryHue } from "@maltose/core/design";
 
 const { post } = Astro.props;
 
@@ -14,15 +15,8 @@ const commentCount = post.commentCount ?? 0;
 const viewCount = post.viewCount ?? 0;
 const hasImage = !!post.featuredImage?.node?.sourceUrl;
 
-// Deterministic category → energy-hue mapping (mood system): each category
-// picks one of the accent ramps so the archive reads colorful without noise.
-const CATEGORY_HUES = ["mint", "magenta", "violet", "coral", "amber"];
-function categoryHue(name) {
-  if (!name) return "mint";
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  return CATEGORY_HUES[hash % CATEGORY_HUES.length];
-}
+// Deterministic category → energy-hue mapping, shared with the mini-program
+// through `@maltose/core/design`.
 
 // Extract first image from content as fallback when no featuredImage
 let fallbackImageUrl = "";

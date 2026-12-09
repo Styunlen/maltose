@@ -6,7 +6,7 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
 } from "@/components/animate-ui/radix/collapsible";
-import { parseContentWithCode } from "@/lib/shortcodes/parser";
+import { parseContentWithCode } from "@maltose/core/shortcodes";
 import CoreCode from "@/components/wp-blocks/CoreCode";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { ChevronDown } from "lucide-react";

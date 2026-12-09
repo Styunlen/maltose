@@ -1,15 +1,16 @@
-// Shortcode parser — extracts [tag attrs]content[/tag] from strings
-// Supports multiple shortcodes in a single string.
+// Shortcode parser — extracts [tag attrs]content[/tag] from strings.
+// Platform-neutral: the web renderer and the mini-program renderer share it.
 // Nested shortcodes are NOT supported yet — each shortcode content is parsed
 // only for <pre><code> blocks, not for nested shortcodes.
 
 import type { ShortcodeAttrs } from "./types";
 
-interface ParsedShortcode {
+export interface ParsedShortcode {
   tag: string;
   attrs: ShortcodeAttrs;
   content: string;
-  raw: string; // full matched string
+  /** Full matched string, including the opening and closing tags. */
+  raw: string;
 }
 
 const SHORTCODE_RE = /\[(\w+)(?:\s+([^\]]+))?\]([\s\S]*?)\[\/\1\]/g;
@@ -40,7 +41,6 @@ export function parseShortcodes(text: string): ParsedShortcode[] {
 }
 
 // Split code blocks from HTML content.
-// Returns segments: { type: "html", value: string } | { type: "code", value: string, lang: string }
 export interface ContentSegment {
   type: "html" | "code";
   value: string;
@@ -58,10 +58,7 @@ export function parseContentWithCode(content: string): ContentSegment[] {
 
   while ((match = re.exec(content)) !== null) {
     if (match.index > lastIndex) {
-      segments.push({
-        type: "html",
-        value: content.slice(lastIndex, match.index),
-      });
+      segments.push({ type: "html", value: content.slice(lastIndex, match.index) });
     }
     segments.push({
       type: "code",
@@ -72,10 +69,7 @@ export function parseContentWithCode(content: string): ContentSegment[] {
   }
 
   if (lastIndex < content.length) {
-    segments.push({
-      type: "html",
-      value: content.slice(lastIndex),
-    });
+    segments.push({ type: "html", value: content.slice(lastIndex) });
   }
 
   return segments;

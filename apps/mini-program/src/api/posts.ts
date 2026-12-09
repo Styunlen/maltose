@@ -11,6 +11,8 @@ export interface HomePostNode {
   excerpt?: string | null;
   featuredImage?: { node?: { sourceUrl?: string | null } | null } | null;
   categories?: { nodes: { name: string; uri: string }[] } | null;
+  tags?: { nodes: { name: string; uri: string }[] } | null;
+  viewCount?: number | null;
 }
 
 export interface HomePostsData {
@@ -26,8 +28,10 @@ export interface PostSummary {
   excerpt: string;
   dateLabel: string;
   commentCount: number;
+  viewCount: number;
   image?: string;
   categories: string[];
+  tags: string[];
 }
 
 const HOME_POSTS_QUERY = `
@@ -62,6 +66,13 @@ const HOME_POSTS_QUERY = `
             uri
           }
         }
+        tags {
+          nodes {
+            name
+            uri
+          }
+        }
+        viewCount
       }
     }
   }
@@ -74,8 +85,10 @@ export function mapPostSummary(node: HomePostNode): PostSummary {
     excerpt: stripHtml(node.excerpt || "", 110),
     dateLabel: formatPostRelative(node.date),
     commentCount: node.commentCount || 0,
+    viewCount: node.viewCount || 0,
     image: node.featuredImage?.node?.sourceUrl || undefined,
     categories: (node.categories?.nodes || []).map((category) => category.name),
+    tags: (node.tags?.nodes || []).map((tag) => tag.name),
   };
 }
 

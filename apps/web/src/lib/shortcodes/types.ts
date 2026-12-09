@@ -3,10 +3,9 @@
 // and register it in the shortcode registry (index.ts).
 
 import type { ReactNode } from "react";
+import type { ShortcodeAttrs } from "@maltose/core/shortcodes";
 
-export interface ShortcodeAttrs {
-  [key: string]: string;
-}
+export type { ShortcodeAttrs };
 
 export interface ShortcodeHandler {
   (node: {

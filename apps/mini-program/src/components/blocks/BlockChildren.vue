@@ -1,5 +1,5 @@
 <template>
-  <view :class="['block', columns ? 'columns' : '']">
+  <view :class="['block', layoutClass]">
     <BlockRenderer
       v-for="child in blocks"
       :key="child.clientId"
@@ -9,9 +9,20 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import type { SupportedBlock } from "@maltose/blocks";
-import BlockRenderer from "../block-renderer/block-renderer.vue";
+import BlockRenderer from "../BlockRenderer.vue";
 
 defineOptions({ name: "BlockChildren" });
-defineProps<{ blocks: SupportedBlock[]; columns?: boolean }>();
+
+const props = defineProps<{
+  blocks: SupportedBlock[];
+  layout?: "columns" | "buttons";
+}>();
+
+const layoutClass = computed(() => {
+  if (props.layout === "columns") return "columns";
+  if (props.layout === "buttons") return "block-buttons";
+  return "";
+});
 </script>

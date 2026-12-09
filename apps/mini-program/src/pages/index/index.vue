@@ -1,8 +1,9 @@
 <template>
   <view class="page">
-    <view class="hero">
-      <text class="title">Maltose</text>
-      <text class="subtitle">最新文章</text>
+    <view class="page-head">
+      <text class="eyebrow">MALTOSE</text>
+      <text class="page-title">最新文章</text>
+      <view class="page-rule" />
     </view>
 
     <view v-if="loading && !posts.length" class="skeletons">
@@ -24,28 +25,42 @@
     </view>
 
     <view v-else class="list">
-      <view v-for="post in posts" :key="post.id" class="card" @click="openPost(post.id)">
-        <image
-          v-if="post.image"
-          class="cover"
-          :src="post.image"
-          mode="aspectFill"
-          lazy-load
-        />
+      <view
+        v-for="post in posts"
+        :key="post.id"
+        class="card"
+        hover-class="card--pressed"
+        :hover-stay-time="60"
+        @click="openPost(post.id)"
+      >
+        <view v-if="post.image" class="card-cover">
+          <image class="card-cover__img" :src="post.image" mode="aspectFill" lazy-load />
+        </view>
+
         <view class="card-body">
-          <text class="card-title">{{ post.title }}</text>
-          <text class="card-excerpt">{{ post.excerpt }}</text>
-          <view class="meta">
-            <text class="meta-text">{{ post.dateLabel }}</text>
-            <text class="meta-dot">·</text>
-            <text class="meta-text">{{ post.commentCount }} 评论</text>
-          </view>
-          <view v-if="post.categories.length" class="chips">
+          <view v-if="post.categories.length" class="card-terms">
             <text
-              v-for="category in post.categories.slice(0, 2)"
-              :key="category"
-              class="chip"
-            >{{ category }}</text>
+              :class="['chip', 'chip--cat', `chip--${categoryHue(post.categories[0])}`]"
+            >{{ post.categories[0] }}</text>
+          </view>
+
+          <text class="card-title">{{ post.title }}</text>
+          <text v-if="post.excerpt" class="card-excerpt">{{ displayExcerpt(post.excerpt) }}</text>
+
+          <view class="card-meta">
+            <text class="card-meta__item">{{ post.dateLabel }}</text>
+            <text class="card-meta__dot">·</text>
+            <text class="card-meta__item">阅读 {{ compact(post.viewCount) }}</text>
+            <text class="card-meta__dot">·</text>
+            <text class="card-meta__item">{{ post.commentCount }} 评论</text>
+          </view>
+
+          <view v-if="post.tags.length" class="card-tags">
+            <text
+              v-for="tag in post.tags.slice(0, 3)"
+              :key="tag"
+              :class="['chip', 'chip--tag', `ink-${categoryHue(tag)}`]"
+            >#{{ tag }}</text>
           </view>
         </view>
       </view>
@@ -63,6 +78,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { onLoad, onPullDownRefresh, onReachBottom } from "@dcloudio/uni-app";
+import { categoryHue } from "@maltose/core/design";
 import { fetchHomePosts, type PostSummary } from "@/api/posts";
 
 const PAGE_SIZE = 10;
@@ -78,6 +94,23 @@ const loadStatus = computed(() => {
   if (finished.value) return "nomore";
   return "loadmore";
 });
+
+/** 12000 → "1.2万" so the meta row never wraps for popular posts. */
+function compact(value: number): string {
+  if (value >= 10000) {
+    return `${(value / 10000).toFixed(1).replace(/\.0$/, "")}万`;
+  }
+  return String(value);
+}
+
+/** 数据层已剥标签但保留 HTML 实体，展示前把省略号等还原成正常字符。 */
+function displayExcerpt(text: string): string {
+  return text
+    .replace(/\[&hellip;\]|\[…\]/g, "…")
+    .replace(/&hellip;/g, "…")
+    .replace(/&mdash;/g, "—")
+    .replace(/&nbsp;/g, " ");
+}
 
 async function load(reset = false) {
   if (reset) {
@@ -136,29 +169,42 @@ onReachBottom(() => {
 <style>
 .page {
   min-height: 100vh;
-  padding: 32rpx;
-  background: #f8fafc;
+  padding: 24rpx 32rpx 48rpx;
+  background: var(--c-bg);
   box-sizing: border-box;
 }
 
-.hero {
-  padding: 16rpx 8rpx 32rpx;
+/* ── Header ────────────────────────────────────────────────────────── */
+.page-head {
+  padding: 24rpx 8rpx 32rpx;
 }
 
-.title {
+.eyebrow {
   display: block;
-  font-size: 52rpx;
-  font-weight: 700;
-  color: #0f172a;
+  font-size: 22rpx;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: var(--c-fg-subtle);
 }
 
-.subtitle {
+.page-title {
   display: block;
-  margin-top: 8rpx;
-  font-size: 26rpx;
-  color: #64748b;
+  margin-top: 10rpx;
+  font-size: 44rpx;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--c-fg);
 }
 
+.page-rule {
+  width: 56rpx;
+  height: 6rpx;
+  margin-top: 16rpx;
+  border-radius: var(--r-pill);
+  background: var(--c-primary);
+}
+
+/* ── States ────────────────────────────────────────────────────────── */
 .skeletons {
   display: flex;
   flex-direction: column;
@@ -167,8 +213,9 @@ onReachBottom(() => {
 .skeleton-card {
   margin-bottom: 24rpx;
   padding: 24rpx;
-  background: #ffffff;
-  border-radius: 24rpx;
+  background: var(--c-bg);
+  border: 1rpx solid var(--c-border);
+  border-radius: var(--r-card);
 }
 
 .state {
@@ -178,6 +225,7 @@ onReachBottom(() => {
   padding: 96rpx 0;
 }
 
+/* ── Feed ──────────────────────────────────────────────────────────── */
 .list {
   display: flex;
   flex-direction: column;
@@ -186,70 +234,103 @@ onReachBottom(() => {
 .card {
   margin-bottom: 24rpx;
   overflow: hidden;
-  background: #ffffff;
-  border-radius: 24rpx;
-  box-shadow: 0 8rpx 30rpx rgba(15, 23, 42, 0.06);
+  background: var(--c-bg);
+  border: 1rpx solid var(--c-border);
+  border-radius: var(--r-card);
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.03);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-.cover {
+.card--pressed {
+  transform: translateY(1rpx);
+  box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.05);
+}
+
+/* 4:3 cover via padding box so the crop is exact at any card width. */
+.card-cover {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-bottom: 75%;
+  overflow: hidden;
+  background: var(--c-surface);
+}
+
+.card-cover__img {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: block;
   width: 100%;
-  height: 280rpx;
-  background: #e2e8f0;
+  height: 100%;
 }
 
 .card-body {
-  padding: 24rpx;
+  padding: 26rpx 28rpx 28rpx;
+}
+
+.card-terms {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 14rpx;
 }
 
 .card-title {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font-size: 34rpx;
   font-weight: 600;
   line-height: 1.45;
-  color: #0f172a;
+  color: var(--c-fg);
+  word-break: break-word;
 }
 
 .card-excerpt {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   margin-top: 12rpx;
+  overflow: hidden;
   font-size: 26rpx;
   line-height: 1.6;
-  color: #64748b;
+  color: var(--c-fg-muted);
+  word-break: break-word;
 }
 
-.meta {
+.card-meta {
   display: flex;
   align-items: center;
-  margin-top: 16rpx;
+  flex-wrap: wrap;
+  margin-top: 18rpx;
 }
 
-.meta-text {
+.card-meta__item {
   font-size: 24rpx;
-  color: #94a3b8;
+  line-height: 1.5;
+  color: var(--c-fg-subtle);
 }
 
-.meta-dot {
+.card-meta__dot {
   margin: 0 10rpx;
   font-size: 24rpx;
-  color: #cbd5e1;
+  color: var(--c-fg-subtle);
+  opacity: 0.6;
 }
 
-.chips {
+.card-tags {
   display: flex;
   flex-wrap: wrap;
   margin-top: 16rpx;
 }
 
-.chip {
+.card-tags .chip {
   margin-right: 12rpx;
-  padding: 6rpx 16rpx;
-  font-size: 22rpx;
-  color: #0f766e;
-  background: rgba(0, 240, 160, 0.12);
-  border-radius: 999rpx;
+  margin-bottom: 8rpx;
 }
 
+/* ── Load more / retry ─────────────────────────────────────────────── */
 .load-error {
   display: flex;
   align-items: center;
@@ -259,12 +340,13 @@ onReachBottom(() => {
 
 .load-error-text {
   font-size: 24rpx;
-  color: #94a3b8;
+  color: var(--c-fg-subtle);
 }
 
 .retry {
   margin-left: 12rpx;
   font-size: 24rpx;
-  color: #0f766e;
+  font-weight: 600;
+  color: var(--c-mint-700);
 }
 </style>

@@ -29,9 +29,12 @@ mutations directly through the proxy.
 - First phase supports **top-level comments only**. Replies, edit/delete,
   paragraph anchors and WeChat login are deferred.
 - Tokens are treated as credentials: no logging, no display, cleared on logout.
-- A dev-only CORS middleware echoes localhost/127.0.0.1 origins for `/api/*`,
-  because WeChat DevTools/H5 send a fake localhost Origin during preflight.
-  Native mini-programs and production do not rely on it.
+- A dev-only CORS layer answers `localhost` / `127.0.0.1` and
+  `servicewechat.com` origins for `/api/*`: WeChat DevTools runs its request
+  context on `https://servicewechat.com` (newer tools) or
+  `http://127.0.0.1:<random>` (older tools) and enforces both Astro's dev
+  sec-fetch guard and Vite's CORS preflight. Native mini-programs send no
+  `Origin` and production excludes these hosts from `security.allowedDomains`.
 
 ## Consequences
 

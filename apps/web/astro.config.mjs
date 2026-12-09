@@ -41,6 +41,31 @@ for (const [k, v] of Object.entries(env)) {
 import viteCommonjs from "vite-plugin-commonjs";
 import Icons from "unplugin-icons/vite";
 
+// WeChat DevTools proxies mini-program `fetch` calls with a
+// `Referer: https://servicewechat.com/<appid>/devtools/page-frame.html` but no
+// `Origin` header. Astro's dev-only sec-fetch guard 403s every cross-site
+// request that carries no allowed Origin, so synthesise one from the Referer
+// at the raw `request` event — before Vite/Astro middleware run. Dev-only:
+// `apply: "serve"` keeps it out of `astro build`.
+function wechatDevtoolsOrigin() {
+  return {
+    name: "maltose:wechat-devtools-origin",
+    apply: "serve",
+    configureServer(server) {
+      server.httpServer?.prependListener("request", (req) => {
+        if (req.headers.origin) return;
+        const referer = req.headers.referer;
+        if (
+          typeof referer === "string" &&
+          referer.startsWith("https://servicewechat.com/")
+        ) {
+          req.headers.origin = "https://servicewechat.com";
+        }
+      });
+    },
+  };
+}
+
 // https://astro.build/config
 export default defineConfig({
   output: "server",
@@ -56,10 +81,18 @@ security: {
     { hostname: "dev.styunlen.cn", protocol: "https" },
     { hostname: "styunlen.cn", protocol: "https" },
     { hostname: "localhost", protocol: "http" },
-    // WeChat DevTools sends a fake origin like http://127.0.0.1:<random>
-    // for its dev-server requests; allow loopback so Astro's sec-fetch guard
-    // does not reject local mini-program debugging.
-    { hostname: "127.0.0.1", protocol: "http" },
+    // Dev-only loopback/WeChat origins. WeChat DevTools runs the mini-program
+    // request context on `https://servicewechat.com` (newer tools) or
+    // `http://127.0.0.1:<random>` (older tools) and enforces Astro's dev
+    // sec-fetch guard, which 403s any origin not listed here. Native
+    // mini-programs send no Origin and production never needs these, so they
+    // are excluded from `astro build` (NODE_ENV=production).
+    ...(process.env.NODE_ENV === "production"
+      ? []
+      : [
+          { hostname: "127.0.0.1", protocol: "http" },
+          { hostname: "servicewechat.com" },
+        ]),
   ],
 },
 
@@ -89,6 +122,7 @@ adapter: node({
       tailwindcss(),
       Icons({ compiler: "jsx", jsx: "react", autoInstall: true }),
       Icons({ compiler: "astro", autoInstall: true }),
+      wechatDevtoolsOrigin(),
     ],
     server: {
       fs: {
@@ -96,6 +130,17 @@ adapter: node({
         deny: [path.resolve(repoRoot, "../blogFriends")],
       },
       allowedHosts: true,
+      // WeChat DevTools runs the mini-program request context on
+      // `https://servicewechat.com` (or `http://127.0.0.1:<random>` on older
+      // tools). Vite answers CORS preflights before Astro's middleware runs,
+      // so its allow-list has to include those dev origins as well.
+      cors: {
+        origin: [
+          /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/,
+          "https://servicewechat.com",
+          "http://servicewechat.com",
+        ],
+      },
     },
     resolve: {
       alias: {

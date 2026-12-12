@@ -1,0 +1,205 @@
+---
+/**
+ * Launch Splash (ADR-0045). Deliberately plain Astro + inline JS, not a React
+ * island: it must paint on the very first frame (before hydration) and must
+ * disappear instantly when ClientRouter swaps in another page's body. The
+ * inline listener removes any swapped-in splash after `astro:after-swap`, so
+ * in-app navigation never replays it; a real reload re-parses this document
+ * and plays the entrance animation again.
+ *
+ * Visuals + motion are the approved prototype's splash: dark green brand
+ * backdrop (theme-independent), seal pop, then title/slogan/skip staggered
+ * fade-up. Reduced motion removes the whole overlay immediately.
+ */
+interface Props {
+  siteName?: string;
+}
+
+const { siteName = "Blog" } = Astro.props;
+---
+
+<div
+  class="mobile-splash"
+  data-mobile-splash
+  role="button"
+  tabindex="0"
+  aria-label="跳过开屏"
+>
+  <div class="mobile-splash-kicker">Maltose · Mobile</div>
+  <div class="mobile-splash-seal">九</div>
+  <div class="mobile-splash-title">{siteName}</div>
+  <div class="mobile-splash-slogan">
+    严于律己，宽以待人，<br />深自警省，讷言敏行
+  </div>
+  <div class="mobile-splash-hint">轻触任意位置跳过</div>
+</div>
+
+<style is:inline>
+  .mobile-splash {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 2rem;
+    text-align: center;
+    background:
+      radial-gradient(circle at 50% 30%, rgba(0, 240, 160, 0.24), transparent 46%),
+      radial-gradient(circle at 16% 12%, rgba(144, 250, 220, 0.2), transparent 40%),
+      linear-gradient(150deg, #0e241c 0%, #10271f 45%, #0b1a15 100%);
+    color: #eafff6;
+    opacity: 1;
+    transition: opacity 0.5s ease;
+  }
+  .mobile-splash.is-leaving {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mobile-splash-kicker {
+    margin-bottom: 1.375rem;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 0.625rem;
+    font-weight: 400;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: rgba(144, 250, 220, 0.75);
+    animation: mobile-splash-fade 0.7s ease both;
+  }
+  .mobile-splash-seal {
+    display: grid;
+    place-items: center;
+    width: 4.75rem;
+    height: 4.75rem;
+    border-radius: 1.375rem;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: linear-gradient(
+      135deg,
+      rgba(0, 240, 160, 0.5),
+      rgba(144, 250, 220, 0.72)
+    );
+    box-shadow:
+      0 20px 50px -18px rgba(0, 240, 160, 0.55),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+    font-size: 2.5rem;
+    font-weight: 800;
+    color: #062018;
+    animation: mobile-splash-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both 0.18s;
+  }
+  .mobile-splash-title {
+    margin-top: 1.375rem;
+    font-family: "Space Grotesk", ui-sans-serif, sans-serif;
+    font-size: 2.375rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    animation: mobile-splash-up 0.7s ease both 0.34s;
+  }
+  .mobile-splash-slogan {
+    margin-top: 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.7;
+    letter-spacing: 0.02em;
+    color: rgba(234, 255, 246, 0.82);
+    animation: mobile-splash-up 0.7s ease both 0.52s;
+  }
+  .mobile-splash-hint {
+    position: absolute;
+    bottom: 2.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: rgba(234, 255, 246, 0.55);
+    animation: mobile-splash-fade 0.7s ease both 0.9s;
+  }
+
+  @keyframes mobile-splash-pop {
+    from {
+      transform: scale(0.6) rotate(-8deg);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1) rotate(0);
+      opacity: 1;
+    }
+  }
+  @keyframes mobile-splash-up {
+    from {
+      transform: translateY(14px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes mobile-splash-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .mobile-splash {
+      display: flex;
+    }
+  }
+</style>
+
+<script is:inline>
+  (() => {
+    // ClientRouter body swaps bring a fresh copy of this element; strip it
+    // before paint so tab navigation never replays the launch screen.
+    document.addEventListener("astro:after-swap", () => {
+      document
+        .querySelectorAll("[data-mobile-splash]")
+        .forEach((el) => el.remove());
+    });
+
+    const el = document.querySelector("[data-mobile-splash]");
+    if (!(el instanceof HTMLElement)) return;
+
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reduced) {
+      el.remove();
+      return;
+    }
+
+    let done = false;
+    const finish = (delay) => {
+      if (done) return;
+      done = true;
+      el.classList.add("is-leaving");
+      window.setTimeout(() => el.remove(), delay);
+    };
+
+    // 2s brand hold (entrance animations run 0–1.6s), then a 500ms fade.
+    const hold = window.setTimeout(() => finish(500), 2000);
+
+    const skip = () => {
+      window.clearTimeout(hold);
+      finish(250);
+    };
+    el.addEventListener("click", skip, { once: true });
+    el.addEventListener(
+      "keydown",
+      (event) => {
+        if (
+          event.key === "Enter" ||
+          event.key === " " ||
+          event.key === "Escape"
+        ) {
+          skip();
+        }
+      },
+      { once: true },
+    );
+  })();
+</script>

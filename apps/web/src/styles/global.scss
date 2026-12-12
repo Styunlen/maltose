@@ -1,0 +1,1950 @@
+@import url("wordpress.scss");
+@import "./legacy-blocks.scss";
+@import "cherry-markdown/dist/cherry-markdown.markdown.css";
+
+.hljs-ln-numbers {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -khtml-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  text-align: center;
+  vertical-align: top;
+  padding-right: 12px !important;
+  left: 20px;
+  width: 30px;
+  overflow-x: visible !important;
+  white-space: nowrap;
+  transition: all 0.3s ease;
+}
+
+/* ─── Lazy-load image placeholder ─── */
+img.lazy-img {
+  object-fit: contain !important;
+  object-position: center;
+  background: var(--muted);
+}
+/* Article images (React LazyImage, SSR-safe class). Mirrors .lazy-img
+   placeholder visuals but adds a fade-in on load (the React component toggles
+   .react-lazy-img--loaded via onLoad). */
+img.react-lazy-img {
+  object-fit: contain;
+  object-position: center;
+  background: var(--muted);
+  opacity: 1;
+  transition: opacity 0.35s ease;
+}
+img.react-lazy-img[src^="data:image/svg+xml;base64,PCEtLUFyZ29uTG9hZGluZy0tPg"] {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  max-height: 60vh;
+  opacity: 0.6; /* placeholder 半透明，真实图 onLoad 后 src 变化 → 回到基类 opacity:1 并过渡 */
+  background-image: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzgiIGhlaWdodD0iMzgiIHZpZXdCb3g9IjAgMCAzOCAzOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiBzdHJva2U9IiM1ZTcyZTQiPgogICAgPGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxIDEpIiBzdHJva2Utd2lkdGg9IjIiPgogICAgICAgICAgICA8Y2lyY2xlIHN0cm9rZS1vcGFjaXR5PSIuNSIgY3g9IjE4IiBjeT0iMTgiIHI9IjE4Ii8+CiAgICAgICAgICAgIDxwYXRoIGQ9Ik0zNiAxOGMwLTkuOTQtOC4wNi0xOC0xOC0xOCI+CiAgICAgICAgICAgICAgICA8YW5pbWF0ZVRyYW5zZm9ybQogICAgICAgICAgICAgICAgICAgIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIKICAgICAgICAgICAgICAgICAgICB0eXBlPSJyb3RhdGUiCiAgICAgICAgICAgICAgICAgICAgZnJvbT0iMCAxOCAxOCIKICAgICAgICAgICAgICAgICAgICB0bz0iMzYwIDE4IDE4IgogICAgICAgICAgICAgICAgICAgIGR1cj0iMXMiCiAgICAgICAgICAgICAgICAgICAgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KICAgICAgICAgICAgPC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+);
+  background-repeat: no-repeat;
+  background-position: 50% 50%;
+}
+img.react-lazy-img[src^="data:image/svg+xml;base64,PCEtLUFyZ29uTG9hZGluZy0tPg"]:not(
+    [srcset]
+  ) {
+  height: auto;
+  pointer-events: none;
+}
+img.react-lazy-img--loaded {
+  opacity: 1;
+}
+/* While the article image is still the placeholder, keep the shrink-to-fit
+   figure at the content width. Otherwise it collapses to the caption's
+   min-content width (≈48px) and expands when the real image arrives, shifting
+   the whole document (and any programmatic scroll target) after load. */
+.wp-block-image figure:has(img.react-lazy-img--pending) {
+  width: 100%;
+}
+img.lazy-img[src^="data:image/svg+xml;base64,PCEtLUFyZ29uTG9hZGluZy0tPg"] {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  max-height: 60vh;
+  background-image: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzgiIGhlaWdodD0iMzgiIHZpZXdCb3g9IjAgMCAzOCAzOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiBzdHJva2U9IiM1ZTcyZTQiPgogICAgPGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxIDEpIiBzdHJva2Utd2lkdGg9IjIiPgogICAgICAgICAgICA8Y2lyY2xlIHN0cm9rZS1vcGFjaXR5PSIuNSIgY3g9IjE4IiBjeT0iMTgiIHI9IjE4Ii8+CiAgICAgICAgICAgIDxwYXRoIGQ9Ik0zNiAxOGMwLTkuOTQtOC4wNi0xOC0xOC0xOCI+CiAgICAgICAgICAgICAgICA8YW5pbWF0ZVRyYW5zZm9ybQogICAgICAgICAgICAgICAgICAgIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIKICAgICAgICAgICAgICAgICAgICB0eXBlPSJyb3RhdGUiCiAgICAgICAgICAgICAgICAgICAgZnJvbT0iMCAxOCAxOCIKICAgICAgICAgICAgICAgICAgICB0bz0iMzYwIDE4IDE4IgogICAgICAgICAgICAgICAgICAgIGR1cj0iMXMiCiAgICAgICAgICAgICAgICAgICAgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KICAgICAgICAgICAgPC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+);
+  background-color: color-mix(
+    in oklch,
+    var(--muted-foreground) 10%,
+    transparent
+  );
+  background-repeat: no-repeat;
+  background-position: 50% 50%;
+}
+img.lazy-img[src^="data:image/svg+xml;base64,PCEtLUFyZ29uTG9hZGluZy0tPg"]:not(
+    [srcset]
+  ) {
+  height: auto;
+  pointer-events: none;
+}
+img.lazy-img[data-ll-status="loading"] {
+  background-image: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzgiIGhlaWdodD0iMzgiIHZpZXdCb3g9IjAgMCAzOCAzOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiBzdHJva2U9IiM1ZTcyZTQiPgogICAgPGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxIDEpIiBzdHJva2Utd2lkdGg9IjIiPgogICAgICAgICAgICA8Y2lyY2xlIHN0cm9rZS1vcGFjaXR5PSIuNSIgY3g9IjE4IiBjeT0iMTgiIHI9IjE4Ii8+CiAgICAgICAgICAgIDxwYXRoIGQ9Ik0zNiAxOGMwLTkuOTQtOC4wNi0xOC0xOC0xOCI+CiAgICAgICAgICAgICAgICA8YW5pbWF0ZVRyYW5zZm9ybQogICAgICAgICAgICAgICAgICAgIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIKICAgICAgICAgICAgICAgICAgICB0eXBlPSJyb3RhdGUiCiAgICAgICAgICAgICAgICAgICAgZnJvbT0iMCAxOCAxOCIKICAgICAgICAgICAgICAgICAgICB0bz0iMzYwIDE4IDE4IgogICAgICAgICAgICAgICAgICAgIGR1cj0iMXMiCiAgICAgICAgICAgICAgICAgICAgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KICAgICAgICAgICAgPC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+);
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.hljs-ln-numbers {
+  -webkit-user-select: none;
+  -khtml-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  text-align: center;
+  vertical-align: top;
+  padding-right: 12px !important;
+  left: 20px;
+  width: 30px;
+  overflow-x: visible !important;
+  white-space: nowrap;
+  transition: all 0.3s ease;
+}
+
+// 评论区、段落评论浮动面板、子回复弹窗（.reply-popup）共享同一套聊天样式。
+// 弹窗是顶层 fixed 容器，不在前两者的 DOM 内 —— 务必列在这里，否则弹窗内
+// 的气泡背景/引用块/徽章/时间等定制样式全部失效（曾导致引用块变 inline、
+// 气泡背景透明）。
+#comments-section,
+.paragraph-comment-panel,
+.reply-popup {
+  .chat-bubble {
+    padding: 0.35rem 0.5rem;
+    border-radius: calc(var(--radius) - 2px);
+  }
+  .chat-bubble [data-slot="message-header"] {
+    gap: 0.75rem;
+  }
+  .chat-bubble [data-slot="message-content"] {
+    gap: 0.5rem;
+  }
+  .chat-bubble [data-slot="bubble-content"] .chat-parent-mention {
+    color: var(--primary);
+    margin-right: 0.3rem;
+  }
+  // 子评论顶部的父评论引用块：左侧色条 + 浅背景，整块可点击跳转父评论。
+  .chat-bubble [data-slot="bubble-content"] .chat-parent-quote {
+    display: block;
+    padding: 0.4rem 0.65rem;
+    margin: 0 0 0.4rem;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--muted-foreground);
+    background: color-mix(in oklch, var(--primary) 8%, var(--muted));
+    border-left: 3px solid var(--primary);
+    border-radius: calc(var(--radius) - 2px);
+    transition: background 0.2s ease;
+    &:hover {
+      background: color-mix(in oklch, var(--primary) 14%, var(--muted));
+    }
+    // Rendered markdown content clipped to 2 lines by CSS — no JS truncation,
+    // so HTML tags are never cut mid-way.
+    .chat-parent-quote-content {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+      p {
+        margin: 0;
+      }
+    }
+  }
+  // 自己发的评论（data-align="end"）气泡背景是 --primary 亮绿。引用块用
+  // 半透明白叠在亮绿上 → 柔和薄荷白底 + 黑字，对比度 16.5:1 且美观；
+  // 深绿左边条呼应主题色，比透明混色（浅绿灰字）和深绿底白字都更好看。
+  .chat-bubble[data-align="end"]
+    [data-slot="bubble-content"]
+    .chat-parent-quote {
+    color: #000;
+    background: color-mix(in oklch, #fff 55%, transparent);
+    border-left-color: color-mix(in oklch, var(--primary), black 35%);
+    &:hover {
+      background: color-mix(in oklch, #fff 70%, transparent);
+    }
+  }
+  .chat-bubble[data-align="end"]
+    [data-slot="bubble-content"]
+    .chat-parent-mention {
+    color: var(--primary-foreground);
+  }
+  // 自己发的评论（data-align="end"）背景是 primary 亮绿，
+  // 链接若用 var(--primary) 会与背景同色融合，覆盖为深色前景。
+  // 注意 .chat-content 与 [data-slot="bubble-content"] 是同一元素（BubbleContent）。
+  .chat-bubble[data-align="end"] [data-slot="bubble-content"] a {
+    color: var(--primary-foreground);
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+  .chat-bubble:hover {
+    background: var(--muted);
+  }
+  .chat-bubble-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1rem;
+
+    .chat-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      height: 22px;
+      padding: 0 0.3rem;
+      border: none;
+      border-radius: 9999px;
+      background: transparent;
+      color: var(--muted-foreground);
+      cursor: pointer;
+      font-size: 0.68rem;
+      font-weight: 500;
+      transition:
+        background 0.2s ease,
+        color 0.2s ease;
+      &:hover {
+        background: var(--border);
+        color: var(--foreground);
+      }
+    }
+    .chat-delete-btn {
+      color: var(--destructive);
+      &:hover {
+        background: color-mix(in oklch, var(--destructive) 12%, transparent);
+      }
+    }
+  }
+  // Own comments sit on a bright primary bubble. These rules live inside the
+  // scoped container block (not inside .chat-bubble-actions) so their
+  // ID-qualified selectors outrank the base .chat-action-btn color above.
+  .chat-bubble[data-align="end"] .chat-bubble-actions .chat-action-btn {
+    color: color-mix(in oklch, var(--primary-foreground) 70%, transparent);
+    &:hover {
+      background: color-mix(
+        in oklch,
+        var(--primary-foreground) 12%,
+        transparent
+      );
+      color: var(--primary-foreground);
+    }
+  }
+  .chat-bubble[data-align="end"] .chat-bubble-actions .chat-delete-btn {
+    color: color-mix(in oklch, #7f1d1d 78%, transparent);
+  }
+  .chat-parent-mention:hover {
+    color: var(--primary);
+    text-decoration: underline;
+  }
+  /* 回复胶囊常态使用默认 muted 样式；仅 hover 时使用主色。 */
+  .reply-link-trigger:hover {
+    background: var(--primary) !important;
+    color: var(--primary-foreground) !important;
+  }
+  .chat-highlight {
+    background: color-mix(
+      in oklch,
+      var(--primary) 15%,
+      var(--muted)
+    ) !important;
+    border-left: 3px solid var(--primary);
+    transition: all 0.3s ease;
+  }
+
+  // 作者标签（博主/我）：薄荷浅底胶囊，与 postcard 的五色 tag 同风格
+  // （--mint-100 底 / --mint-700 字 / 999px 圆角 / 小 icon）。
+  // 不加 margin——与相邻元素的间距完全由 message-header 的 gap 统一控制，
+  // 避免"徽章前 17px、其他 12px"的间隔不统一。
+  .chat-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    height: 1.15rem;
+    padding: 0 0.45rem;
+    font-size: 0.66rem;
+    font-weight: 600;
+    line-height: 1;
+    border-radius: 999px;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .chat-badge--owner {
+    background: var(--mint-100);
+    color: var(--mint-700);
+  }
+  .chat-badge--self {
+    background: color-mix(in oklch, var(--primary) 14%, transparent);
+    color: var(--primary);
+  }
+  .chat-badge-icon {
+    width: 0.7rem;
+    height: 0.7rem;
+    flex-shrink: 0;
+  }
+  // 连续多个徽章（如"博主"+"我"）之间的间隔收紧到一半，
+  // 避免两个胶囊之间的 12px gap 显得松散。
+  .chat-badge + .chat-badge {
+    margin-left: -0.4rem;
+  }
+
+  .chat-geo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+  }
+  .chat-geo-icon {
+    width: 0.7rem;
+    height: 0.7rem;
+    flex-shrink: 0;
+  }
+  .chat-highlight-hover {
+    background: color-mix(in oklch, var(--primary) 10%, transparent) !important;
+    border-left: 3px solid var(--primary);
+    transition: all 0.3s ease;
+  }
+  .chat-content p {
+    margin: 0.2rem 0;
+  }
+  .chat-content a {
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .chat-content a:hover {
+    text-decoration: underline;
+  }
+  // 评论区在 article 内，article h1/h2/h3::before 的绿色装饰条会应用到
+  // 评论标题，且在自己评论的 primary 绿底上完全融合。仅评论区禁用，
+  // 文章正文标题装饰条保留（见 ADR-0009）。
+  .cherry-markdown {
+    // Cherry 库默认 h1/h2/h3 margin-top: 30px，在评论区气泡里显得过空。
+    // 覆盖为 10px（评论标题紧凑一点，正文文章的标题间距不受影响）。
+    h1,
+    h2,
+    h3 {
+      margin-top: 10px;
+    }
+    h1::before,
+    h2::before,
+    h3::before {
+      content: none;
+    }
+  }
+  // 评论表格斑马纹 + 行 hover。Cherry 表格默认只有 th 背景（muted 灰）、
+  // body 行透明，视觉割裂。偶数行 --muted 交替，hover 淡绿高亮。
+  .cherry-markdown {
+    table {
+      tbody tr:nth-child(even) {
+        background-color: var(--muted);
+      }
+      tbody tr:hover {
+        background-color: color-mix(in oklch, var(--primary) 8%, transparent);
+      }
+    }
+  }
+  // 用户自己评论（data-align="end"）背景是 primary 亮绿，浅灰斑马纹会形成
+  // 绿-灰跳变。表格所有行改用灰色实色（不露绿底）：奇数行 --muted（与
+  // header 同色）、偶数行 --muted 混 10% --foreground（纯黑，明显更深的灰）。
+  // 注意不能混 --muted-foreground——它是半透明的（60% 前景 + 40% 透明），
+  // 混出的颜色带 alpha 会透出绿底（见 ADR-0010）。
+  .chat-bubble[data-align="end"] .cherry-markdown {
+    table {
+      tbody tr:nth-child(odd) {
+        background-color: var(--muted);
+      }
+      tbody tr:nth-child(even) {
+        background-color: color-mix(
+          in oklch,
+          var(--muted) 90%,
+          var(--foreground)
+        );
+      }
+    }
+  }
+  // Cherry markdown CSS（.cherry-markdown 作用域）的排版依赖 --md-* 变量，
+  // 而这些变量默认定义在 .cherry.theme__default（编辑器类）下。
+  // 评论容器没有 .cherry 类，故在此显式声明变量（值取自 Cherry 默认主题，
+  // 依赖的 --oc-* 调色板已在 :root 全局定义）。
+  .chat-content.cherry-markdown {
+    --md-heading-color: var(--foreground);
+    --md-paragraph-color: var(--foreground);
+    --md-link-color: var(--primary);
+    --md-link-hover-color: var(--primary);
+    --md-inline-code-color: var(--primary);
+    --md-inline-code-bg: var(--muted);
+    --md-blockquote-bg: var(--muted);
+    --md-hr-border: var(--border);
+    --md-table-border: var(--border);
+    // 阻断 Cherry 的 .cherry-markdown { background: var(--base-previewer-bg) }
+    // 白底规则——它比 bubble 的变体背景规则优先级更高，会覆盖 bubble 颜色。
+    background-color: transparent;
+    background-image: none;
+  }
+  // bubble 变体背景：自己评论（data-align="end"）用 primary 亮绿，
+  // 他人评论（start）用 secondary 灰。显式补回，避免被 Cherry 背景规则覆盖
+  // （见 ADR-0008）。
+  .chat-bubble[data-align="end"] .chat-content.cherry-markdown {
+    background-color: var(--primary);
+  }
+  .chat-bubble[data-align="start"] .chat-content.cherry-markdown {
+    background-color: var(--secondary);
+  }
+  // 自己发的评论（data-align="end"）背景是 primary 亮绿。
+  // Cherry markdown CSS 使用硬编码深色文字，与亮绿背景对比不足，
+  // 统一覆盖为 --primary-foreground（深黑）保证对比度（见 ADR-0007）。
+  // 注意：.cherry-markdown 与 [data-slot="bubble-content"] 是同一元素（BubbleContent）。
+  .chat-bubble[data-align="end"] .cherry-markdown {
+    --md-heading-color: var(--primary-foreground);
+    --md-paragraph-color: var(--primary-foreground);
+    --md-link-color: var(--primary-foreground);
+    --md-inline-code-color: var(--foreground);
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    p,
+    li,
+    td,
+    th,
+    blockquote,
+    pre,
+    code,
+    strong,
+    em {
+      color: var(--primary-foreground);
+    }
+  }
+  // @ 提及时，@ 是 React 组件、内容走 dangerouslySetInnerHTML，两者并列。
+  // wrapper inline 使 @ 与首行内容同行；仅第一个 <p> 转 inline 与 @ 环绕，
+  // 其余段落保持块级，避免多段落粘连。
+  // 注意：父评论引用块（.chat-parent-quote，display:block）必须渲染在该
+  // wrapper **之外**（见 ChatBubble.tsx）——inline 容器不能含块级子元素，
+  // 否则会触发匿名块盒/盒分裂。
+  .chat-body-inline {
+    display: inline;
+    > span:last-child > p:first-child {
+      display: inline;
+    }
+  }
+  #chat-scroll::-webkit-scrollbar {
+    width: 5px;
+  }
+  #chat-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  #chat-scroll::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 9999px;
+  }
+
+  /* ── 移动端微信式紧凑适配 ─────────────────────────── */
+  // 头像缩小到 28px（微信小头像感）；时间缩为 MM-DD HH:mm；UA/geo 换行到
+  // 头部第二行小字；气泡收窄到 72%；Cherry 工具栏横向滚动防溢出。
+  @media (max-width: 640px) {
+    --chat-avatar-size: 28px;
+
+    .chat-bubble [data-slot="message-header"] {
+      flex-wrap: wrap;
+      row-gap: 0.4rem;
+      padding-inline: 0.35rem;
+    }
+
+    .chat-meta-line {
+      flex-basis: 100%;
+      font-size: 0.68rem;
+    }
+
+    .chat-bubble [data-slot="bubble"] {
+      max-width: 88%;
+    }
+
+    .chat-bubble-actions .chat-action-btn {
+      padding: 0 0.25rem;
+      font-size: 0.66rem;
+    }
+    // Edited stamps are longer; keep the row on one line by dropping the
+    // action labels on phones (icons retain aria-label/title).
+    .chat-bubble-meta--edited .chat-action-btn span {
+      display: none;
+    }
+
+    // 评论表单容器跟随视口
+    .comments-section-form {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .cherry-toolbar {
+      overflow-x: auto;
+    }
+  }
+}
+
+.comment-discussion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* ── Comment thread sections (ADR-0046) ─────────────────────────────────── */
+.chat-day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.chat-date-pill {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  align-self: center;
+  margin: 0.2rem auto 0.45rem;
+  padding: 0.18rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: color-mix(in oklch, var(--background) 88%, transparent);
+  box-shadow: 0 2px 10px color-mix(in oklch, var(--foreground) 8%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  #comments-section .chat-date-pill,
+  .paragraph-comment-panel .chat-date-pill {
+    top: calc(3.5rem + env(safe-area-inset-top, 0px) + 0.4rem);
+  }
+}
+
+/* Time lives inside the bubble; edited history is a button for allowed users. */
+.chat-bubble-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.15rem 0.35rem;
+  width: 100%;
+  margin-top: 0.3rem;
+  color: var(--muted-foreground);
+  font-size: 0.65rem;
+  font-weight: 500;
+  line-height: 1.2;
+  user-select: none;
+}
+
+.chat-bubble-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.chat-bubble[data-align="end"] .chat-bubble-meta {
+  color: color-mix(in oklch, var(--primary-foreground) 68%, transparent);
+}
+
+/* Mobile comment composer dock (ADR-0046). The composer lives at the end of
+ * the thread; while the section is on screen it is pinned above the Tabbar so
+ * readers can reply at any scroll position. */
+.comments-composer-dock {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.comments-composer-spacer {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  #comments-section .comments-composer-dock.is-docked {
+    position: fixed;
+    bottom: calc(4rem + env(safe-area-inset-bottom, 0px) + 0.35rem);
+    left: 50%;
+    z-index: 35;
+    width: calc(100% - 1.5rem);
+    max-width: 44rem;
+    max-height: 48dvh;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    transform: translateX(-50%);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: color-mix(in oklch, var(--background) 92%, transparent);
+    box-shadow: 0 10px 30px color-mix(in oklch, var(--foreground) 12%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  #comments-section .comments-composer-spacer {
+    display: block;
+    height: 9rem;
+  }
+}
+
+.chat-time-sep {
+  opacity: 0.6;
+}
+
+.chat-edited-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.chat-edited-link:hover {
+  color: var(--primary);
+}
+
+.chat-bubble[data-align="end"] .chat-edited-link:hover {
+  color: var(--primary-foreground);
+}
+
+.chat-edited-static {
+  opacity: 0.9;
+}
+
+// 顶层 dark 覆盖：不能写在 #comments-section 嵌套内（会编译成错误的后代
+// 选择器）。注意：这是 .scss（走 sass 编译），:global() 是 CSS Modules
+// 语法，sass 不认；dark 类挂在 <html> 上，所以用 html.dark 祖先选择器。html.dark #comments-section .chat-badge--owner,
+html.dark .paragraph-comment-panel .chat-badge--owner,
+html.dark .reply-popup .chat-badge--owner {
+  background: var(--mint-900);
+  color: var(--mint-300);
+}
+html.dark #comments-section .chat-badge--self,
+html.dark .paragraph-comment-panel .chat-badge--self,
+html.dark .reply-popup .chat-badge--self {
+  background: color-mix(in oklch, var(--primary) 22%, transparent);
+  color: var(--mint-300);
+}
+
+// 暗色模式下自己评论（data-align="end"）气泡背景仍是亮绿 --primary
+// （暗色没变暗），但 --primary-foreground 解析为白 15%（--base-color-blackbtn
+// 暗色值），文字叠亮绿上对比度仅 ~1.3:1。固定为深色恢复对比（同亮色模式）。
+html.dark #comments-section .chat-bubble[data-align="end"] .cherry-markdown,
+html.dark
+  .paragraph-comment-panel
+  .chat-bubble[data-align="end"]
+  .cherry-markdown,
+html.dark .reply-popup .chat-bubble[data-align="end"] .cherry-markdown {
+  --md-heading-color: var(--primary-foreground);
+  --md-paragraph-color: var(--primary-foreground);
+  --md-link-color: var(--primary-foreground);
+  --md-inline-code-color: var(--foreground);
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  li,
+  td,
+  th,
+  blockquote,
+  pre,
+  code,
+  strong,
+  em {
+    color: var(--primary-foreground);
+  }
+}
+html.dark
+  #comments-section
+  .chat-bubble[data-align="end"]
+  [data-slot="bubble-content"]
+  a,
+html.dark
+  .paragraph-comment-panel
+  .chat-bubble[data-align="end"]
+  [data-slot="bubble-content"]
+  a,
+html.dark
+  .reply-popup
+  .chat-bubble[data-align="end"]
+  [data-slot="bubble-content"]
+  a {
+  color: var(--primary-foreground);
+}
+html.dark #comments-section .chat-bubble[data-align="end"] .chat-parent-mention,
+html.dark
+  .paragraph-comment-panel
+  .chat-bubble[data-align="end"]
+  .chat-parent-mention,
+html.dark .reply-popup .chat-bubble[data-align="end"] .chat-parent-mention {
+  color: var(--primary-foreground);
+}
+// 评论提交按钮同根因：--primary 亮绿底 + --primary-foreground 在暗色下是白 15%，
+// 固定深色文字恢复对比度。
+html.dark .comment-composer__submit,
+html.dark .paragraph-comment-form__submit {
+  color: var(--primary-foreground);
+}
+
+/* ─── Paragraph comments (ADR-0036 P3) ──────────────────────────────── */
+.block-comment-host {
+  position: relative;
+}
+/* Comment affordance base: a small bubble pill. Placement is per-variant —
+   inline-tail chips ride the paragraph text flow; whole-block hosts (--block)
+   keep the absolute top-right overlay plus a host outline; list-item hosts
+   keep the absolute overlay. Visibility is gated by opacity (hover on
+   desktop, [data-comment-count]/.has-focus on touch) so entering/leaving
+   never reflows layout. */
+.block-comment-trigger {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.18s ease,
+    color 0.18s ease;
+  z-index: 5;
+}
+
+/* ── Shared visibility triggers (device-independent) ───────────────────
+   Each variant shows its OWN chip on its own host's :hover (desktop) or
+   [data-comment-count]/.has-focus (touch). Rules are written per-variant so
+   an outer host's :hover never lights chips nested inside it — nested
+   suppression is handled by the :has() rules below each variant. */
+.block-comment-trigger--inline:focus-visible,
+.block-comment-trigger[data-force-visible] {
+  opacity: 1;
+}
+
+/* ── Inline-tail leaf blocks (single-chip, ADR-0036 2026-09-07, rev B) ─
+   The chip is a compact bubble icon sitting at the end of the block's text
+   flow. It is wrapped in a zero-width inline-block anchor (.block-comment-
+   anchor) so the line box measures 0 for it: a full text line never pushes
+   the chip to its own line, and the chip paints a few px past the text end.
+   Since rev B the anchor is a DIRECT child of the self-hosted block element
+   (<p>/<li>/wrappedInP <div>), so one selector serves paragraphs and list
+   items alike — no more per-tag chains. */
+.block-comment-host--inline-tail > .block-comment-anchor {
+  display: inline-block;
+  width: 0;
+  overflow: visible;
+  vertical-align: middle;
+  margin-inline-start: 0.15em;
+}
+.block-comment-host--inline-tail
+  > .block-comment-anchor
+  > .block-comment-trigger--inline {
+  display: inline-block;
+  line-height: 0;
+  color: var(--muted-foreground);
+  border: none;
+  background: none;
+  padding: 0;
+  /* Hidden at rest — only shown on host hover / has-comments / touch focus.
+     The chip must NOT be permanently visible (it would crowd every line end). */
+  opacity: 0;
+  transform: translateX(0.1em);
+  transition:
+    opacity 0.18s ease,
+    color 0.18s ease;
+}
+.block-comment-host--inline-tail:hover
+  > .block-comment-anchor
+  > .block-comment-trigger--inline,
+.block-comment-host--inline-tail[data-comment-count]
+  > .block-comment-anchor
+  > .block-comment-trigger--inline,
+.block-comment-host--inline-tail.has-focus
+  > .block-comment-anchor
+  > .block-comment-trigger--inline {
+  opacity: 1;
+  color: var(--primary);
+}
+.block-comment-host--inline-tail
+  > .block-comment-anchor
+  > .block-comment-trigger--inline:hover {
+  color: var(--primary);
+}
+/* Nested suppression: a paragraph inside a quote must not light its own chip
+   while the outer quote host is hovered (only the innermost hovered host's
+   affordance shows). :has() hides the inner chip when an ancestor relationship
+   would otherwise double-light it. */
+.block-comment-host--inline-tail:has(.block-comment-host:hover)
+  > .block-comment-anchor
+  > .block-comment-trigger--inline {
+  opacity: 0;
+}
+
+/* ── Whole-block hosts (--block): quote/table/code/html/pre ────────────
+   These blocks are commented on as a WHOLE (their raw-HTML content has no
+   in-flow insertion point). The chip stays an absolute overlay at the host's
+   top-right — where it reads as "this entire container" — and whenever the
+   chip is shown the host also gets a highlight frame so the user sees the
+   comment target is the whole block, not a line of text inside it.
+
+   The frame is a ::before box (border, not outline) because outline cannot be
+   transitioned; the pseudo-element fades in/out in sync with the chip. */
+.block-comment-host--block > .block-comment-trigger {
+  position: absolute;
+  right: -2.25rem;
+  top: 0.25rem;
+  transform: translateX(4px);
+  /* Unified with the inline chip: pure SVG bubble, no pill chrome. */
+  border: none;
+  background: none;
+  padding: 0;
+  line-height: 0;
+  color: var(--muted-foreground);
+  /* Hover-gap fix (ADR-0036 2026-09): hide with a 0.25s delay so a mouse
+     crossing the ~10px dead zone between the host edge and the chip does not
+     dismiss the affordance before it can be reached. Showing stays instant
+     (override below sets transition without delay). */
+  transition:
+    opacity 0.18s ease 0.25s,
+    transform 0.18s ease,
+    color 0.18s ease;
+}
+/* Hover bridge: a transparent hit-area that extends from the chip's left edge
+   back across the host/chip gap. The chip is a DOM child of the host, so while
+   the pointer is over the bridge the host stays :hover and the chip stays
+   visible. */
+.block-comment-host--block > .block-comment-trigger::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: -6px;
+  bottom: -6px;
+  width: 1rem;
+}
+.block-comment-host--block::before {
+  content: "";
+  position: absolute;
+  /* Expanded slightly beyond the host so the frame reads as an outline
+     (outline-offset: 4px equivalent) without touching the host's own edge. */
+  inset: -5px;
+  border: 1.5px solid color-mix(in oklch, var(--primary) 55%, transparent);
+  border-radius: 8px;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+  z-index: 4;
+}
+/* Chip visibility: has-comments blocks keep their chip always visible as the
+   discussion entry point; hover and touch-focus also reveal it on any block.
+   The highlight frame is NOT tied to has-comments — it only lights up on
+   interaction (hover / touch-focus / keyboard focus) so commented blocks sit
+   quietly at rest with just their chip (ADR-0036 2026-09-07). */
+.block-comment-host--block:hover > .block-comment-trigger,
+.block-comment-host--block[data-comment-count] > .block-comment-trigger,
+.block-comment-host--block.has-focus > .block-comment-trigger {
+  opacity: 1;
+  transform: translateX(0);
+  /* Override the delayed-hide transition: showing is instant. */
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    color 0.18s ease;
+}
+.block-comment-host--block:hover::before,
+.block-comment-host--block.has-focus::before,
+.block-comment-host--block:focus-within::before {
+  opacity: 1;
+}
+/* Nested suppression for whole-block hosts mirrors the paragraph rule: when
+   any inner host is showing its affordance (hovered on desktop, or holding a
+   count chip / touch focus on mobile) the outer block's chip AND frame both
+   stand down — only the innermost comment target is ever indicated. */
+.block-comment-host--block:has(.block-comment-host:hover)::before,
+.block-comment-host--block:has(.block-comment-host[data-comment-count])::before,
+.block-comment-host--block:has(.block-comment-host.has-focus)::before {
+  opacity: 0;
+}
+.block-comment-host--block:has(.block-comment-host:hover)
+  > .block-comment-trigger,
+.block-comment-host--block:has(.block-comment-host[data-comment-count])
+  > .block-comment-trigger,
+.block-comment-host--block:has(.block-comment-host.has-focus)
+  > .block-comment-trigger {
+  opacity: 0;
+}
+
+/* 有回复时与 inline chip 对齐：区块右侧的计数按钮使用主色（绿色）。 */
+.block-comment-host--block[data-comment-count] > .block-comment-trigger {
+  color: var(--primary);
+}
+
+.block-comment-trigger:hover {
+  color: var(--primary);
+}
+
+/* Mobile WebApp: the whole-block chip normally rides 2.25rem outside the host's
+   right edge, which overflows the phone viewport. Keep the chip outside the
+   host (so it never covers content) but reduce the offset to 1rem, enough for
+   a 15px chip to stay clear of the host and inside a 320px viewport. */
+@media (max-width: 767px) {
+  .block-comment-host--block > .block-comment-trigger {
+    right: -1.5rem;
+  }
+}
+
+/* Inline panel inserted right after the anchored block. */
+.paragraph-comment-panel {
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--background);
+  padding: 0.85rem 1rem;
+  margin: 0.6rem 0 1.25rem;
+  box-shadow: 0 2px 10px color-mix(in oklch, var(--foreground) 6%, transparent);
+  animation: slide-up 0.22s ease;
+}
+.paragraph-comment-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.paragraph-comment-panel__title {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.paragraph-comment-panel__count {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  border-radius: 9999px;
+  padding: 0.1rem 0.5rem;
+}
+.paragraph-comment-panel__close {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.paragraph-comment-panel__close:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.paragraph-comment-panel__empty {
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+  padding: 0.4rem 0;
+}
+.paragraph-comment-panel__scroll {
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -0.25rem;
+  padding: 0 0.25rem;
+}
+.paragraph-comment-panel__compose {
+  margin-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+  padding-top: 0.6rem;
+}
+.comment-composer-gate__closed {
+  margin: 0;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.paragraph-comment-panel__cta {
+  display: inline-block;
+  font-size: 0.85rem;
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: none;
+}
+.paragraph-comment-panel__cta:hover {
+  text-decoration: underline;
+}
+
+/* Inline paragraph-comment composer. */
+.paragraph-comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.paragraph-comment-form__input {
+  width: 100%;
+  resize: vertical;
+  min-height: 3.5rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: max(0px, calc(var(--radius) - 4px));
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.9rem;
+  font-family: inherit;
+}
+.paragraph-comment-form__input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.paragraph-comment-form__error {
+  color: oklch(60% 0.2 25);
+  font-size: 0.8rem;
+  margin: 0;
+}
+.paragraph-comment-form__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.paragraph-comment-form__hint {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.paragraph-comment-form__submit {
+  padding: 0.35rem 1rem;
+  border: none;
+  border-radius: 9999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.paragraph-comment-form__submit:hover {
+  opacity: 0.9;
+}
+.paragraph-comment-form__submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Shared comment composer (footer CommentSection + paragraph panel, unified
+   new/reply interaction). */
+.comment-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.comment-composer__replybar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  background: color-mix(in oklch, var(--primary) 8%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+.comment-composer__replybar-icon {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.comment-composer__replybar-cancel {
+  margin-left: auto;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  text-decoration: underline;
+}
+.comment-composer-error {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--destructive);
+}
+.comment-composer__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.comment-composer__actions-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+/* Return-to-reading chip in the composer action row (mobile comments jump). */
+.comment-composer__return {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid color-mix(in oklch, var(--primary) 35%, var(--border));
+  border-radius: 9999px;
+  background: color-mix(in oklch, var(--primary) 10%, transparent);
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  svg {
+    width: 0.8rem;
+    height: 0.8rem;
+    flex: none;
+  }
+  &:hover {
+    background: color-mix(in oklch, var(--primary) 18%, transparent);
+  }
+}
+/* Logged-out dock: keep the chip and the login button on one row. */
+.comments-composer-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+/* TOC jumps have no composer, so they get an AppBar-adjacent pill instead. */
+.mobile-return-toc {
+  position: fixed;
+  top: calc(3.5rem + env(safe-area-inset-top, 0px) + 0.4rem);
+  right: 1rem;
+  z-index: 44;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid color-mix(in oklch, var(--primary) 40%, var(--border));
+  border-radius: 9999px;
+  background: color-mix(in oklch, var(--background) 92%, transparent);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px color-mix(in oklch, var(--foreground) 12%, transparent);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  svg {
+    width: 0.85rem;
+    height: 0.85rem;
+    flex: none;
+  }
+}
+@media (min-width: 768px) {
+  .comment-composer__return,
+  .mobile-return-toc {
+    display: none;
+  }
+}
+.comment-composer__hint {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.comment-composer__submit {
+  padding: 0.45rem 1.2rem;
+  border: none;
+  border-radius: 9999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.comment-composer__submit:hover {
+  opacity: 0.9;
+}
+.comment-composer__submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* Panel variant: slightly more compact inside the floating paragraph panel. */
+.comment-composer--panel .comment-composer__submit {
+  padding: 0.35rem 1rem;
+  font-size: 0.85rem;
+}
+
+/* Orphan-comment rebind (ADR-0036 P3). */
+.chat-orphan-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+  color: oklch(60% 0.15 60);
+  background: color-mix(in oklch, oklch(60% 0.15 60) 8%, transparent);
+  border: 1px dashed color-mix(in oklch, oklch(60% 0.15 60) 35%, transparent);
+  border-radius: max(0px, calc(var(--radius) - 4px));
+  padding: 0.35rem 0.6rem;
+  margin-bottom: 0.4rem;
+}
+.chat-orphan-rebind {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.chat-orphan-rebind:hover {
+  opacity: 0.85;
+}
+/* Pick-a-paragraph mode highlight. */
+.block-rebind-target {
+  outline: 2px dashed var(--primary);
+  outline-offset: 4px;
+  border-radius: max(0px, calc(var(--radius) - 4px));
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.block-rebind-target:hover {
+  background: color-mix(in oklch, var(--primary) 8%, transparent);
+}
+
+/* Paragraph-quote chip (ADR-0036 update: anchored comments show the quoted
+   paragraph snippet). Distinct from .chat-parent-quote: solid left border +
+   pill icon + primary tint, so a "reply-to-comment" quote and a
+   "reply-to-paragraph" quote never look the same. */
+.chat-block-ref {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.4rem 0.65rem;
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  background: color-mix(in oklch, var(--primary) 6%, var(--muted));
+  border-left: 3px solid var(--primary);
+  border-radius: calc(var(--radius) - 2px);
+  cursor: default;
+}
+.chat-block-ref[role="button"] {
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.chat-block-ref[role="button"]:hover {
+  background: color-mix(in oklch, var(--primary) 12%, var(--muted));
+}
+.chat-block-ref__icon {
+  flex-shrink: 0;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-top: 0.15rem;
+  color: var(--primary);
+}
+.chat-block-ref__text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+/* Own-comment variant: the bubble is primary-coloured, so mirror the
+   parent-quote treatment (white-blend background, dark text). */
+.chat-bubble[data-align="end"] .chat-block-ref {
+  color: #000;
+  background: color-mix(in oklch, #fff 55%, transparent);
+  border-left-color: color-mix(in oklch, var(--primary), black 35%);
+}
+.chat-bubble[data-align="end"] .chat-block-ref[role="button"]:hover {
+  background: color-mix(in oklch, #fff 70%, transparent);
+}
+.chat-bubble[data-align="end"] .chat-block-ref__icon {
+  color: color-mix(in oklch, var(--primary), black 35%);
+}
+/* Dark mode: quote text reads brighter than the muted default while each
+   quote keeps its own background treatment; own paragraph quotes get a
+   near-white surface so they no longer sink into the dark page. */
+html.dark .chat-block-ref,
+html.dark
+  #comments-section
+  .chat-bubble:not([data-align="end"])
+  [data-slot="bubble-content"]
+  .chat-parent-quote,
+html.dark
+  .paragraph-comment-panel
+  .chat-bubble:not([data-align="end"])
+  [data-slot="bubble-content"]
+  .chat-parent-quote,
+html.dark
+  .reply-popup
+  .chat-bubble:not([data-align="end"])
+  [data-slot="bubble-content"]
+  .chat-parent-quote {
+  color: color-mix(in oklch, var(--foreground) 85%, transparent);
+}
+html.dark .chat-bubble[data-align="end"] .chat-block-ref {
+  background: color-mix(in oklch, #fff 85%, transparent);
+}
+html.dark .chat-bubble[data-align="end"] .chat-block-ref[role="button"]:hover {
+  background: color-mix(in oklch, #fff 92%, transparent);
+}
+/* Orphaned anchor: the snippet is still shown but not clickable. */
+.chat-block-ref--orphan {
+  opacity: 0.85;
+}
+
+/* Flash highlight when jumping from a paragraph-quote to its block. */
+.block-ref-highlight {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: max(0px, calc(var(--radius) - 4px));
+  transition: outline-color 0.3s ease;
+}
+
+/* Floating panel (portal to body, anchored under the clicked block). */
+.paragraph-comment-panel--floating {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(680px, calc(100vw - 2rem));
+  max-height: min(78vh, 720px);
+  display: flex;
+  flex-direction: column;
+  z-index: 30;
+}
+.paragraph-comment-panel--floating .paragraph-comment-panel__scroll {
+  flex: 1;
+  min-height: 0;
+}
+.paragraph-comment-panel--floating .paragraph-comment-panel__compose {
+  flex-shrink: 0;
+}
+@media (max-width: 768px) {
+  .paragraph-comment-panel--floating {
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+    transform: none;
+    /* Mobile panel is anchored via left/right (no translateX centering), so
+       the desktop slide-up keyframes (which hard-code translateX(-50%))
+       would shove it off-screen during the animation. Fade-only is safer. */
+    animation-name: slide-up-mobile;
+  }
+}
+
+@keyframes slide-up-mobile {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Mobile WebApp touch polish (ADR-0045) ────────────────────────────────
+ * Kill the blue tap flash and keep touch feedback on our own :active styles;
+ * post cards get a subtle press state (hover lifts are desktop-only). */
+/* ── Mobile reading tools (ADR-0045) ──────────────────────────────────────
+ * Floating TOC/comment/back-to-top column for <768px. When the comment
+ * composer docks, the column rises above it using the dock height published
+ * on `:root` (ADR-0055) instead of fading out. On short screens the progress
+ * block drops out so the four actions still fit above the composer. */
+@media (max-height: 640px) {
+  html:has(.comments-composer-dock.is-docked) .reading-progress--mobile {
+    display: none;
+  }
+}
+
+/* Bottom-sheet entrance for the mobile TOC. */
+[data-mobile-toc-backdrop] {
+  animation: mobile-fade-in 0.2s ease;
+}
+[data-mobile-toc-sheet] {
+  animation: mobile-sheet-in 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes mobile-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mobile-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 767px) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .post-card:active {
+    transform: scale(0.99);
+  }
+
+  /* Comment section (ADR-0045): drop the desktop card chrome so comments
+     align with the article and the page scrolls naturally. The header and
+     composer dividers stay (they are separate inline borders). */
+  #comments-section {
+    margin-top: 2.5rem !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  #comments-section #chat-scroll {
+    /* Keep the virtualizer's viewport bounded: a full-height list makes every
+       loaded row "visible" and keeps nearTop true, which used to load the
+       entire history in a tight loop (ADR-0054). */
+    max-height: min(60svh, 600px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* ─── Article image lightbox (yet-another-react-lightbox) ─────────────────
+ * Component: src/components/article/ArticleImageLightbox.tsx
+ * z-index 10000: above AppBar/Tabbar (40) and dialogs (95/10000), below the
+ * ConfirmDialog (10001). The CSS var is set via `styles.root` in the
+ * component; the scoped rule is a fallback so the stacking guarantee is
+ * visible here. */
+.article-image-lightbox.yarl__portal {
+  z-index: 10000;
+}
+
+/* Safe-area aware chrome: keep the toolbar below the notch and captions above
+ * the home indicator on notched phones. */
+.article-image-lightbox .yarl__toolbar {
+  padding: calc(8px + env(safe-area-inset-top, 0px))
+    calc(8px + env(safe-area-inset-right, 0px)) 8px 8px;
+}
+.article-image-lightbox .yarl__slide_description_container {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Captions (figcaption / .wp-element-caption) — center, softer bar. */
+.article-image-lightbox .yarl__slide_captions_container {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+}
+.article-image-lightbox .yarl__slide_description {
+  color: hsla(0, 0%, 100%, 0.92);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+/* Custom slide <img>: fit within the slide rect, block so whitespace never
+ * adds a baseline gap, and non-draggable/non-selectable like YARL's own image
+ * slide. */
+.article-lightbox__img {
+  display: block;
+  object-fit: contain;
+  border-radius: 4px;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+/* Loading / error overlays, centered over the (otherwise empty) slide. */
+.article-lightbox__status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 0;
+}
+.article-lightbox__status--error {
+  line-height: 1.5;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.article-lightbox__spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid hsla(0, 0%, 100%, 0.25);
+  border-top-color: hsla(0, 0%, 100%, 0.9);
+  animation: article-lightbox-spin 0.9s linear infinite;
+}
+@keyframes article-lightbox-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Counter ("当前 / 总数") at the top-left, clear of the toolbar. */
+.article-lightbox__counter {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 16px;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: hsla(0, 0%, 100%, 0.85);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* Textual toolbar buttons (原图/网页图, 打开链接). Extend YARL's `.yarl__button`
+ * base (which carries the hover/active/focus color vars) with a pill + label. */
+.article-image-lightbox .article-lightbox__toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  line-height: 1;
+  padding: 7px 10px;
+  margin: 0 2px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: hsla(0, 0%, 100%, 0.92);
+  filter: none;
+}
+.article-image-lightbox .article-lightbox__toolbar-btn:hover,
+.article-image-lightbox .article-lightbox__toolbar-btn:focus-visible {
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+}
+.article-lightbox__toolbar-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.article-lightbox__toolbar-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ─── Global reading tools (ADR-0048) ─────────────────────────────────────
+ * Desktop glass capsule + panels. The mobile column keeps the ADR-0045 shape
+ * and lives in the component's Tailwind classes.
+ * ---------------------------------------------------------------------- */
+
+[data-reading-tools] {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 70;
+  transition: opacity 0.2s ease;
+}
+
+@media (min-width: 1024px) and (max-width: 1535.98px) {
+  html[data-mc-avatar="visible"] [data-reading-tools] {
+    bottom: 13.75rem;
+  }
+}
+
+@media (min-width: 1536px) {
+  [data-reading-tools] {
+    right: calc(var(--sidebar-width, 16rem) + 1.25rem);
+  }
+}
+
+[data-reading-tools][data-rail-open="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rt-pill {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 48px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: color-mix(in oklch, var(--background) 82%, transparent);
+  box-shadow: 0 8px 24px color-mix(in oklch, var(--foreground) 10%, transparent);
+  backdrop-filter: blur(14px);
+  transition:
+    width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease;
+}
+
+.rt-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: color-mix(in oklch, var(--foreground) 70%, transparent);
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+
+  svg {
+    flex: none;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in oklch, var(--primary) 10%, transparent);
+    color: var(--primary);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+.rt-btn__label {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition:
+    max-width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-reading-tools]:not([data-panel-open="true"]) .rt-pill:hover,
+  [data-reading-tools]:not([data-panel-open="true"]) .rt-pill:focus-within {
+    width: 156px;
+    box-shadow: 0 12px 32px
+      color-mix(in oklch, var(--foreground) 14%, transparent);
+  }
+
+  [data-reading-tools]:not([data-panel-open="true"])
+    .rt-pill:hover
+    .rt-btn__label,
+  [data-reading-tools]:not([data-panel-open="true"])
+    .rt-pill:focus-within
+    .rt-btn__label {
+    max-width: 100px;
+    opacity: 1;
+  }
+
+  [data-reading-tools]:not([data-panel-open="true"])
+    .rt-pill:hover
+    .rt-progress__value,
+  [data-reading-tools]:not([data-panel-open="true"])
+    .rt-pill:focus-within
+    .rt-progress__value {
+    max-width: 44px;
+    opacity: 1;
+  }
+}
+
+[data-reading-tools][data-panel-open="true"] .rt-pill,
+[data-reading-tools][data-panel-open="true"] .rt-pill:hover,
+[data-reading-tools][data-panel-open="true"] .rt-pill:focus-within {
+  width: 48px;
+}
+
+[data-reading-tools][data-panel-open="true"] .rt-btn__label,
+[data-reading-tools][data-panel-open="true"] .rt-progress__value {
+  max-width: 0;
+  opacity: 0;
+}
+
+.rt-progress {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 4px;
+  border-top: 1px solid
+    color-mix(in oklch, var(--border) 70%, transparent);
+}
+
+.rt-progress__track {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.rt-progress__fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.15s linear;
+}
+
+.rt-progress__value {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklch, var(--foreground) 65%, transparent);
+  transition:
+    max-width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.15s ease;
+}
+
+/* Mobile progress block (40×30-ish). */
+.reading-progress--mobile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 40px;
+  padding: 6px 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in oklch, var(--background) 82%, transparent);
+  box-shadow: 0 8px 24px color-mix(in oklch, var(--foreground) 10%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.reading-progress--mobile .reading-progress__track {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.reading-progress--mobile .reading-progress__fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.15s linear;
+}
+
+.reading-progress--mobile .reading-progress__label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.rt-return {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid color-mix(in oklch, var(--primary) 40%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--background) 92%, transparent);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px color-mix(in oklch, var(--foreground) 12%, transparent);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.rt-return:hover {
+  background: color-mix(in oklch, var(--background) 98%, transparent);
+}
+
+.rt-panel {
+  position: absolute;
+  right: calc(100% + 12px);
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in oklch, var(--background) 94%, transparent);
+  box-shadow: 0 18px 48px color-mix(in oklch, var(--foreground) 16%, transparent);
+  backdrop-filter: blur(18px);
+}
+
+.rt-panel--toc {
+  width: 288px;
+  max-height: 50vh;
+}
+
+.rt-panel--settings {
+  width: 300px;
+  max-height: 60vh;
+}
+
+.rt-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.rt-panel__header h2 {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rt-panel__header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.rt-panel__header button:hover {
+  background: color-mix(in oklch, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+
+.rt-panel__body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem;
+}
+
+.rt-panel--settings .rt-panel__body {
+  padding: 1rem;
+}
+
+.rt-panel--toc [data-toc-active] {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* Sunset / darken reading filters. Sunset tints only the content layer (below
+ * the header/toolbars); darken matches the main site and dims the page. */
+/* Generated on <html> so the first-paint inline script can apply the filter
+ * without waiting for React to hydrate (no bright flash before "暗化"). */
+html[data-reading-filter="sunset"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 170, 80, 0.32),
+    rgba(255, 90, 60, 0.18) 55%,
+    rgba(120, 160, 255, 0.12)
+  );
+  mix-blend-mode: soft-light;
+}
+
+html[data-reading-filter="darken"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* Mobile bottom-sheet entrance (shared by TOC and reading settings). */
+[data-reading-sheet-backdrop] {
+  animation: mobile-fade-in 0.2s ease;
+}
+
+[data-reading-sheet] {
+  animation: mobile-sheet-in 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.reading-tool-enter {
+  animation: reading-tool-enter 0.2s ease-out;
+}
+
+@keyframes reading-tool-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-pill,
+  .rt-btn__label,
+  .rt-progress__value,
+  .reading-progress__fill,
+  .rt-progress__fill,
+  .rt-return,
+  [data-reading-sheet],
+  [data-reading-sheet-backdrop],
+  .reading-tool-enter {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* The persistent right rail owns the TOC at >=1536; hide the capsule trigger
+ * even before the media-query hook hydrates. */
+@media (min-width: 1536px) {
+  [data-reading-tools] [data-toc-trigger] {
+    display: none;
+  }
+}
+
+/* Active toolbar triggers (TOC / settings open). */
+.rt-btn[aria-expanded="true"] {
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+  color: var(--primary);
+}

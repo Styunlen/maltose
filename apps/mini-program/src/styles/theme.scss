@@ -1,0 +1,136 @@
+/* Design tokens + shared primitives.
+ *
+ * Why this file is loaded from App.vue's global style: mini-program components
+ * isolate their WXSS, so a component cannot read another component's classes.
+ * uni-app compiles every component with `addGlobalClass: true`, which lets the
+ * classes below reach component internals, while the `page` custom properties
+ * inherit through the whole tree regardless of isolation. Keep this import
+ * before `wp-blocks.scss` so blocks can consume the same tokens.
+ *
+ * Values mirror the web theme (apps/web/src/styles/tailwind.css): foreground
+ * black, muted = 60% black, subtle = 45% black, border = 10% black, muted
+ * surface #f8f9fa, card radius 12px = 24rpx.
+ */
+
+page {
+  /* ── Semantics ─────────────────────────────────────────────────────── */
+  --c-fg: #000000;
+  --c-fg-muted: rgba(0, 0, 0, 0.6);
+  --c-fg-subtle: rgba(0, 0, 0, 0.45);
+  --c-bg: #ffffff;
+  --c-surface: #f8f9fa;
+  --c-border: rgba(0, 0, 0, 0.1);
+  --c-primary: #00f0a0;
+  --c-primary-ink: #000000;
+
+  /* ── Radii (750rpx design width) ───────────────────────────────────── */
+  --r-card: 24rpx;
+  --r-sm: 16rpx;
+  --r-pill: 999rpx;
+
+  /* ── Five-hue accents ──────────────────────────────────────────────── */
+  /* Hex equivalents of the web OKLCH ramps: `--mint-100` / `--mint-700`
+     … `--amber-100` / `--amber-700`. Chips are light fill + deep ink. */
+  --c-mint-50: #e8f7ff;
+  --c-mint-100: #d2eaff;
+  --c-mint-700: #225899;
+  --c-magenta-100: #f6d2e9;
+  --c-magenta-700: #82396d;
+  --c-violet-100: #e3d7fb;
+  --c-violet-700: #634590;
+  --c-coral-100: #ffd7cd;
+  --c-coral-700: #953e32;
+  --c-amber-100: #ffe2ac;
+  --c-amber-700: #794e00;
+
+  background: var(--c-bg);
+  color: var(--c-fg);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue",
+    "Microsoft YaHei", sans-serif;
+}
+
+/* ── Term chips ────────────────────────────────────────────────────────
+ * Categories: solid tinted pill, bold ink.
+ * Tags: hairline pill, lighter weight — same hue family, quieter voice. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 6rpx 20rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+  line-height: 1.45;
+  border: 1rpx solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  color: var(--c-fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip--cat {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.chip--tag {
+  background: transparent;
+  border-color: var(--c-border);
+  color: var(--c-fg-subtle);
+}
+
+.chip--mint {
+  background: var(--c-mint-100);
+  color: var(--c-mint-700);
+}
+.chip--magenta {
+  background: var(--c-magenta-100);
+  color: var(--c-magenta-700);
+}
+.chip--violet {
+  background: var(--c-violet-100);
+  color: var(--c-violet-700);
+}
+.chip--coral {
+  background: var(--c-coral-100);
+  color: var(--c-coral-700);
+}
+.chip--amber {
+  background: var(--c-amber-100);
+  color: var(--c-amber-700);
+}
+
+/* Tag ink only — keeps the neutral tag surface, colors the label. */
+.ink-mint {
+  color: var(--c-mint-700);
+}
+.ink-magenta {
+  color: var(--c-magenta-700);
+}
+.ink-violet {
+  color: var(--c-violet-700);
+}
+.ink-coral {
+  color: var(--c-coral-700);
+}
+.ink-amber {
+  color: var(--c-amber-700);
+}
+
+/* ── Shared surfaces ───────────────────────────────────────────────── */
+.panel {
+  background: var(--c-bg);
+  border: 1rpx solid var(--c-border);
+  border-radius: var(--r-card);
+}
+
+/* One-line clamp helper used by card titles, facts and rail titles. */
+.ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

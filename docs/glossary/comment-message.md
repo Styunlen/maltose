@@ -1,5 +1,9 @@
 # 术语表 (Glossary)
 
+## 评论讨论串（CommentDiscussion）
+
+一条根评论及其全部回复组成的讨论单位。对应的英文术语是 discussion（不是操作系统的 thread/“线程”）。三处评论表面（底部评论区、子回复弹窗、段落评论面板）共用 `CommentDiscussion` 组件与同一套 `comment-ui-store` 的回复导航 slice。
+
 ## Message（消息组件）
 
 shadcn/ui 的对话消息布局组件。本项目的评论区用它重构单条评论，负责行布局（头像、对齐、头部、尾部）。架构为：`Message`（行）→ `MessageAvatar` + `MessageContent`（`MessageHeader` + `Bubble` + `MessageFooter`）。
@@ -10,15 +14,39 @@ shadcn/ui 的对话消息布局组件。本项目的评论区用它重构单条�
 
 ## MessageGroup（消息组）
 
-将同一发送者的**连续**消息堆叠的容器。组内第一条显示头像，后续条用空头像占位保持对齐。主评论区与回复弹窗均使用它做发送者分组。
+将**同一发送者、同一设备/地域签名、同一自然日**的连续消息堆叠的容器。组内第一条显示头像、作者/徽章/UA/地域，后续条只显示气泡与发送时间，并用空头像占位保持对齐。主评论区、回复弹窗与段落评论面板共用这套分组。
 
 ## MessageAvatar / MessageContent / MessageHeader / MessageFooter
 
 Message 组件的子部件：
 - `MessageAvatar`：头像槽位，底部对齐
 - `MessageContent`：包裹头部、气泡、尾部
-- `MessageHeader`：头部内容（作者名、@父评论、时间、UA）
-- `MessageFooter`：尾部内容（回复/编辑/删除操作按钮、回复数）
+- `MessageHeader`：组内首条的作者名、徽章、UA/地域（不再放时间）
+- `MessageFooter`：通用尾部操作槽；评论气泡已改用气泡内的 `chat-bubble-meta` 行（操作为左、时间为右）
+
+## 气泡操作行（Bubble Meta Row）
+
+气泡底部一行：左侧回复/编辑/删除，右侧发送时间与 edited 标记（`justify-content: space-between`）。移动端编辑过的气泡会隐藏操作文字只留图标，保证不换行。
+
+## 日期胶囊（Sticky Date Pill）
+
+按自然日切分评论的日期标记：`今天 / 昨天 / N 天前`（最近 6 天），7 天及以上显示 `YYYY-MM-DD`。主评论区在桌面 600px 滚动框内、移动端 AppBar 下方 sticky；子回复弹窗在自己的滚动区域 sticky；段落评论面板同样 sticky，移动端使用相同 AppBar 偏移。
+
+## 气泡操作行（Bubble Meta Row）
+
+气泡底部一行：左侧回复/编辑/删除，右侧发送时间与 edited 标记（`justify-content: space-between`）。自己发的评论 header 与 UA/地域整体右对齐；移动端编辑过的气泡会隐藏操作文字只留图标，保证不换行。
+
+## 气泡时间（Bubble Time）
+
+发送时间 `HH:mm` 显示在气泡右下角；编辑过的评论追加 `edited HH:mm`（跨日 `edited MM-DD HH:mm`，跨年 `edited YYYY-MM-DD HH:mm`）。日期由日期胶囊提供。
+
+## 移动端评论框（Composer Dock）
+
+评论框在移动端默认位于评论列表末尾；当评论区进入视口时，通过 IntersectionObserver 加上 `is-docked`，固定在 Tabbar 上方（`bottom: 4rem + safe-area`），离开评论区后恢复文档流。固定时显示占位高度，避免最后几条评论被遮挡。
+
+## 评论编辑历史（Comment Edit History）
+
+自有 comment meta `maltose_comment_edit_history`：`[{ id, time, content?, initial? }]`。最后一条代表当前版本、不存 content（正文即 `comment_content`）；下一次编辑时先把上一条补上旧 content，再追加新的无 content 版本。原始版本与当前版本不可删，中间版本可按 id 删除。Argon 的 `comment_edit_history` 仅作只读兼容，首次由作者/博主打开时惰性导入。
 
 ## 回复弹窗（Reply Popup Modal）
 
@@ -38,7 +66,7 @@ Message 组件的子部件：
 
 ## 编辑状态 store（Edit Store）
 
-基于 **nanostores**（框架无关的原子 store）的独立状态模块（`src/stores/edit-store.ts`），用单个 `atom` 组合 `{ id, scope }` 管理编辑态。React 组件通过 `useEditStore()` hook 订阅；非 React 代码可直接 `editTargetStore.get()/set()` 读写。主区与弹窗通过它共享编辑态；跨作用域切换编辑（如弹窗内点编辑而主区已有草稿）时先弹确认对话框再丢弃草稿。
+基于 **nanostores** 的 `comment-ui-store` 中独立维护 `commentEditingStore`（`{ id, scope }`），负责编辑态互斥。React 组件通过 `useCommentEditing()` 订阅；非 React 代码可直接读写 `commentEditingStore`。同一模块还包含回复导航 slice（`commentDiscussionStore`），但两者保持独立 atom，避免互相触发重渲染。主区与弹窗通过它共享编辑态；跨作用域切换编辑（如弹窗内点编辑而主区已有草稿）时先弹确认对话框再丢弃草稿。
 
 ## 编辑守卫（Edit Guard）
 
@@ -80,3 +108,23 @@ bubble 的 `variant` 背景色：`default`（自己评论）= `--primary` 亮绿
 
 评论 markdown 表格的交替行背景。Cherry 表格默认只有 th 背景（muted 灰）、body 行透明，视觉割裂。ADR-0009 增加 `tbody tr:nth-child(even) { background: var(--muted) }` 斑马纹 + `tr:hover` 淡绿高亮（`color-mix(primary 8%)`）。ADR-0010 优化：**用户自己评论**（`data-align="end"`，primary 亮绿底）的表格**所有行**改用灰色实色——奇数行 `--muted`（与 header 同色）、偶数行 `color-mix(muted 90%, foreground)`（纯黑混合，**完全不透明**的深灰，≈ oklch 0.883），形成统一灰色区块（不露绿底），与绿色气泡背景干净对比。**注意**：偶数行不能混 `--muted-foreground`——它本身半透明（60% 前景 + 40% 透明），混出的颜色带 alpha 会透出绿底。他人评论（灰底）保持 `--muted` 浅灰斑马纹。
 
+
+## 文章群聊（Article Group Chat）
+
+把文章底部评论区当作一个围绕本文的群聊：`GroupChatHeader` 提供可配置标题、成员/消息数与成员面板入口，成员面板 `MemberPanel` 本期只做信息展示；未登录访客通过 `CommentAuthCard` 的内嵌邮箱 OTP 加入（仍会创建/登录 WordPress 账号），首次发言只在本地显示「你已加入群聊」，不写库、不伪造在线状态。群聊标题/副句/按钮文案来自 `siteConfig.commentGroupTitle` 等字段。
+
+## 双向游标分页（Bidirectional Cursor Pagination）
+
+主评论时间线先取最新 100 条（`order: DESC`），向上用 `first/after` 取更早，向下用 `first/before` + `order: ASC` 取更新；两个方向各有独立加载态、失败重试与 `hasOlder/hasNewer`。WPGraphQL 的游标过滤按评论 ID 比较（`after`=更早、`before`=更新），`last/before` 返回的是最新切片而非相邻切片，所以不使用后者。
+
+## 虚拟消息列表（Virtual Comment List）
+
+`VirtualCommentList` 用 `@tanstack/react-virtual` 只渲染视口附近的行：评论、日期分隔、加入提示和上下加载状态都是可测量行。`buildCommentChatRows` 把按天分组的 sections 展平为稳定 key 的行；跳转/高亮通过命令式 `scrollToComment`，列表离开底部时显示「回到最新」。
+
+## 深链窗口（Cursor Window Jump）
+
+目标评论不在当前窗口时，`fetchCommentWindow` 并行取目标前后各约 50 条（`after`/`before` 游标）加 `comment(id)`，组成一个以目标为中心的新窗口并高亮。`#comment-<id>`、消息菜单的「跳到这条 / 打开父评论 / 打开根讨论」和段落锚点都走这条路径，避免逐页翻找。
+
+## 段落独立评论查询（Block-Scoped Comment Query）
+
+段落评论面板按 `maltoseBlockClientId` 直接查询该块的评论（`first: 100, order: ASC`），不再从底部时间线窗口过滤；主题把该 where 参数映射到现有 `maltose_block_ref` JSON 的 LIKE 匹配，并暴露 `blockCommentCounts` 计数。主题未部署时前端回退到共享窗口与本地计数。

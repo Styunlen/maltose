@@ -1,0 +1,28 @@
+{
+  "name": "@maltose/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./comment": "./src/comment/index.ts",
+    "./time": "./src/time.ts",
+    "./ua": "./src/ua.ts",
+    "./site-config": "./src/site-config.ts",
+    "./search": "./src/search.ts",
+    "./wpautop": "./src/wpautop.ts",
+    "./shortcodes": "./src/shortcodes/index.ts",
+    "./design": "./src/design/index.ts",
+    "./text": "./src/text.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "dayjs": "^1.11.20"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.10"
+  }
+}

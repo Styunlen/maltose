@@ -1,0 +1,44 @@
+name: Mini Program
+
+on:
+  push:
+    paths:
+      - "apps/mini-program/**"
+      - "packages/core/**"
+      - "bun.lock"
+      - ".github/workflows/mini-program.yml"
+  pull_request:
+    paths:
+      - "apps/mini-program/**"
+      - "packages/core/**"
+      - "bun.lock"
+      - ".github/workflows/mini-program.yml"
+
+jobs:
+  build-weixin:
+    name: Build WeChat mini-program
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+          cache: true
+
+      # uni-app's CLI still runs on Node (Vite 5.2.8 pinned by the plugin).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: bun install --frozen-lockfile
+      - run: bun --filter @maltose/mini-program typecheck
+      - run: bun --filter @maltose/mini-program build:mp-weixin
+
+      - name: Upload mini-program artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-program-weixin
+          path: apps/mini-program/dist/build/mp-weixin
+          if-no-files-found: error
+          retention-days: 7

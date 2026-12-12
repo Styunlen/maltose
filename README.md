@@ -53,7 +53,7 @@ const TTL_CONFIG = {
 
 ### pm2 部署限制
 
-进程内缓存**每进程独立**。当前为单进程 `node ./dist/server/entry.mjs`，无影响。若启用 pm2 cluster：
+进程内缓存**每进程独立**。当前为单进程 `node ./apps/web/dist/server/entry.mjs`，无影响。若启用 pm2 cluster：
 - 各进程缓存互不相通，命中率随进程数下降；
 - 失效广播不跨进程（进程 A 发评论，进程 B 的缓存仍是旧的，最长滞后其 TTL）；
 - 替代方案：短 TTL 兜底、HTTP webhook 失效通知、`process.send` 广播，或迁移外部缓存（Redis/Upstash）。
@@ -61,7 +61,7 @@ const TTL_CONFIG = {
 ### 测试
 
 ```bash
-pnpm test  # vitest 运行 src/**/*.test.ts
+bun run test  # vitest 运行 apps/web/src/**/*.test.ts
 ```
 
 单测覆盖：makeCacheKey 稳定性、缓存命中/未命中、SWR 后台刷新、并发刷新锁、强一致等待、认证 key 隔离。

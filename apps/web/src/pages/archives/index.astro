@@ -1,0 +1,241 @@
+---
+import MainLayout from "@/layouts/MainLayout.astro";
+import { getTimelineStats } from "@api/api";
+import { logger } from "@/lib/logger";
+
+export const prerender = false;
+
+// Articles tab (ADR-0045). The old /archives/post-tag/ WordPress page does not
+// exist (it 404s in both prod and WP), so the mobile shell gets a real archive
+// index here, grouped by year/month like the approved A-variant prototype.
+let posts: any[] = [];
+let hasError = false;
+
+try {
+  posts = await getTimelineStats();
+} catch (err) {
+  logger.warn({ err, module: "ArchivesPage" }, "Failed to load archive posts");
+  hasError = true;
+}
+
+const sorted = [...posts].sort(
+  (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+);
+
+const years: Array<{
+  year: number;
+  count: number;
+  months: Array<{ month: number; posts: any[] }>;
+}> = [];
+
+for (const post of sorted) {
+  const date = new Date(post.date);
+  if (Number.isNaN(date.getTime())) continue;
+  const year = date.getFullYear();
+  const month = date.getMonth() + 1;
+  let yearGroup = years.find((group) => group.year === year);
+  if (!yearGroup) {
+    yearGroup = { year, count: 0, months: [] };
+    years.push(yearGroup);
+  }
+  yearGroup.count += 1;
+  let monthGroup = yearGroup.months.find((group) => group.month === month);
+  if (!monthGroup) {
+    monthGroup = { month, posts: [] };
+    yearGroup.months.push(monthGroup);
+  }
+  monthGroup.posts.push(post);
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
+---
+
+<MainLayout title="文章" description="全部文章归档">
+  <div class="archive-page">
+    <header class="archive-head">
+      <div class="archive-kicker">Archive</div>
+      <h1 class="archive-title">文章归档</h1>
+      <p class="archive-sub">共 {posts.length} 篇 · 按年月浏览</p>
+    </header>
+
+    {
+      hasError ? (
+        <p class="archive-empty">加载失败，请稍后重试。</p>
+      ) : years.length === 0 ? (
+        <p class="archive-empty">暂无文章。</p>
+      ) : (
+        years.map((yearGroup) => (
+          <section class="year-block">
+            <div class="year-head">
+              <span class="year-num">{yearGroup.year}</span>
+              <span class="year-count">{yearGroup.count} 篇</span>
+            </div>
+            {yearGroup.months.map((monthGroup) => (
+              <div class="month-block">
+                <div class="month-label">{pad(monthGroup.month)} 月</div>
+                <ul class="month-list">
+                  {monthGroup.posts.map((post) => (
+                    <li>
+                      <a href={post.uri} class="post-row">
+                        <span class="row-day">
+                          {pad(new Date(post.date).getDate())}
+                        </span>
+                        <span class="row-main">
+                          <span class="row-title">{post.title}</span>
+                          <span class="row-meta">
+                            <span>{post.commentCount ?? 0} 评论</span>
+                            <span>·</span>
+                            <span>{post.viewCount ?? 0} 浏览</span>
+                          </span>
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        ))
+      )
+    }
+  </div>
+</MainLayout>
+
+<style>
+  .archive-page {
+    max-width: 44rem;
+    margin: 0 auto;
+  }
+  .archive-head {
+    margin-bottom: 1.25rem;
+  }
+  .archive-kicker {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--mint-700);
+  }
+  .archive-title {
+    margin: 0.25rem 0 0;
+    font-size: 1.4rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--foreground);
+  }
+  .archive-sub {
+    margin: 0.3rem 0 0;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+  .archive-empty {
+    padding: 2rem 0;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+
+  .year-block {
+    margin-bottom: 1.5rem;
+  }
+  .year-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0.75rem;
+  }
+  .year-num {
+    font-size: 1.6rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--foreground);
+  }
+  .year-count {
+    font-size: 0.7rem;
+    color: var(--muted-foreground);
+  }
+
+  .month-block + .month-block {
+    margin-top: 0.9rem;
+  }
+  .month-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    margin-bottom: 0.45rem;
+  }
+  .month-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .post-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    min-height: 2.75rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.85rem;
+    background: var(--card);
+    text-decoration: none;
+    color: inherit;
+    transition:
+      border-color 0.2s ease,
+      transform 0.15s ease;
+  }
+  .post-row:active {
+    transform: scale(0.995);
+  }
+  .post-row:hover {
+    border-color: var(--mint-300);
+  }
+  :global(.dark) .post-row:hover {
+    border-color: var(--mint-700);
+  }
+  .row-day {
+    flex-shrink: 0;
+    min-width: 1.6rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--mint-700);
+    font-variant-numeric: tabular-nums;
+  }
+  :global(.dark) .row-day {
+    color: var(--mint-300);
+  }
+  .row-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .row-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--foreground);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .row-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.68rem;
+    color: var(--muted-foreground);
+  }
+</style>

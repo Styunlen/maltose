@@ -21,7 +21,10 @@ cd "${TARGET_DIR}"
 
 echo "[deploy:${ENV_NAME}] installing production deps"
 if [ -f package.json ]; then
-  pnpm install --prod --frozen-lockfile || pnpm install --prod
+  # Bun installs native packages (lmdb/sharp/esbuild) through the
+  # trustedDependencies allowlist in package.json. The lockfile is shipped by
+  # CI, so a changed dependency tree fails here instead of drifting silently.
+  bun install --production --frozen-lockfile
 fi
 
 # Pick the pm2 app name per environment (maltose-production / maltose-staging).
@@ -33,16 +36,34 @@ APP_NAME="${APP_NAME:-maltose-production}"
 if ! command -v pm2 >/dev/null 2>&1; then
   echo "[deploy:${ENV_NAME}] ERROR: pm2 not on PATH" >&2
   echo "[deploy:${ENV_NAME}]   node=$(command -v node 2>/dev/null || echo MISSING)" >&2
-  echo "[deploy:${ENV_NAME}]   pnpm=$(command -v pnpm 2>/dev/null || echo MISSING)" >&2
+  echo "[deploy:${ENV_NAME}]   bun=$(command -v bun 2>/dev/null || echo MISSING)" >&2
   echo "[deploy:${ENV_NAME}]   pm2=$(command -v pm2 2>/dev/null || echo MISSING)" >&2
   echo "[deploy:${ENV_NAME}]   PATH=$PATH" >&2
-  echo "[deploy:${ENV_NAME}]   hint: pm2 installed via 'pnpm add -g' lives in \$(pnpm bin -g);" >&2
+  echo "[deploy:${ENV_NAME}]   hint: install Bun in ~/.bun/bin, pm2 via npm -g," >&2
   echo "[deploy:${ENV_NAME}]         or set DEPLOY_TOOLCHAIN_PATH to its bin dir." >&2
   exit 1
 fi
 
-echo "[deploy:${ENV_NAME}] reloading pm2 app ${APP_NAME}"
-pm2 reload "${APP_NAME}" || pm2 start ecosystem.config.cjs --only "${APP_NAME}"
+# Staging runs Bun via ecosystem.config.cjs. Export an absolute interpreter
+# path so the pm2 daemon's PATH cannot pick a different/missing Bun shim.
+if command -v bun >/dev/null 2>&1; then
+  export PM2_BUN_INTERPRETER="$(command -v bun)"
+  echo "[deploy:${ENV_NAME}] bun=${PM2_BUN_INTERPRETER} ($(bun -v))"
+else
+  echo "[deploy:${ENV_NAME}] WARN: bun not found; staging Bun interpreter may fail" >&2
+fi
+
+echo "[deploy:${ENV_NAME}] (re)creating pm2 app ${APP_NAME} from ecosystem.config.cjs"
+# delete + start is the ONLY pm2 path that reliably applies BOTH env changes
+# AND structural attributes (script, instances, exec_mode, node_args) from the
+# ecosystem file. `pm2 start ecosystem.config.cjs` against an already-running
+# app internally degrades to restartProcessId, which merges only env vars —
+# structural edits silently never apply, and `pm2 save` re-pins the stale
+# definition into ~/.pm2/dump.pm2. delete clears the registered definition so
+# the following start re-parses the freshly rsynced eco file in full
+# (verified empirically 2026-09-08; see ADR-0034 operational note).
+pm2 delete "${APP_NAME}" 2>/dev/null || true
+pm2 start ecosystem.config.cjs --only "${APP_NAME}"
 pm2 save >/dev/null 2>&1 || true
 
 echo "[deploy:${ENV_NAME}] done"

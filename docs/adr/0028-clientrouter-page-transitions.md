@@ -52,7 +52,7 @@
 
 - **prefetch**：`astro.config` 开 `prefetch: { prefetchAll: true, defaultStrategy: "hover" }`——悬停即预取，导航近零延迟。
 - **分页历史**：`Pagination.astro` 链接加 `data-astro-history="replace"`，翻页不堆积历史记录。
-- **back-to-top**：`BackToTop.tsx`，`z-[70]`，滚动超 400px 浮现，平滑回顶，`lg:bottom-52` 避开右下角看板娘（h-44 ≈196px）。
+- **back-to-top**：`BackToTop.tsx`，`z-[70]`，滚动超 400px 浮现，平滑回顶，`lg:bottom-52` 避开右下角看板娘（h-44 ≈196px）。**ADR-0048 起该组件已删除，回顶由全局 `ReadingTools` 接管。**
 - **StickyCarousel 重跑**：内联脚本加 `data-astro-rerun`，导航回首页时轮播重新初始化。
 
 ### 6. 陈旧状态修复（ClientRouter 引入后必须）
@@ -63,7 +63,7 @@
 
 ## 影响
 
-- 新增文件：`src/components/NavigationProgress.tsx`、`src/components/ScrollProgress.tsx`、`src/components/BackToTop.tsx`。
+- 新增文件：`src/components/NavigationProgress.tsx`、`src/components/ScrollProgress.tsx`、`src/components/BackToTop.tsx`（后者已在 ADR-0048 中移除）。
 - 修改文件：`MainLayout.astro`（ClientRouter + 平滑滚动 + LazyLoad 观察目标）、`LayoutShell.tsx`（挂载三个新组件）、`Live2DAvatar.tsx`（offset 持久化）、`SidebarRight.tsx`（useToc/ArticleComments 依赖 pathname）、`Pagination.astro`、`StickyCarousel.astro`、`astro.config.mjs`（prefetch）、`friends.astro`（补 MainLayout）、`tailwind.css`（smooth-scroll 按需）、6 个页面（嵌套 main 清理）。
 - 依赖：无新增。
 - 验证：Playwright 全链路（SPA 导航事件序列、看板娘位置跨页保持、TOC/评论重建、双进度条显隐、back-to-top、friends SPA 导航、历史返回、hydration 0 错误）+ 29 单测 + 构建通过。

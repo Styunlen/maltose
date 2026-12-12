@@ -1,0 +1,134 @@
+"use client";
+
+import { ArrowLeft, FileText, Home, Search, User } from "lucide-react";
+import { cn } from "@/lib/utils";
+import ThemeToggle from "@/components/ThemeToggle";
+
+/**
+ * Mobile WebApp chrome (ADR-0045): fixed AppBar + bottom Tabbar. Rendered only
+ * <768px (`md:hidden`); page content stays in the single SidebarInset tree (no
+ * double rendering). The launch Splash is a separate plain-Astro element
+ * (`MobileSplash.astro`) so it paints before hydration and is stripped by the
+ * ClientRouter body-swap listener instead of flashing on tab changes.
+ */
+
+const TABS = [
+  { key: "home", label: "首页", href: "/", icon: Home },
+  { key: "articles", label: "文章", href: "/archives/", icon: FileText },
+  { key: "search", label: "搜索", href: "/search", icon: Search },
+  { key: "me", label: "我的", href: "/me", icon: User },
+] as const;
+
+const ARTICLES_ROOT = /^\/archives\/?$/;
+const ME_ROOT = /^\/me\/?$/;
+
+function activeTab(pathname: string): string {
+  if (pathname === "/" || pathname === "/index.html") return "home";
+  if (pathname.startsWith("/archives")) return "articles";
+  if (pathname.startsWith("/search")) return "search";
+  if (ME_ROOT.test(pathname)) return "me";
+  return "";
+}
+
+function isSubPage(pathname: string): boolean {
+  return (
+    pathname !== "/" &&
+    pathname !== "/index.html" &&
+    !ME_ROOT.test(pathname) &&
+    !pathname.startsWith("/search") &&
+    !ARTICLES_ROOT.test(pathname)
+  );
+}
+
+function pageTitle(pathname: string, siteName: string): string {
+  if (pathname === "/" || pathname === "/index.html") return siteName;
+  if (pathname.startsWith("/search")) return "搜索";
+  if (ME_ROOT.test(pathname)) return "我的";
+  if (pathname.startsWith("/archives")) return "文章";
+  if (pathname.startsWith("/categories")) return "分类";
+  if (pathname.startsWith("/tags")) return "标签";
+  return siteName;
+}
+
+export default function MobileChrome({
+  pathname = "/",
+  siteName = "Blog",
+  siteDescription = "",
+}: {
+  pathname?: string;
+  siteName?: string;
+  siteDescription?: string;
+}) {
+  const current = activeTab(pathname);
+  const subPage = isSubPage(pathname);
+  const title = pageTitle(pathname, siteName);
+
+  return (
+    <>
+      {/* AppBar */}
+      <header
+        data-mobile-appbar
+        className="fixed inset-x-0 top-0 z-40 border-b border-border/40 bg-background/85 backdrop-blur-md md:hidden"
+        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+      >
+        <div className="flex h-14 items-center gap-2 px-4">
+          {subPage && (
+            <button
+              type="button"
+              onClick={() => window.history.back()}
+              aria-label="返回"
+              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-foreground/80 transition-colors active:bg-primary/10 active:text-primary"
+            >
+              <ArrowLeft className="size-5" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-display text-base font-bold tracking-tight">
+              {title}
+            </div>
+            {!subPage && current === "home" && siteDescription && (
+              <div className="truncate text-[0.65rem] text-muted-foreground">
+                {siteDescription}
+              </div>
+            )}
+          </div>
+          <div className="ml-auto shrink-0">
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+
+      {/* Bottom Tabbar */}
+      <nav
+        data-mobile-tabbar
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border/40 bg-background/90 backdrop-blur-md md:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        aria-label="底部导航"
+      >
+        <div className="grid h-16 grid-cols-4">
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = current === tab.key;
+            return (
+              <a
+                key={tab.key}
+                href={tab.href}
+                data-astro-prefetch="tap"
+                className={cn(
+                  "flex min-h-11 flex-col items-center justify-center gap-0.5 text-[0.68rem] font-semibold transition-transform transition-colors active:scale-[0.97] active:bg-primary/5",
+                  isActive
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                aria-current={isActive ? "page" : undefined}
+              >
+                <Icon className="size-5" strokeWidth={isActive ? 2.4 : 2} />
+                <span>{tab.label}</span>
+              </a>
+            );
+          })}
+        </div>
+      </nav>
+    </>
+  );
+}

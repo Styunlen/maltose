@@ -73,6 +73,15 @@ class MaltoseBlockReference {
         add_filter('wpgraphql_content_blocks_resolve_blocks', [self::class, 'applyStableClientId'], 10, 4);
         // 保存时自动给缺 clientId 的块补 UUID 并写回 post_content（新文章持久化）。
         add_filter('content_save_pre', [self::class, 'ensureClientIds'], 10, 1);
+
+        // 块评论过滤（ADR-0051）：给 Post/Page→Comment 连接 where 加
+        // maltoseBlockClientId 输入字段，映射阶段转成 maltose_block_ref JSON
+        // 的 LIKE meta_query。不新增 maltose_block_client_id meta。
+        add_filter('graphql_input_fields', [self::class, 'addBlockClientIdInput'], 10, 4);
+        add_filter('graphql_map_input_fields_to_wp_comment_query', [self::class, 'mapBlockClientIdToMetaQuery'], 10, 6);
+
+        // 块评论计数：Post/Page.blockCommentCounts，按 clientId 分组。
+        self::registerBlockCommentCounts();
     }
 
     /** @var array<string,int> 当前请求中「文本 hash → 出现次数」计数器（hash+序号回退用）。 */
@@ -115,7 +124,12 @@ class MaltoseBlockReference {
         return $blocks;
     }
 
-    private static function stableClientId(array $block): string {
+    /** Reset the hash+sequence counter before a batch of stableClientId() calls. */
+    public static function resetStableClientIdSequence(): void {
+        self::$textSeq = [];
+    }
+
+    public static function stableClientId(array $block): string {
         // 持久化优先：post_content 里的 attrs.clientId（含我们保存钩子写入的 UUID）。
         if (!empty($block['attrs']['clientId'])) {
             return $block['attrs']['clientId'];
@@ -207,8 +221,6 @@ class MaltoseBlockReference {
      * （自定义 input 字段不会主动被删，只是 mutateAndGetPayload 不消费它们）。
      */
     public static function captureInput(array $input, $context, $info, string $mutationName): array {
-        // TEMP DEBUG (remove after blockReference persistence verified)
-        error_log('[block-ref] mutation_input fired: mutation=' . $mutationName . ' keys=' . implode(',', array_keys($input)) . ' hasBlockRef=' . (!empty($input['blockReference']) ? 'yes' : 'no'));
         if ($mutationName === 'createComment' && !empty($input['blockReference'])) {
             self::$pendingBlockRef = (string) $input['blockReference'];
         }
@@ -219,8 +231,6 @@ class MaltoseBlockReference {
     public static function onCommentInserted(int $commentId, $approved, array $commentData): void {
         $pending = self::$pendingBlockRef;
         self::$pendingBlockRef = '';
-        // TEMP DEBUG (remove after blockReference persistence verified)
-        error_log('[block-ref] comment_post fired: id=' . $commentId . ' pending=' . ($pending === '' ? 'empty' : $pending));
         if ($pending === '') {
             return;
         }
@@ -282,5 +292,118 @@ class MaltoseBlockReference {
             'clientId' => $clientId,
             'snippet'  => $snippet,
         ], JSON_UNESCAPED_UNICODE));
+    }
+
+    // ── 块评论过滤与计数（ADR-0051，不新增 meta） ───────────────────────────
+
+    /**
+     * 给 Post/Page→Comment 连接 where 加 maltoseBlockClientId 输入字段。
+     * graphql_input_fields 签名：($fields, $type_name, $config, $type_registry)。
+     */
+    public static function addBlockClientIdInput(array $fields, string $typeName, array $config, $typeRegistry): array {
+        if (!in_array($typeName, ['PostToCommentConnectionWhereArgs', 'PageToCommentConnectionWhereArgs'], true)) {
+            return $fields;
+        }
+        $fields['maltoseBlockClientId'] = [
+            'type'        => 'String',
+            'description' => __('按段落锚定 clientId 过滤评论（LIKE 匹配 maltose_block_ref JSON）。', 'maltose'),
+        ];
+        return $fields;
+    }
+
+    /**
+     * 映射 maltoseBlockClientId → meta_query LIKE。JSON 由 wp_json_encode 产生
+     * （无空格），故 value 为 `"clientId":"<id>"`；clientId 已 sanitize。
+     * graphql_map_input_fields_to_wp_comment_query 签名：
+     * ($query_args, $args, $source, $all_args, $context, $info)。
+     */
+    public static function mapBlockClientIdToMetaQuery(array $queryArgs, array $args, $source, array $allArgs, $context, $info): array {
+        $clientId = isset($args['maltoseBlockClientId'])
+            ? sanitize_text_field((string) $args['maltoseBlockClientId'])
+            : '';
+        if ($clientId === '') {
+            return $queryArgs;
+        }
+        $queryArgs['meta_query'][] = [
+            'key'     => self::META_KEY,
+            'value'   => '"clientId":"' . $clientId . '"',
+            'compare' => 'LIKE',
+        ];
+        return $queryArgs;
+    }
+
+    /** 注册 MaltoseBlockCommentCount 类型 + Post/Page.blockCommentCounts 字段。 */
+    private static function registerBlockCommentCounts(): void {
+        register_graphql_object_type('MaltoseBlockCommentCount', [
+            'description' => __('某段落（clientId）的已批准评论数。', 'maltose'),
+            'fields'      => [
+                'clientId' => [
+                    'type'        => 'String',
+                    'description' => __('段落 clientId。', 'maltose'),
+                ],
+                'count' => [
+                    'type'        => 'Int',
+                    'description' => __('该段落的已批准评论数。', 'maltose'),
+                ],
+            ],
+        ]);
+
+        foreach (['Post', 'Page'] as $type) {
+            register_graphql_field($type, 'blockCommentCounts', [
+                'type'        => ['list_of' => 'MaltoseBlockCommentCount'],
+                'description' => __('各段落（clientId）的已批准评论计数，按 clientId 分组。', 'maltose'),
+                'resolve'     => static function ($post) {
+                    $postId = self::postIdFrom($post);
+                    if (!$postId) {
+                        return [];
+                    }
+                    return self::blockCommentCountsFor((int) $postId);
+                },
+            ]);
+        }
+    }
+
+    /**
+     * 计算某 post 各 clientId 的已批准评论数。块评论量小，直接 get_comments
+     * 解码即可；量级变大再经迁移框架加索引 meta（见 MIGRATIONS.md）。
+     */
+    public static function blockCommentCountsFor(int $postId): array {
+        $comments = get_comments([
+            'post_id'  => $postId,
+            'status'   => 'approve',
+            'meta_key' => self::META_KEY,
+        ]);
+        $counts = [];
+        foreach ($comments as $comment) {
+            $raw = get_comment_meta($comment->comment_ID, self::META_KEY, true);
+            if (!$raw) {
+                continue;
+            }
+            $decoded = json_decode((string) $raw, true);
+            $clientId = is_array($decoded) ? ($decoded['clientId'] ?? '') : '';
+            if ($clientId === '') {
+                continue;
+            }
+            $clientId = sanitize_text_field($clientId);
+            $counts[$clientId] = ($counts[$clientId] ?? 0) + 1;
+        }
+        $out = [];
+        foreach ($counts as $clientId => $count) {
+            $out[] = ['clientId' => $clientId, 'count' => (int) $count];
+        }
+        return $out;
+    }
+
+    private static function postIdFrom($post): ?int {
+        if (is_object($post) && isset($post->databaseId)) {
+            return (int) $post->databaseId;
+        }
+        if (is_object($post) && isset($post->ID)) {
+            return (int) $post->ID;
+        }
+        if (is_numeric($post)) {
+            return (int) $post;
+        }
+        return null;
     }
 }

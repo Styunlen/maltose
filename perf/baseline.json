@@ -1,0 +1,12 @@
+{
+  "//": "Warm TTFB budgets (ms). Cold runs use a restarted staging process and are not compared.",
+  "routes": {
+    "/": { "ttfb": 100 },
+    "/archives/": { "ttfb": 80 },
+    "/timeline": { "ttfb": 200 },
+    "/archives/post-1469.html": { "ttfb": 250 },
+    "/categories": { "ttfb": 200 },
+    "/stats": { "ttfb": 250 },
+    "/分页测试": { "ttfb": 250 }
+  }
+}

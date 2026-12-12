@@ -1,0 +1,21 @@
+{
+  "name": "Maltose",
+  "appid": "wx13bb30f0289a60ff",
+  "description": "Maltose mini-program",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "wx13bb30f0289a60ff",
+    "setting": {
+      "urlCheck": false,
+      "es6": false
+    },
+    "usingComponents": true,
+    "mergeVirtualHostAttributes": true
+  },
+  "uniStatistics": {
+    "enable": false
+  },
+  "vueVersion": "3"
+}

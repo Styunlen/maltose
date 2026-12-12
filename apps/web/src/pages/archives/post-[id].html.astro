@@ -1,0 +1,161 @@
+---
+export const prerender = false;
+import MainLayout from "@/layouts/MainLayout.astro";
+import Archive from "@/components/wp-templates/Archive.astro";
+import Single from "@/components/wp-templates/Single.astro";
+import { getNodeByURI, getAllUris } from "@api/api";
+import { getArticleBundle, layoutDataFromBundle } from "@/lib/article-bundle";
+import { logger } from "@/lib/logger";
+import {
+  getInlineBlockStyles,
+  getInlinePostCss,
+  getPostAssets,
+} from "@/lib/block-assets";
+import { getDocumentSlots, getFrontendHead } from "@/lib/document-slots";
+import { resolveStyleMode } from "@/lib/style-mode";
+
+const uri = Astro.url.pathname ?? `/archives/post-${Astro.params.id}.html`;
+const parsedPostId = Number(Astro.params.id);
+const logContext = {
+  module: "post-id",
+  uri,
+  ...(Number.isFinite(parsedPostId) ? { postId: parsedPostId } : {}),
+};
+let node: any = null;
+let articleBundle: any = null;
+let fetchError = false;
+let fetchErrorMessage = "";
+
+try {
+  // One SSR request for content + editorBlocks + first 20 comments + comment
+  // shell + layout + adjacent links. Falls back to the legacy node query when
+  // the theme has not shipped adjacentLinks/editorBlocks in one operation yet.
+  try {
+    articleBundle = await getArticleBundle(uri);
+    node = articleBundle?.nodeByUri ?? null;
+    if (node) {
+      Astro.locals.layoutDataPromise = Promise.resolve(
+        layoutDataFromBundle(articleBundle),
+      );
+    }
+  } catch (bundleErr) {
+    logger.debug(
+      { ...logContext, event: "article.bundle.fallback", err: bundleErr },
+      "ArticleBundle unavailable; using legacy node query",
+    );
+    articleBundle = null;
+    const data: any = await getNodeByURI(uri, Astro.locals.wpToken);
+    node = data.nodeByUri;
+  }
+  if (!node) {
+    const data: any = await getNodeByURI(uri, Astro.locals.wpToken);
+    node = data.nodeByUri;
+  }
+} catch (err) {
+  logger.warn({ ...logContext, event: "post.fetch.failed", err }, "Failed to fetch node");
+  fetchError = true;
+  fetchErrorMessage = err instanceof Error ? err.message : String(err);
+}
+logger.debug({ ...logContext, event: "post.render" }, "render in post-[id].html.astro");
+
+// export async function getStaticPaths() {
+//   const allUris = await getAllUris();
+//   console.log("All URIs for static generation:", allUris);
+//   return allUris;
+// }
+
+function resolveContentTemplate(node) {
+  let template;
+  switch (node?.__typename) {
+    case "Post":
+      template = Single;
+      break;
+    case "Page":
+      template = Single;
+      break;
+    case "Category":
+      template = Archive;
+      break;
+    case "Tag":
+      template = Archive;
+      break;
+    default:
+      template = Single;
+  }
+
+  return template;
+}
+
+const Template = resolveContentTemplate(node);
+
+// CSS delivery: wordpressHead by default, asset bridge as rollback or
+// fallback when head capture fails (ADR-0067).
+const styleResolution = resolveStyleMode(Astro.url);
+const documentSlots = await getDocumentSlots(
+  Number(node?.databaseId) || 0,
+  node?.modified,
+);
+const frontendHead =
+  styleResolution.mode === "wordpressHead" &&
+  (node?.__typename === "Post" || node?.__typename === "Page")
+    ? await getFrontendHead(Number(node?.databaseId) || 0, node?.modified)
+    : null;
+const styleMode = frontendHead ? "wordpressHead" : "assetBridge";
+const inlineBlockCss =
+  styleMode === "assetBridge" && Array.isArray(node?.editorBlocks)
+    ? await getInlineBlockStyles(node.editorBlocks)
+    : "";
+const postAssets = await getPostAssets(Number(node?.databaseId) || 0, {
+  modified: node?.modified,
+  cacheVersion: documentSlots?.cacheVersion,
+});
+const postAssetCss =
+  styleMode === "assetBridge" ? await getInlinePostCss(postAssets) : "";
+const inlineCss = [inlineBlockCss, postAssetCss].filter(Boolean).join("\n");
+---
+
+{
+  fetchError ? (
+    <MainLayout title="服务异常">
+      <div style="max-width: 600px; margin: 3rem auto; text-align: center; padding: 2rem;">
+        <h1 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.75rem;">⚠️ 服务暂时不可用</h1>
+        <p style="font-size: 0.9rem; color: var(--muted-foreground); margin-bottom: 1.5rem; line-height: 1.6;">
+          数据获取失败，请稍后重试。如问题持续，请联系管理员。
+        </p>
+        {fetchErrorMessage && (
+          <details style="text-align: left; font-size: 0.78rem; color: var(--muted-foreground); background: var(--muted); padding: 0.75rem 1rem; border-radius: var(--radius); max-height: 200px; overflow-y: auto;">
+            <summary style="cursor: pointer; font-weight: 600; margin-bottom: 0.3rem;">查看详细错误</summary>
+            <pre style="white-space: pre-wrap; word-break: break-word; margin: 0; background: transparent; padding: 0;">{fetchErrorMessage}</pre>
+          </details>
+        )}
+      </div>
+    </MainLayout>
+  ) : node == null ? (
+    <MainLayout title="not found">
+      <h1>404 - not found</h1>
+      <p>the requested content could not be found.</p>
+    </MainLayout>
+  ) : (
+    <MainLayout
+      title={node.title || node.name}
+      description={node.excerpt}
+      documentSlots={documentSlots}
+      styleMode={styleMode}
+      styleHeadTags={frontendHead?.head ?? null}
+      styleHeadPolicy={frontendHead?.headPolicy ?? null}
+      includeThemeStyles={styleResolution.includeThemeStyles}
+    >
+      {styleMode === "wordpressHead" ? null : inlineCss ? (
+        <style slot="head" set:html={inlineCss} />
+      ) : (
+        <link slot="head" rel="stylesheet" href="/api/block-library" />
+      )}
+      <Template
+        node={node}
+        articleBundle={articleBundle}
+        postAssets={postAssets}
+        documentSlots={documentSlots}
+      />
+    </MainLayout>
+  )
+}

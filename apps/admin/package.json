@@ -1,0 +1,24 @@
+{
+  "name": "@maltose/admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@maltose/shared": "workspace:*",
+    "lucide-react": "^1.14.0",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tailwindcss": "^4.3.0",
+    "typescript": "^5.9.2",
+    "vite": "^8.1.2"
+  }
+}

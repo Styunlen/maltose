@@ -21,18 +21,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # pnpm version comes from package.json `packageManager` (single source
-      # of truth — matches local; no version conflict with action-setup).
-      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+          cache: true
 
+      # Astro runs under Node unless `--bun` is passed; keep Node 22 for the
+      # build/test scripts and for the production pm2 runtime.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-      - run: pnpm build
+      - run: bun install --frozen-lockfile
+      - run: bun --bun run test
+      - run: bun --bun run build
 
       - name: Upload build artifact
         id: upload
@@ -40,13 +42,14 @@ jobs:
         with:
           name: dist
           path: |
-            dist/
+            apps/web/dist/
+            apps/web/package.json
+            packages/shared/package.json
+            packages/core/package.json
+            packages/blocks/package.json
             ecosystem.config.cjs
             package.json
-            pnpm-lock.yaml
-            # Required on the server: pnpm 11 reads the build-script policy
-            # (allowBuilds) from pnpm-workspace.yaml.
-            pnpm-workspace.yaml
+            bun.lock
           if-no-files-found: error
           # Belt-and-suspenders: the deploy job deletes this artifact right after
           # downloading it; even if that fails, it auto-expires after 1 day so

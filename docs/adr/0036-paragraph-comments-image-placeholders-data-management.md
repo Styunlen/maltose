@@ -75,6 +75,14 @@ paragraphs p50=43 chars, **p75=75**, p90=112; list items p50=36, p75=66, p90=90.
   spinner SVG + fade-in on load. Add CSS rules for `img.react-lazy-img`
   (currently none). `LazyImage.tsx` gains an `onLoad`-driven state
   (today it only tracks in-viewport, no transition).
+- **Reserve the real aspect ratio**: placeholders must not change height when
+  the image arrives. `LazyImage` takes the block `width`/`height` when present,
+  otherwise parses the WordPress resize suffix (`image-1024x683.jpg`), and
+  falls back to a 3:2 placeholder box. The shrink-to-fit `<figure>` is pinned
+  to the content width while the placeholder is showing. Without this, two
+  1024×683 images in one article shrank ~592px on load and moved the comment
+  section by 500–770px, which made programmatic “jump to latest comment”
+  scrolls need an abrupt correction.
 - **No backend changes**: no low-quality placeholder thumbnails from WP.
 
 ### 3. Theme data management — unified registry, layered storage
@@ -133,10 +141,11 @@ Implementation surfaced two problems and three enhancement requests:
    overwrites the top-level `clientId` key unconditionally (it reads
    `$block['clientId']`, never `$block['attrs']['clientId']`). Paragraph-comment
    anchoring therefore drifted across requests.
-2. **Comment timestamps show UTC.** WP stores `comment_date` in the server
-   timezone but WPGraphQL returns it without an offset; the frontend
-   `dayjs(comment.date).format()` treats it as browser-local time, so visitors
-   outside UTC+8 see a 8-hour shift.
+2. **Comment timestamps show UTC.** WPGraphQL exposes two fields with different
+   semantics: `comment.date` is the WordPress site-local posted time without an
+   offset, while `comment.dateGmt` is the canonical GMT/UTC timestamp. The
+   frontend used to treat `comment.date` as UTC, so after the site timezone was
+   corrected to Asia/Shanghai, new comments displayed 8 hours late.
 3. Enhancement requests: gate the orphan-rebind UI behind permission; show a
    distinct paragraph-quote on anchored comments; fix timezone display.
 
@@ -162,15 +171,19 @@ Implementation surfaced two problems and three enhancement requests:
 
 **B. Timezone-aware comment times**
 
-- `comment.date` from WP is UTC (no offset). New `src/lib/time.ts` helper:
-  parse with `dayjs.utc(date)`, render in visitor-local timezone.
+- `comment.dateGmt` is the canonical comment timestamp. All comment query,
+  mutation, refresh, sidebar, and user-comment paths request/carry it alongside
+  `date`; `date` remains only an Asia/Shanghai site-local fallback for older or
+  partial payloads.
+- New `src/lib/time.ts` helper parses `dateGmt` with `dayjs.utc(...)`; when it is
+  absent, it parses `date` with `dayjs.tz(date, "Asia/Shanghai")`, never the
+  browser/server local timezone and never UTC.
 - Display rule: <7 days → relative (`刚刚`/`X 分钟前`/`X 小时前`/`昨天`/`X 天前`);
-  ≥7 days → absolute (`MM-DD HH:mm`, cross-year includes `YYYY-`). `title` always
-  carries the full local time; `datetime` attribute keeps the raw value.
-- Sorting also parses via `dayjs.utc(...)` so order is correct for non-UTC
-  visitors.
-- Applied site-wide (comment section, article page, sidebar, carousel) via the
-  shared helper.
+  ≥7 days → absolute (`MM-DD HH:mm`, cross-year includes `YYYY-`). Tooltip title
+  always carries the full visitor-local time; machine-readable `datetime` uses
+  canonical UTC ISO.
+- Sorting and user-comment date filtering use the same helper so order/ranges
+  follow `dateGmt` when present and the Asia/Shanghai fallback otherwise.
 
 **C. Rebind permission gating**
 
@@ -230,7 +243,7 @@ Real-world testing surfaced three defects:
 **A. Full-field refresh + error boundary (bug 1).**
 
 - `RefreshComments` now requests the same field set as `GetNodeByURI` (id,
-  databaseId, parentId, parentDatabaseId, content, author, date, agentPublic,
+  databaseId, parentId, parentDatabaseId, content, author, date, dateGmt, agentPublic,
   agent, commentGeo, blockReference) so brand-new comments render completely.
 - `CommentSection` is wrapped in a new `ErrorBoundary` so a single malformed
   record can never unmount the entire section again.
@@ -429,3 +442,565 @@ shared style scope = consistent look by construction.
   warrants a table.
 - **Separate plugin for data management** — rejected: the theme is the data
   provider (ADR-0001/0002 precedent); the registry ships inside the theme.
+
+## Update 2026-09-01: Dark-mode contrast, theme flash, login responsive, SSR latency
+
+### Context
+
+Four follow-up issues reported after the rc.1 release:
+
+1. **Dark-mode own-comment contrast** — own-comment bubbles (data-align=end)
+   have a bright-green `--primary` background that does NOT darken in dark
+   mode, but `--primary-foreground` resolves to `#ffffff26` (white 15% opacity,
+   via `--base-color-blackbtn`'s dark value). Text on the green bubble dropped
+   to ~1.3:1 contrast (WCAG AA needs 4.5:1).
+2. **Theme flash on SPA navigation** — Astro ClientRouter's `swapRootAttributes`
+   copies the new SSR document's `<html>` attributes onto the live document,
+   stripping the `dark` class (SSR output has no class — the server doesn't
+   know the client theme), and the head inline theme script does NOT re-run
+   (deduped by `textContent`). Every navigation flashed light→dark once the
+   React island re-hydrated and re-applied the theme.
+3. **Login page on mobile** — the card was fixed `width: 400px`, overflowing a
+   375px viewport by ~107px; `body { overflow-x: clip }` then cut it off.
+   Switching login tabs also caused a width jump.
+4. **Perceived slow loading** — SPA navigation goes through SSR (ClientRouter
+   fetches the next page's rendered HTML; no client GraphQL fetch). The wait
+   is the SSR render: cold-cache first visit was ~4.4s (TTFB 574ms), article
+   queries were STRONG_CONSISTENCY + 30s TTL so every read re-hit WordPress.
+
+### Decisions
+
+**A. Fix dark-mode own-comment contrast (CSS only).**
+
+- `html.dark` overrides for `[data-align="end"]` bubble text (`--md-*` vars,
+  h1-h6/p/li/td/th/blockquote/pre/code/strong/em), links, and `@mention`
+  forced to `#000`. The bubble background stays bright green in dark mode, so
+  black text matches the light-mode look (11:1 contrast). The comment submit
+  button (same `--primary` bg + `--primary-foreground` pairing) is also fixed.
+
+**B. Re-apply theme after ClientRouter swap.**
+
+- `MainLayout.astro` listens for `astro:after-swap` and `astro:page-load` and
+  re-applies the theme from localStorage/system preference, restoring the
+  `dark` class that `swapRootAttributes` removed.
+
+**C. Login card responsive.**
+
+- `LoginForm` card: `width: 400` → `maxWidth: 400, width: 100%` +
+  `box-sizing: border-box`. Card width is now container-driven (no overflow,
+  no tab-switch width jump).
+
+**D. SSR latency.**
+
+- Parallelize the three independent SSR queries in `Single.astro`
+  (layoutQuery / getRandomPosts / getAdjacentPosts) via `Promise.allSettled`
+  — total ≈ slowest, not the sum.
+- Raise article query TTLs (GetNodeByURI/GetPost 30s → 300s): mutation paths
+  (create/update/delete/rebind comment) already invalidate those prefixes
+  explicitly, so freshness after writes is guaranteed by invalidation, not TTL;
+  a longer TTL makes repeated reads hit the in-process LruLink cache instead
+  of WordPress every time.
+- Add a thin top navigation progress bar (YouTube-style) shown on
+  `astro:before-preparation`, removed on `astro:after-swap`/`astro:page-load`,
+  so SPA navigation has visible feedback. Located by query on removal (the
+  swap replaces `<body>`, so a captured element reference would go stale).
+
+### Consequence
+
+- Dark-mode own comments are readable again; submit buttons match.
+- SPA navigation keeps the user's theme with no light→dark flash.
+- The login card fits mobile viewports and tab switches don't shift width.
+- SSR warm reads hit the cache (measured TTFB 574ms → 168ms); cold starts
+  benefit from parallel queries; navigation shows a progress bar.
+
+## Update 2026-09-05: All-SWR cache + boot-time warm-up
+
+### Context
+
+Playwright diagnosis of a <100 PV/day blog showed warm reads are already fast
+(article ~0.09s, home ~0.03s) but **cold-cache first visits are slow**
+(article ~1.9s, timeline ~2.9s): every SSR query misses LruLink and waits on
+WordPress. A WPGraphQL subscription/WebSocket path was explored and rejected
+(core has no subscription support; experimental plugin requires a Node sidecar
++ Redis and is not production-ready). A WP→Astro webhook was also rejected:
+it requires the WP server to reach the Astro process, which is not guaranteed
+for other developers on their local machines (no frp). The chosen direction:
+solve the cold/warm asymmetry with the cache itself.
+
+### Decisions
+
+**A. Empty STRONG_CONSISTENCY — every query is SWR.**
+
+- `GetNodeByURI`/`GetPost` removed from the strong-consistency set. An expired
+  entry now serves stale immediately while a background refresh runs, so reads
+  never block on the network once an entry exists.
+- Freshness after writes is guaranteed by mutation-path invalidation (comment
+  create/update/delete/rebind call `deleteByPrefix`), not by strong reads.
+
+**B. Tiered TTLs.**
+
+- Site-wide chrome (LayoutQuery, MegaQuery, timeline/stats families,
+  MaltoseSettings): 600s — low volatility, almost always cache hits.
+- Article queries (GetNodeByURI/GetPost) and home/random lists: 180s — shorter
+  bounds the stale window; reads still never block (SWR).
+
+**C. Boot-time warm-up.**
+
+- `warmCache()` in `src/api/api.ts` fills the site-wide queries on server
+  boot (layout, mega-query with homepage params, homepage posts, timeline
+  stats, comment totals). Called once from `middleware.ts` on the first
+  request, production only (dev restarts too often and re-evaluates its module
+  graph). Fire-and-forget; failures are logged, the page still renders cold.
+
+### Measured results (production `node dist/server/entry.mjs`)
+
+| Scenario | First (cold) | Warm |
+|---|---|---|
+| Home (site data, warmed) | ~0.2s (after boot warm) | 0.03s |
+| Article | 1.9s | 0.09s |
+| Timeline | 2.9s | 0.13s |
+
+### Consequence
+
+- Every repeated visit is a cache hit (<0.15s). First visits to a *specific*
+  URL still wait on WordPress (URLs are not enumerable to warm), but the
+  site-wide chrome that every page needs is warm from boot.
+- No external dependency: pure Astro-side cache tuning; works for any developer
+  without frp or webhook reachability.
+
+## Update 2026-09-05b: Dev-mode right-sidebar first-frame flash
+
+### Context
+
+On the local dev server the right sidebar (SidebarRight) flashed in ~0.1s
+after first paint on every full reload — the main content looked full-width,
+then the fixed sidebar appeared and the layout reflowed. Production
+(dev.styunlen.cn) never showed it. Playwright could not reproduce it after
+`domcontentloaded` (the flash is in the first-frame → DCL window).
+
+### Diagnosis (C — deep dive)
+
+- Both dev and prod SSR the sidebar content into the HTML identically; the
+  difference is pure CSS timing.
+- **Dev**: Astro inlines every component's CSS as `<style data-vite-dev-id>`
+  **after** the user-written head content. On a 645 KB streamed HTML (head
+  alone 369 KB) the first paint can happen before the Tailwind rules for the
+  sidebar (`.hidden` / `.2xl:flex` / `.fixed`, injected at ~byte 25800) arrive,
+  so the fixed sidebar renders unstyled/in-flow then jumps.
+- **Prod**: CSS is extracted to a render-blocking `<link>` near the top of a
+  280 KB HTML, so the first paint waits for it — no flash.
+- Astro explicitly injects dev styles to "avoid FOUC" (source comment); the
+  PR to make dev serve external CSS was declined (#10894). Vite's
+  `cssCodeSplit` and Astro's `build.inlineStylesheets` are build-time only.
+  `is:inline` styles keep their source position, before the injected dev CSS.
+
+### Decisions
+
+**A. First-frame critical CSS (dev-flash fix).**
+
+- `MainLayout.astro` head starts with `<style is:inline>` forcing the right
+  sidebar container (`[data-slot="sidebar-container"][data-side="right"]`) to
+  `display:none` and, at ≥1536px, `display:flex !important`. `!important`
+  beats the later-injected Tailwind `.hidden` (same specificity, later source
+  otherwise wins). The sidebar therefore occupies its slot from the first
+  paint in dev; prod is unaffected (harmless duplicate).
+- Rule must stay in sync with SidebarRight.tsx / animate-ui sidebar.tsx
+  breakpoint classes.
+
+**B. Astro upgrade.**
+
+- astro 7.1.3 → 7.3.1, @astrojs/node 11.0.2 → 11.1.5 (routine maintenance;
+  no specific dev-CSS fix identified in the changelog, but staying current).
+
+### Consequence
+
+- Dev reloads no longer flash/reflow the right sidebar; the is:inline rules
+  sit at byte ~894 of the head, well before the injected Tailwind (~25800).
+- Production output unchanged in behaviour; the extra inline CSS is negligible.
+
+## Update 2026-09-06: Mobile paragraph-comment affordance
+
+### Context
+
+On touch devices the paragraph-comment hover affordance was shown for every
+block at once (`@media (hover: none) { .block-comment-trigger { opacity: 1 } }`)
+— 87 always-visible buttons flooded the article on mobile.
+
+### Decisions (interview with the user; "参考知乎")
+
+- **Blocks with comments** (`[data-comment-count]`) always show their count
+  chip — it is the entry point into the existing discussion.
+- **Blocks without comments** show no affordance until they become the touch
+  "focus" block; touching a paragraph pins it (`.has-focus`), and the chip
+  appears so the reader can tap to open an empty composer.
+- **Touch focus tracking** in ParagraphComments: `touchstart` pins the block
+  under the finger; `touchmove` re-pins at most every 100 ms (chip follows a
+  slow scroll without jittering). The focus lingers after the finger lifts
+  until a new touch pins another block. Listeners are bound unconditionally
+  (desktop mice never fire touch events, so no `matchMedia` gate needed).
+- CSS scoped to `@media (hover: none)`; desktop hover behaviour unchanged.
+
+### Consequence
+
+- Mobile shows at most one affordance (the focused block) plus count chips on
+  blocks that already have comments — no more flooded article.
+- Desktop hover interactions are untouched.
+
+## Update 2026-09-07: Count chip occludes paragraph text — moved to text-flow end
+
+### Context
+
+The always-visible count chip on `[data-comment-count]` blocks was anchored to
+the block's top-right corner (`right: 0.5rem; top: 0.5rem` in `@media
+(hover: none)`). On a long paragraph whose first line runs to the container's
+right edge, the chip sat on top of that text and occluded ~5–6 characters
+(post-1838 example: 52×26 px chip over the first line's right end).
+
+### Research (web references)
+
+Surveyed how content platforms anchor a "this text has discussion" affordance:
+Zhihu 划线评论, WeChat 公众号 划线/划线评论, Feishu Help Center, Yuque, and
+two independent blog implementations. **None anchor a persistent chip inside
+the block's top-right corner over the text.** They use either (a) inline
+text-level markers (underline + end-of-sentence icon that flows with the text)
+or (b) markers in a gutter/sidebar outside the text column. In-block corner
+floating is a documented failure mode (occludes text; overlapping controls in
+nested structures).
+
+### Decisions (interview with the user)
+
+- **Single-chip, text-flow-end placement for CoreParagraph** (chosen over a
+  dual-chip design and over CSS-only repositioning): the chip is rendered as
+  an inline tail *inside* the paragraph's text flow. On touch it settles at the
+  end of the last text line; on desktop it is pulled back out of flow with
+  `position: absolute` to the host's outer top-right, preserving the old hover
+  behaviour.
+- **React structure**: content is wrapped in a `<span dangerouslySetInnerHTML>`
+  and the chip follows as a sibling inside the `<p>`. React forbids children
+  next to `dangerouslySetInnerHTML` on one element, hence the span. Content is
+  phrasing-only in practice (verified over 275 paragraphs across 7 posts — all
+  children were inline; the only `wrappedInP` cases were empty paragraphs).
+  WPGraphQL returns raw `post_content` without kses normalisation, so the span
+  wrap relies on the editor/paste pipeline keeping paragraph content inline —
+  imports/migrations can still produce block-level content (Gutenberg #48232).
+  The 2 `wrappedInP` empty-paragraph cases keep the old div path (no tail).
+- **Scope correction** (Q5): only CoreParagraph gets the inline tail. CoreQuote/
+  CoreList/CoreCode etc. render their content via `dangerouslySetInnerHTML`
+  over an opaque HTML string with no safe React insertion point, so they keep
+  the wrapper-level overlay chip. This narrows the fix to the leaf block where
+  the occlusion was reported.
+- **Nested suppression stays pure CSS**: a paragraph inside a quote is its own
+  host; when the quote is hovered the outer overlay chip is suppressed by
+  `:has(.block-comment-host:hover)`, and when the inner paragraph is hovered
+  its inline chip shows while the quote's overlay chip is hidden. Verified on
+  real nested DOM (10 nested hosts in post-1838).
+
+### Trade-off (measured)
+
+An inline chip always occupies flow space even at `opacity: 0`; `display:none`
+would lose the in-flow end-of-line position and cause layout jump on focus.
+Measured over 53 inline-tail paragraphs (offsetHeight A/B, chip hidden vs
+shown): only 3 paragraphs change height (by one line, 31–32 px) — those whose
+last line happens to be full enough that the chip forces a wrap. The commented
+paragraph itself measured zero change. Desktop is unaffected (chip is
+`absolute`, out of flow).
+
+### Consequence
+
+- Touch: the count chip sits at the end of the paragraph's last line, never
+  over text. Desktop hover behaviour and position are unchanged.
+- Article typography is preserved except rare one-line pushes on full last
+  lines (accepted; ~6% of paragraphs, never on the commented one in tests).
+- The chip remains clickable via the existing document-level delegation (moved
+  element is still matched by `closest('.block-comment-trigger')`).
+
+### Follow-up 2026-09-07: container blocks (quote/table/code) get a block-level marker
+
+The inline-tail fix only fits leaf text blocks whose content is phrasing-safe.
+Container blocks (CoreQuote/CoreList/CoreTable/CoreCode/CoreHtml/CorePreformatted)
+render raw block-level HTML strings via `dangerouslySetInnerHTML` — there is no
+safe React insertion point inside their text, and wrapping block content in a
+`<span>` would corrupt the HTML. A second variant handles them:
+
+- **`block-comment-host--block-tail`**: the chip is rendered as a wrapper
+  sibling **after** the container content. On touch it becomes `position:
+  static` (a block-level marker below the quote/table/code, `margin-top:
+  0.5rem`); on desktop it stays `position: absolute` at the host's outer
+  top-right via `.block-comment-host { position: relative }` — DOM order is
+  irrelevant for out-of-flow elements, so the moved node does not change the
+  desktop hover affordance.
+- Verified on the one real commented container in post-1838 (an Alert quote):
+  touch chip sits below the container with zero text overlap; desktop hover
+  still shows it at the outer top-right; `:has()` nested suppression (outer
+  chip hidden while an inner paragraph host is hovered) is preserved.
+- CoreListItem keeps the inline span-host overlay (list items are short;
+  no block marker inside a `<li>`).
+
+### Follow-up 2026-09-07: whole-block hosts return to top-right + highlight frame
+
+User review of the below-container block marker: for whole-block comments
+(code/table/quote) a chip below the container reads worse than the top-right
+overlay. Final shape:
+
+- **Inline-tail stays** for CoreParagraph (end of last text line, all devices).
+- **`block-comment-host--block`** (quote/table/code/html/pre): the chip is an
+  absolute overlay at the host's top-right again — where it reads as "this
+  entire container".
+- **Highlight frame**: whenever the chip shows (host `:hover` on desktop;
+  `[data-comment-count]` / `.has-focus` / `:focus-within` on touch) the host is
+  framed by a `::before` box (`inset: -5px`, 1.5 px primary border, radius 8 px).
+  The pseudo-element is used instead of `outline` because outline cannot be
+  transitioned — the frame fades in/out over 0.18 s in sync with the chip,
+  so the user sees the comment targets the whole block.
+- **Nested suppression covers the frame**: when any inner host is showing its
+  affordance (hover / count chip / focus), the outer block's chip AND frame
+  both stand down — only the innermost comment target is indicated.
+- CoreParagraph (inline-tail) paragraphs never get the frame.
+
+### Follow-up 2026-09-07: image blocks + list-item line-end + hover-gap fix
+
+- **CoreImage is now commentable** as a whole-block host (--block): chip at the
+  top-right + highlight frame, same as quote/table/code. CoreImage itself
+  needed no change — the wrapper carries the anchor/chip.
+- **CoreListItem joins the inline-tail path**: its chip renders inside the
+  `<li>` right after the item text (before any nested list), so list items
+  show the affordance at the end of the line like paragraphs do, instead of
+  the old right-side overlay.
+- **Hover-gap fix (desktop)**: the whole-block chip floats outside the host
+  (`right: -2.25rem`), leaving a ~10 px dead zone between the host edge and
+  the chip. Moving the mouse across it dropped `:hover` and dismissed the
+  affordance mid-flight. Two combined mitigations:
+  1. **Delayed hide** — the chip's exit transition carries a 0.25 s delay
+     (`transition: opacity .18s ease .25s` in the hidden state); showing stays
+     instant (the shown-state rules override with a delay-less transition).
+     Measured: chip stays fully visible ~280 ms after the trigger is removed,
+     then fades over 180 ms.
+  2. **Hover bridge** — a transparent `::before` hit-area on the chip extends
+     `1rem` leftward from the chip's left edge across the gap. The chip is a
+     DOM child of the host, so while the pointer is over the bridge the host
+     stays `:hover` and the affordance cannot dismiss. Verified by walking a
+     mouse path host→chip: opacity holds at 1 across the former dead zone.
+
+### Follow-up 2026-09-07: whole-block hosts nested in columns lost their frame
+
+Blocks nested in CoreColumns render through `WordPressBlocks noWrapper=true`,
+which routed every commentable block into the light `span` host branch —
+designed for CoreListItem. Whole-block types (quote/table/code/image) nested
+in columns therefore became `span.block-comment-host--inline` overlay hosts
+with no highlight frame. Fixed by branching the `noWrapper && commentable`
+path on intent:
+
+- Inline-tail types (CoreParagraph / CoreListItem) keep the `span` inline host.
+- Whole-block types get a `div.block-comment-host--block` host even when
+  nested, restoring the top-right chip and the `::before` frame. Verified:
+  columns-hosted tables/images now show both chip and outline on the same
+  triggers as top-level blocks.
+
+### Follow-up 2026-09-07: line-end chip must not wrap to its own line
+
+A text-flow inline chip wraps to its own line when the paragraph's text fills
+the line — the remaining gap is smaller than the chip. A **zero-width anchor**
+fixes it: the chip is wrapped in an inline-block span with `width: 0` and
+`overflow: visible`. The line box measures the anchor as zero wide, so a full
+line never pushes the chip down; the chip paints just right of the anchor
+(text end) and overflows the container by a few px. Measured: an 18-char
+full-width line keeps the anchored chip on the line (chip x at line end,
+overflow ~8 px) where the unanchored chip wrapped to the next line.
+
+The inline-tail chip was also redesigned as a **compact single SVG** — a
+rounded-square bubble (`message-square` path) with the count rendered as SVG
+`<text>` inside it (font-size adapts: 1 digit 9, 2 digits 7.5, 3+ digits 6.5).
+At 15×15 px it is ~⅓ the old 52 px pill width, so the anchored overflow is
+tiny and mobile `body { overflow-x: clip }` never cuts it. The transparent
+icon (no border/bg) sits at 0.55 opacity at rest, full `--primary` when shown
+(host hover / count / focus). Whole-block and list overlay chips keep the pill
+shape with the `span.block-comment-count`.
+
+
+
+### Update 2026-09-08: unify chip UI, focus-gated frame, sub-reply popup, spacing
+
+Three fixes after on-site testing (post-1846 demo):
+
+1. **One SVG bubble for both entry points.** The whole-block overlay chip still
+   used the old pill (`border/bg` + a `span.block-comment-count`); the inline
+   chip was a separate compact SVG. Both now call the same `commentBubble()`
+   builder: a `message-square` path whose **right side only** widens with digit
+   count (24 → 24+5·(n−1) viewBox) while the left edge, bottom run and tail
+   stay fixed — widening the whole path naive-deformed it into a trapezoid.
+   Digit sits at `x = width/2`, `y = 10.5`, `dominant-baseline: central`;
+   measured dead-centre with 8–11 units of right padding at 1/2/3 digits, so
+   counts never overflow the bubble. The old `span.block-comment-count` HTML
+   and its pill CSS were deleted.
+
+2. **Highlight frame only on interaction.** The `--block ::before` frame was
+   shown for `[data-comment-count]` hosts permanently; now it lights only on
+   `:hover` / `.has-focus` / `:focus-within`. Commented blocks rest showing
+   just their chip.
+
+3. **Paragraph-panel sub-reply opens the thread popup.** ChatBubble's `↳ N`
+   child-count chip was wired to `startReply` (compose a reply) instead of
+   showing the child thread. The panel now opens the shared `ReplyPopupModal`
+   (same behaviour as the footer section); `onStartReply` (the footer reply
+   button) still composes in place. Edit-scope coordination: the modal requests
+   edits with a `popup` scope but they resolve to `panel`.
+
+4. **Quoted-paragraph spacing.** Two paragraphs inside a quote measured a 32 px
+   gap — the global `.wp-block-paragraph` bottom margin (1.25rem) stacked on
+   the Alert grid gap and the item's own 8 px top margin. Quote paragraphs now
+   use `margin: 0.5rem 0` → 20 px paragraph gap with balanced container padding.
+
+**Deferred (architecture debt):** inline-tail leaf blocks (paragraph / list
+item) nested in a container are currently wrapped in a `<span>` host — invalid
+HTML (`span > p`, `span > li`, and `ul > span > li` break list-item CSS).
+Evaluated options; the clean end state is **hybrid self-host**: inline-tail
+anchors (data-block-id, host class, `.has-focus`) live on the `<p>`/`<li>`
+themselves, while whole-block types keep their `div` host (their raw-HTML leaf
+elements cannot hold a React chip child and need a positioned container for the
+frame/absolute chip). To be done as its own change; see BlockRenderer's
+`noWrapper && commentable && useInlineTail` branch.
+
+### Design 2026-09-08 (rev B): hybrid self-host + generic end-adornment slot
+
+Decision (final, supersedes the provisional self-host direction in the Deferred
+note above): implement hybrid self-host with a GENERIC leaf-component contract,
+not a comment-specific prop. Two requirements drove the choice:
+
+1. The leaf components (CoreParagraph, CoreListItem) must NOT grow comment
+   vocabulary — comment/favorite/agreement features all want a trailing
+   affordance on the same blocks, so the slot is a general mechanism, not a
+   comment one.
+2. HTML validity still forces the anchor onto the block's own element.
+
+So the change is split into a generic rendering contract (this ADR) and the
+comment feature that consumes it (all the previous Update sections).
+
+#### Generic contract (block leaf components)
+
+- Rename the `commentTail` prop to **`endAdornment`** (types.ts). It is "one or
+  more trailing controls rendered at the end of the block's text flow". The
+  comment bubble becomes the FIRST consumer; paragraph favorite + agreement
+  (like) controls are planned consumers — they mount into the same slot without
+  touching leaf components.
+- Leaf components adopt one rule: they merge an incoming `className` and
+  spread a **`rootProps`** passthrough onto their root element (p/li/div).
+  Channel split: **host classes travel the existing `className` channel**
+  (BlockRenderer appends `block-comment-host --inline-tail` to the class list
+  it already passes every block); **`rootProps` carries only `data-*` state
+  markers** (`data-block-id`, `data-comment-count`, future feature markers).
+  Keeping host classes in `className` avoids a second class-merge path in every
+  leaf; keeping `rootProps` data-only makes it type-safe and grep-able. This is
+  the exact mechanism that lets BlockRenderer stay the decision centre while
+  the anchor physically lands on the block element.
+
+```ts
+// types.ts (shape)
+interface BlockRendererProps {
+  block: SupportedBlock;
+  className?: string;
+  children?: React.ReactNode;
+  noWrapper?: boolean;
+  dataBlockId?: string;
+  commentsByBlock?: Record<string, number>;
+  onCommentClick?: (clientId: string) => void;
+  /** Generic trailing-control slot — renders after the block's own text.
+   *  Comment bubble today; paragraph favorite / agreement controls later. */
+  endAdornment?: React.ReactNode;
+  /** DOM data-contract for the root element: block-interaction state markers
+   *  (data-block-id, data-comment-count today; favorite/agreement later).
+   *  Leaf spreads onto its own root; BlockRenderer decides the values. */
+  rootProps?: {
+    "data-block-id"?: string;
+    "data-comment-count"?: string;
+  };
+}
+```
+
+- This keeps ALL comment logic in BlockRenderer (the decision centre, 27
+  references, oracle 2026-09-07): it computes commentability, host classes,
+  wrapper attrs, and passes them via the generic `rootProps`/`endAdornment`
+  channels. Leaves never name a comment concept.
+
+#### Current DOM and the three invalid shapes
+
+- Top-level paragraph: `div.wp-block-wrapper.my-8.block-comment-host
+  --inline-tail[data-block-id] > p` — valid, visually redundant wrapper.
+- Nested paragraph (quote/columns inner): `span.block-comment-host--inline
+  [data-block-id] > p` — INVALID (`span` phrasing > `p` flow).
+- Nested list item: `ul > span[data-block-id] > li` (recurse) — INVALID
+  (`ul` direct child must be `li`); theme `ul > li` selectors break.
+- Whole-block (quote/table/code/html/pre): div host — valid, unchanged.
+
+#### Target DOM
+
+- Top-level paragraph: `div.wp-block-wrapper.my-8` (layout ONLY, as for every
+  non-comment block) `> p.wp-block-paragraph.block-comment-host--inline-tail
+  [data-block-id]` — `endAdornment` bubble inside the `<p>` flow.
+- Nested paragraph: plain `<p>` self-host, no wrapper.
+- List item (any depth): `<li class="block-comment-host--inline-tail"
+  [data-block-id]>` — `ul > li` restored.
+- Whole-block: unchanged div host.
+- `wrappedInP` paragraph (content pre-wrapped in `<p>` by WP): its early-return
+  `<div>` also receives `rootProps` (data-block-id + host classes) and the
+  `endAdornment`, restoring the currently-lost comment entry (pre-existing bug).
+
+#### Per-file change contract
+
+- **types.ts:** rename `commentTail` → `endAdornment`; add `rootProps`.
+- **BlockRenderer.tsx:** `noWrapper && commentable && useInlineTail` stops
+  wrapping — renders `<Component>` directly, handing it `endAdornment` plus
+  `rootProps` (data markers) and appending the host classes to `className`.
+  Top-level branch keeps the `my-8` layout wrapper but strips comment
+  classes/data from it, forwarding them to the leaf through the same two
+  channels. Whole-block branch untouched. `commentAffordance` wraps the bubble
+  in the zero-width `.block-comment-anchor` as today.
+- **CoreParagraph.tsx / CoreListItem.tsx:** render `endAdornment` after content
+  (rename only) and spread `rootProps` onto the root (merge className). No
+  comment vocabulary enters these files.
+- **global.scss:** one host shape per affordance. `.block-comment-host
+  --inline-tail > .block-comment-anchor` replaces the paragraph + list-item
+  selector pairs (`> .wp-block-paragraph >` and `.block-comment-host--inline >
+  li >`). Legacy absolute-overlay `.block-comment-host--inline` CSS block is
+  deleted (no DOM left for it). `:has(.block-comment-host:hover)` nested
+  suppression unchanged (self-hosted inner p is still a `.block-comment-host`).
+
+#### Impact matrix
+
+- SSR/hydration — HIGHEST RISK: wrapper removal changes DOM depth; SSR and
+  client hydrate must match. Verify whole-page hydration on quote/columns/list
+  pages.
+- Top-level vertical rhythm: `my-8` stays on layout wrapper → unchanged.
+- Snippet / scroll fidelity improve (anchor is now the exact p/li).
+- Whole-block & non-commentable paths: zero change.
+- List marker rendering shifts to correct `ul > li` — verify visually.
+- Rename `commentTail` → `endAdornment` touches 4 source files + this ADR
+  (grep-verified: types.ts, CoreParagraph, CoreListItem, BlockRenderer).
+
+#### Test checklist
+
+1. HTML validity: no `span>p`, `span>li`, `ul>span`; `[data-block-id]` ∈
+   {P, LI, DIV-whole-block}; ids unique; quote inner paragraphs each get their
+   own id beside the quote's.
+2. Top-level paragraph baseline: hover chip, rest state for commented blocks,
+   panel anchored at `p.getBoundingClientRect().bottom`, unchanged rhythm.
+3. Quote inner paragraph: hover quote shows quote chip/frame and suppresses
+   inner; hover inner paragraph lights only it; panel under inner p; rebind
+   snippet = pure paragraph text; 20 px paragraph gap preserved.
+4. List: `ul > li` structure, marker intact, outer vs nested li hover
+   suppression, chip hit area at line end.
+5. Whole-block smoke (unchanged path).
+6. Touch: `.has-focus` lands on the p/li under the finger; inner/outer
+   migration.
+7. `pnpm test` (67) + `pnpm build`; hydration-mismatch console scan.
+8. Optional: promote validity + focus checks into a persistent playwright
+   script (currently paragraph-comment regression is manual playwright only).
+
+#### Extension note (favorite / agreement features)
+
+`endAdornment` accepts multiple sibling controls: BlockRenderer (or a future
+adornment-composition layer) mounts `[<CommentChip/>, <FavoriteChip/>, <LikeChip/>]`
+into the single slot. Each control is an independent island/delegation target
+keyed by the block's `data-block-id`; no leaf component changes. A future
+feature adds: (a) a chip component, (b) its state marker in `rootProps`
+(`data-favorite-count`-style), (c) its click delegation in the article mount.
+The CSS host/anchor/frame machinery is shared as-is.

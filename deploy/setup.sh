@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Maltose deploy environment setup — interactive one-shot configurator (ADR-0033).
 #
-# Detects the distro, installs runtimes (Node/pnpm/pm2), creates the deploy
+# Detects the distro, installs runtimes (Node/Bun/pm2), creates the deploy
 # user + target dirs, installs the deploy scripts, generates an SSH key, and
 # prints the GitHub secrets/environment to configure. Run as a user with sudo.
 #
@@ -64,13 +64,13 @@ detect_pkg_mgr() {
   else echo "unknown"; fi
 }
 
-# ── 1. Install runtimes (Node 22 + pnpm + pm2 + rsync) ──────────────────────
+# ── 1. Install runtimes (Node 22 + Bun + pm2 + rsync) ───────────────────────
 install_runtime() {
   local pm="$1"
 
   # Check each dependency individually; report which are present/missing.
   local missing=()
-  for cmd in node pnpm pm2 rsync; do
+  for cmd in node bun pm2 rsync; do
     if command -v "$cmd" >/dev/null 2>&1; then
       ok "${cmd} present: $(command -v "$cmd")"
     else
@@ -80,7 +80,7 @@ install_runtime() {
   done
 
   if [ ${#missing[@]} -eq 0 ]; then
-    ok "All runtimes already installed: $(node -v), pnpm $(pnpm -v), pm2 $(pm2 -v 2>/dev/null | head -1)"
+    ok "All runtimes already installed: $(node -v), Bun $(bun -v), pm2 $(pm2 -v 2>/dev/null | head -1)"
     return 0
   fi
 
@@ -113,32 +113,42 @@ install_runtime() {
         ;;
       unknown)
         warn "Unsupported distro — please install manually:"
-        warn "  Node.js 22, pnpm, pm2, rsync"
-        warn "  (see https://nodejs.org and https://pnpm.io/installation)"
+        warn "  Node.js 22, Bun, pm2, rsync"
+        warn "  (see https://nodejs.org and https://bun.sh)"
         if ! yesno "Continue after manual install (skip dependency step)?"; then return 1; fi
         command -v node >/dev/null || die "node not found after manual install"
         ;;
     esac
   fi
 
-  # pnpm/pm2 via npm — only when node is present (distro packages don't ship them).
-  if ! command -v pnpm >/dev/null 2>&1 || ! command -v pm2 >/dev/null 2>&1; then
+  # Bun via its official installer; pm2 via npm (pm2 still runs on Node).
+  if ! command -v bun >/dev/null 2>&1; then
+    if yesno "Install Bun via the official installer (sudo symlink to /usr/local/bin)?"; then
+      curl -fsSL https://bun.sh/install | bash
+      sudo ln -sf "$HOME/.bun/bin/bun" /usr/local/bin/bun
+      export PATH="$HOME/.bun/bin:$PATH"
+      ok "Bun installed: $(bun -v)"
+    else
+      warn "Skipping Bun — ensure it is on PATH before deploying."
+    fi
+  fi
+  if ! command -v pm2 >/dev/null 2>&1; then
     if command -v node >/dev/null 2>&1; then
-      if yesno "Install pnpm + pm2 globally via npm (needs sudo)?"; then
-        command -v pnpm >/dev/null 2>&1 || { sudo npm install -g pnpm; ok "pnpm installed"; }
-        command -v pm2 >/dev/null 2>&1 || { sudo npm install -g pm2; ok "pm2 installed"; }
+      if yesno "Install pm2 globally via npm (needs sudo)?"; then
+        sudo npm install -g pm2
+        ok "pm2 installed"
       else
-        warn "Skipping pnpm/pm2 — ensure they exist before deploying."
+        warn "Skipping pm2 — ensure it exists before deploying."
       fi
     else
-      warn "node missing — cannot install pnpm/pm2 via npm yet."
+      warn "node missing — cannot install pm2 via npm yet."
     fi
   fi
 
-  if command -v node >/dev/null 2>&1 && command -v pnpm >/dev/null 2>&1 && command -v pm2 >/dev/null 2>&1 && command -v rsync >/dev/null 2>&1; then
-    ok "Runtime ready: $(node -v), pnpm $(pnpm -v), pm2 $(pm2 -v 2>/dev/null | head -1)"
+  if command -v node >/dev/null 2>&1 && command -v bun >/dev/null 2>&1 && command -v pm2 >/dev/null 2>&1 && command -v rsync >/dev/null 2>&1; then
+    ok "Runtime ready: $(node -v), Bun $(bun -v), pm2 $(pm2 -v 2>/dev/null | head -1)"
   else
-    warn "Runtime incomplete. Present: node=$(command -v node || echo no) pnpm=$(command -v pnpm || echo no) pm2=$(command -v pm2 || echo no) rsync=$(command -v rsync || echo no)"
+    warn "Runtime incomplete. Present: node=$(command -v node || echo no) bun=$(command -v bun || echo no) pm2=$(command -v pm2 || echo no) rsync=$(command -v rsync || echo no)"
     warn "Re-run setup after providing missing pieces."
   fi
 }

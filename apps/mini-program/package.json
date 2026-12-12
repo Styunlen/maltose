@@ -1,0 +1,35 @@
+{
+  "name": "@maltose/mini-program",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:mp-weixin": "uni -p mp-weixin",
+    "build:mp-weixin": "uni build -p mp-weixin",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-5030420261029002",
+    "@dcloudio/uni-components": "3.0.0-5030420261029002",
+    "@dcloudio/uni-mp-weixin": "3.0.0-5030420261029002",
+    "@maltose/core": "workspace:*",
+    "nanostores": "^1.5.5",
+    "vue": "^3.4.21",
+    "uview-plus": "3.8.138",
+    "@maltose/blocks": "workspace:*",
+    "highlight.js": "^11.11.1",
+    "marked": "^18.0.7",
+    "xss": "^1.0.17",
+    "cssfilter": "0.0.10"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "^3.4.8",
+    "@dcloudio/uni-cli-shared": "3.0.0-5030420261029002",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030420261029002",
+    "@vue/runtime-core": "^3.4.21",
+    "typescript": "^5.9.2",
+    "vite": "5.2.8",
+    "vue-tsc": "^3.4.0",
+    "sass": "1.63.2"
+  }
+}

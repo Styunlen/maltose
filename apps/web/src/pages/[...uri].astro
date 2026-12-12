@@ -91,7 +91,7 @@ const documentSlots = isSingular
   ? await getDocumentSlots(Number(node?.databaseId) || 0, node?.modified)
   : null;
 const frontendHead =
-  styleResolution.mode === "wordpressHead"
+  styleResolution.mode === "wordpressHead" && node
     ? await getFrontendHeadByUri(rawUri, node?.modified)
     : null;
 const styleMode = frontendHead ? "wordpressHead" : "assetBridge";

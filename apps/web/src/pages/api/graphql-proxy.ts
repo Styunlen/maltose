@@ -1,4 +1,4 @@
-import type { APIRoute } from "astro";
+import type { APIContext, APIRoute } from "astro";
 import { createHash } from "node:crypto";
 import { RateLimiterMemory, RateLimiterRedis } from "rate-limiter-flexible";
 import { connectRedisIfConfigured } from "@lib/auth/redis";
@@ -159,7 +159,26 @@ function getViewKey(clientAddress: string, variables: any): string {
     .slice(0, 32);
 }
 
-export const POST: APIRoute = async ({ request, clientAddress }) => {
+function getSafeClientAddress(context: APIContext): string {
+  try {
+    const value = context.clientAddress;
+    return typeof value === "string" ? value : "";
+  } catch {
+    // The Node adapter can reject clientAddress for internal loopback calls.
+    return "";
+  }
+}
+
+export const POST: APIRoute = async (context) => {
+  const { request } = context;
+  let clientAddress = getSafeClientAddress(context);
+  if (!clientAddress) {
+    clientAddress =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      "";
+  }
+
   try {
     const body = await request.json();
     const { query, variables } = body;

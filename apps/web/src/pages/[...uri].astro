@@ -5,6 +5,13 @@ import Archive from "@/components/wp-templates/Archive.astro";
 import Single from "@/components/wp-templates/Single.astro";
 import { getNodeByURI, getAllUris } from "@api/api";
 import { logger } from "@/lib/logger";
+import {
+  getInlineBlockStyles,
+  getInlinePostCss,
+  getPostAssets,
+} from "@/lib/block-assets";
+import { getDocumentSlots, getFrontendHeadByUri } from "@/lib/document-slots";
+import { resolveStyleMode } from "@/lib/style-mode";
 
 const rawUri = `/${Astro.params.uri}`;
 // 路径式分页：/archives/xxx/page/2 → uri=/archives/xxx, page=2
@@ -74,6 +81,35 @@ function resolveContentTemplate(node) {
 
 const Template = resolveContentTemplate(node);
 
+// Same inline strategy as the post-id route: block styles for this page plus
+// whatever WordPress itself would enqueue (plugins that bypass block.json).
+// In wordpressHead mode, WordPress' own head styles replace this bridge.
+const styleResolution = resolveStyleMode(Astro.url);
+const isSingular =
+  node?.__typename === "Post" || node?.__typename === "Page";
+const documentSlots = isSingular
+  ? await getDocumentSlots(Number(node?.databaseId) || 0, node?.modified)
+  : null;
+const frontendHead =
+  styleResolution.mode === "wordpressHead"
+    ? await getFrontendHeadByUri(rawUri, node?.modified)
+    : null;
+const styleMode = frontendHead ? "wordpressHead" : "assetBridge";
+const inlineBlockCss =
+  styleMode === "assetBridge" && Array.isArray(node?.editorBlocks)
+    ? await getInlineBlockStyles(node.editorBlocks)
+    : "";
+// Terms have their own IDs; only singular content has post assets.
+const postAssets = isSingular
+  ? await getPostAssets(Number(node?.databaseId) || 0, {
+      modified: node?.modified,
+      cacheVersion: documentSlots?.cacheVersion,
+    })
+  : await getPostAssets(0);
+const postAssetCss =
+  styleMode === "assetBridge" ? await getInlinePostCss(postAssets) : "";
+const inlineCss = [inlineBlockCss, postAssetCss].filter(Boolean).join("\n");
+
 // The WordPress test page (`MaltoseTestData`) exists only for pagination QA.
 // `wp_robots` only affects WP-native templates, so Astro must emit its own
 // robots meta for this route (ADR-0051).
@@ -123,13 +159,26 @@ if (node?.__typename === "Post" || node?.__typename === "Page") {
       title={node.title || node.name}
       description={node.excerpt}
       robots={isTestPage ? "noindex, nofollow" : undefined}
+      documentSlots={documentSlots}
+      styleMode={styleMode}
+      styleHeadTags={frontendHead?.head ?? null}
+      styleHeadPolicy={frontendHead?.headPolicy ?? null}
+      includeThemeStyles={styleResolution.includeThemeStyles}
     >
+      {styleMode === "wordpressHead" ? null : inlineCss ? (
+        <style slot="head" set:html={inlineCss} />
+      ) : (
+        <link slot="head" rel="stylesheet" href="/api/block-library" />
+      )}
       <Template
         node={node}
         page={currentPage}
         perPage={ARCHIVE_PER_PAGE}
         totalPosts={node?.count ?? 0}
         basePath={uri}
-      />    </MainLayout>
+        postAssets={postAssets}
+        documentSlots={documentSlots}
+      />
+    </MainLayout>
   )
 }

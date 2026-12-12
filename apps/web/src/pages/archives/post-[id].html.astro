@@ -6,7 +6,13 @@ import Single from "@/components/wp-templates/Single.astro";
 import { getNodeByURI, getAllUris } from "@api/api";
 import { getArticleBundle, layoutDataFromBundle } from "@/lib/article-bundle";
 import { logger } from "@/lib/logger";
-import { getInlineBlockStyles } from "@/lib/block-assets";
+import {
+  getInlineBlockStyles,
+  getInlinePostCss,
+  getPostAssets,
+} from "@/lib/block-assets";
+import { getDocumentSlots, getFrontendHead } from "@/lib/document-slots";
+import { resolveStyleMode } from "@/lib/style-mode";
 
 const uri = Astro.url.pathname ?? `/archives/post-${Astro.params.id}.html`;
 const parsedPostId = Number(Astro.params.id);
@@ -82,11 +88,30 @@ function resolveContentTemplate(node) {
 
 const Template = resolveContentTemplate(node);
 
-// Same strategy as WordPress' `wp_maybe_inline_styles()`: ship only the block
-// styles this post uses, inlined, instead of one 140 KB global stylesheet.
-const inlineBlockCss = await getInlineBlockStyles(
-  Array.isArray(node?.editorBlocks) ? node.editorBlocks : [],
+// CSS delivery: wordpressHead by default, asset bridge as rollback or
+// fallback when head capture fails (ADR-0067).
+const styleResolution = resolveStyleMode(Astro.url);
+const documentSlots = await getDocumentSlots(
+  Number(node?.databaseId) || 0,
+  node?.modified,
 );
+const frontendHead =
+  styleResolution.mode === "wordpressHead" &&
+  (node?.__typename === "Post" || node?.__typename === "Page")
+    ? await getFrontendHead(Number(node?.databaseId) || 0, node?.modified)
+    : null;
+const styleMode = frontendHead ? "wordpressHead" : "assetBridge";
+const inlineBlockCss =
+  styleMode === "assetBridge" && Array.isArray(node?.editorBlocks)
+    ? await getInlineBlockStyles(node.editorBlocks)
+    : "";
+const postAssets = await getPostAssets(Number(node?.databaseId) || 0, {
+  modified: node?.modified,
+  cacheVersion: documentSlots?.cacheVersion,
+});
+const postAssetCss =
+  styleMode === "assetBridge" ? await getInlinePostCss(postAssets) : "";
+const inlineCss = [inlineBlockCss, postAssetCss].filter(Boolean).join("\n");
 ---
 
 {
@@ -111,13 +136,26 @@ const inlineBlockCss = await getInlineBlockStyles(
       <p>the requested content could not be found.</p>
     </MainLayout>
   ) : (
-    <MainLayout title={node.title || node.name} description={node.excerpt}>
-      {inlineBlockCss ? (
-        <style slot="head" set:html={inlineBlockCss} />
+    <MainLayout
+      title={node.title || node.name}
+      description={node.excerpt}
+      documentSlots={documentSlots}
+      styleMode={styleMode}
+      styleHeadTags={frontendHead?.head ?? null}
+      styleHeadPolicy={frontendHead?.headPolicy ?? null}
+      includeThemeStyles={styleResolution.includeThemeStyles}
+    >
+      {styleMode === "wordpressHead" ? null : inlineCss ? (
+        <style slot="head" set:html={inlineCss} />
       ) : (
         <link slot="head" rel="stylesheet" href="/api/block-library" />
       )}
-      <Template node={node} articleBundle={articleBundle} />
+      <Template
+        node={node}
+        articleBundle={articleBundle}
+        postAssets={postAssets}
+        documentSlots={documentSlots}
+      />
     </MainLayout>
   )
 }

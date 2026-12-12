@@ -5,13 +5,22 @@
 WordPress 为区块注册的静态文件（CSS/JS），来源是 `block.json` 的 `style` /
 `viewScript`，或 `wp_enqueue_block_style()` / `wp_register_block_style()`。
 
-> **译法约定**：中文统一译作「**资源**」，不译「资产」。
-> 「资产」在中文语境指财务资产；静态文件的标准译法是「静态资源」，
-> 所以「asset bridge」译作「**资源桥接**」，不译「资产桥」。
+> **译法约定**：`asset` 指静态文件时，中文统一译作「**资源**」。
+> 中文里「资产」属于财务语义，不用于技术资源；因此
+> `block asset bridge` 的中文名是「**区块资源桥接**」（简称「资源桥接」）。
+
+## CSS 投递模式（styleMode）
+
+- **wordpressHead（默认）**：前台 `wp_head()` 捕获，按 WordPress 原序注入
+  core/plugin `<style>` 与 stylesheet link。主题样式默认排除
+  （`includeThemeStyles=false`）；JS 仍由 `post-assets` 投递，`wp_head` 里的
+  重复脚本会被丢弃。
+- **assetBridge（回滚/降级）**：按块内联 + 文章/插件 CSS 拼接；
+  `MALTOSE_STYLE_MODE=assetBridge` 可切回，head 捕获失败时也会自动回退。
 
 ## 区块资源桥接（block asset bridge）
 
-本项目解析并投递区块样式的桥接层，包含三段：
+`assetBridge` 模式下解析并投递区块样式的桥接层，包含三段：
 
 1. `GET /wp-json/maltose/v1/block-assets?names=…`：把块名解析成 WP 注册的
    样式句柄，再解析成真实 URL（依赖递归展开）。
@@ -29,9 +38,10 @@ WP 核心的区块样式句柄。开启
 
 ## 按块内联（per-block inline styles）
 
-等价于 `wp_maybe_inline_styles()`：只把当前文章实际用到的块样式内联进
+`assetBridge` 模式下的等价实现：只把当前文章实际用到的块样式内联进
 `<style slot="head">`，避免全量 140 KB 样式表。缓存键为
-`${wpVersion}|${sortedBlockNames}`；WP 升级会自然失效。
+`cacheVersion|sortedBlockNames`；`cacheVersion` 是不透明 HMAC，WP/主题/插件
+或策略变化都会失效。
 
 ## 对齐（alignwide / alignfull）
 

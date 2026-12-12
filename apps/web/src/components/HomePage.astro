@@ -17,6 +17,8 @@ import {
 import { logger } from "@/lib/logger";
 import { getHomeBundle } from "@/lib/home-bundle";
 import { layoutDataFromBundle } from "@/lib/article-bundle";
+import { getFrontendHeadByUri } from "@/lib/document-slots";
+import { resolveStyleMode } from "@/lib/style-mode";
 
 interface Props {
   currentPage: number;
@@ -103,6 +105,13 @@ const totalPages = Math.max(1, Math.ceil(total / perPage));
 
 // Homepage contains live view counts, so it must not be cached by proxies.
 Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
+
+const styleResolution = resolveStyleMode(Astro.url);
+const frontendHead =
+  styleResolution.mode === "wordpressHead"
+    ? await getFrontendHeadByUri(Astro.url.pathname)
+    : null;
+const styleMode = frontendHead ? "wordpressHead" : "assetBridge";
 ---
 
 {
@@ -113,6 +122,10 @@ Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
       title={Astro.props.title ?? "Home Page"}
       sidebarData={sidebarData}
       sidebarStartsAfterIntro={currentPage === 1}
+      styleMode={styleMode}
+      styleHeadTags={frontendHead?.head ?? null}
+      styleHeadPolicy={frontendHead?.headPolicy ?? null}
+      includeThemeStyles={styleResolution.includeThemeStyles}
     >
       {currentPage === 1 && <Hero slot="before-shell" />}
       <div class="home-page">

@@ -8,6 +8,35 @@
 
 defined('ABSPATH') || exit;
 
+/**
+ * Theme setup. The public front end is rendered by Astro; this theme only
+ * needs the standard WordPress features used by the headless backend.
+ */
+add_action('after_setup_theme', static function (): void {
+    load_theme_textdomain('maltose', get_template_directory() . '/languages');
+
+    add_theme_support('title-tag');
+    add_theme_support('post-thumbnails');
+    add_theme_support('automatic-feed-links');
+    add_theme_support('html5', [
+        'search-form',
+        'comment-form',
+        'comment-list',
+        'gallery',
+        'caption',
+        'style',
+        'script',
+    ]);
+    add_theme_support('responsive-embeds');
+    add_theme_support('align-wide');
+    add_theme_support('wp-block-styles');
+
+    register_nav_menus([
+        'primary' => __('主菜单', 'maltose'),
+        'footer' => __('页脚菜单', 'maltose'),
+    ]);
+});
+
 $theme_dir = __DIR__;
 
 require_once $theme_dir . '/includes/class-signature-verifier.php';
@@ -22,6 +51,11 @@ require_once $theme_dir . '/includes/class-email-otp.php';
 require_once $theme_dir . '/includes/class-change-username.php';
 require_once $theme_dir . '/includes/class-data-registry.php';
 require_once $theme_dir . '/includes/class-block-reference.php';
+require_once $theme_dir . '/includes/class-version-token.php';
+require_once $theme_dir . '/includes/class-content-filters.php';
+require_once $theme_dir . '/includes/class-document-policy.php';
+require_once $theme_dir . '/includes/class-block-assets.php';
+require_once $theme_dir . '/includes/class-document-slots.php';
 require_once $theme_dir . '/includes/class-announcements.php';
 require_once $theme_dir . '/includes/class-site-config.php';
 require_once $theme_dir . '/includes/class-comment-history.php';
@@ -71,6 +105,11 @@ add_action('save_post', [MaltosePostViews::class, 'onSavePost']);
 add_action('switch_theme', [MaltoseAdminSettings::class, 'onSwitchTheme']);
 add_action('init', [MaltoseAdminApp::class, 'init']);
 add_action('rest_api_init', [MaltoseRestController::class, 'registerRoutes']);
+// Front-end asset capture (REST_REQUEST-free): ?maltose_post_assets=<id>
+add_action('template_redirect', [MaltoseBlockAssets::class, 'maybeServeFrontendAssets']);
+// Front-end head capture used by the default wordpressHead CSS mode: ?maltose_head=<id>
+add_action('template_redirect', [MaltoseDocumentSlots::class, 'maybeServeFrontendHead']);
+add_action('template_redirect', [MaltoseDocumentSlots::class, 'maybeServeFrontendHeadUri']);
 add_action('init', [MaltoseDataRegistry::class, 'init']);
 add_action('init', [MaltoseAnnouncements::class, 'init']);
 add_action('admin_init', [MaltoseSiteConfig::class, 'init']);

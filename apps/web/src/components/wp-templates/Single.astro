@@ -1,8 +1,18 @@
 ---
 import WordPressBlocks from "@components/WordPressBlocks";
-import { getBlockAssetsForBlocks } from "@/lib/block-assets";
+import {
+  buildScriptTags,
+  getBlockAssetsForBlocks,
+  getInlinePostCss,
+  getPostAssets,
+} from "@/lib/block-assets";
 import { gql } from "@apollo/client/core";
-const { node, articleBundle } = Astro.props;
+const {
+  node,
+  articleBundle,
+  postAssets: providedPostAssets,
+  documentSlots = null,
+} = Astro.props;
 import { LiquidButton } from "@components/animate-ui/buttons/liquid.tsx";
 import { formatPostDate } from "@maltose/core/time";
 import {
@@ -183,6 +193,30 @@ const pageBlocks = splitBlockPages(rootBlocks);
 // so the HTML fallback still looks right. Empty for the current content set
 // (all core), and a no-op when the theme endpoint is unavailable.
 const blockAssets = await getBlockAssetsForBlocks(pageBlocks.flat());
+// Enqueue-queue assets (plugin blocks that never declare block.json handles).
+const postAssets =
+  providedPostAssets ??
+  (await getPostAssets(Number(node?.databaseId) || 0, {
+    modified: node?.modified,
+    cacheVersion: documentSlots?.cacheVersion,
+  }));
+const blockScripts = [...blockAssets.scripts, ...postAssets.scripts];
+const shortcodesHtml = documentSlots?.shortcodesHtml ?? {};
+// Footer-localized configs (Kadence progress, NextGEN galleries) are not
+// attached to block.json handles; merge only handles the page already loads.
+const scriptHandles = new Set(blockScripts.map((asset) => asset.handle));
+const inlineSeen = new Set<string>();
+const inlineScripts = [
+  ...(postAssets.inlineScripts ?? []),
+  ...(documentSlots?.inlineScripts ?? []),
+]
+  .filter((inline) => scriptHandles.has(inline.handle))
+  .filter((inline) => {
+    const key = `${inline.handle}|${inline.position}|${inline.code}`;
+    if (inlineSeen.has(key)) return false;
+    inlineSeen.add(key);
+    return true;
+  });
 
 const hasPages = pageBlocks.length > 1;
 const totalPages = pageBlocks.length;
@@ -485,6 +519,7 @@ if (articleBundle) {
                   <WordPressBlocks
               blocks={blocks}
               commentsByBlock={commentsByBlock}
+              shortcodesHtml={shortcodesHtml}
               client:load
             />
                 </div>
@@ -494,6 +529,7 @@ if (articleBundle) {
             <WordPressBlocks
               blocks={rootBlocks || []}
               commentsByBlock={commentsByBlock}
+              shortcodesHtml={shortcodesHtml}
               client:load
             />
           )
@@ -501,6 +537,16 @@ if (articleBundle) {
 
         {hasPages && (
           <ArticlePagination totalPages={totalPages} client:load />
+        )}
+
+        {/* Plugin view scripts + WordPress inline config, in WP print order. */}
+        {blockScripts.length > 0 && (
+          <Fragment
+            set:html={buildScriptTags(
+              blockScripts,
+              inlineScripts,
+            )}
+          />
         )}
 
         {
@@ -706,6 +752,7 @@ if (articleBundle) {
                   <WordPressBlocks
               blocks={blocks}
               commentsByBlock={commentsByBlock}
+              shortcodesHtml={shortcodesHtml}
               client:load
             />
                 </div>
@@ -715,6 +762,7 @@ if (articleBundle) {
             <WordPressBlocks
               blocks={rootBlocks || []}
               commentsByBlock={commentsByBlock}
+              shortcodesHtml={shortcodesHtml}
               client:load
             />
           )
@@ -722,6 +770,14 @@ if (articleBundle) {
         {hasPages && (
           <ArticlePagination totalPages={totalPages} client:load />
         )} 
+        {blockScripts.length > 0 && (
+          <Fragment
+            set:html={buildScriptTags(
+              blockScripts,
+              inlineScripts,
+            )}
+          />
+        )}
         <ParagraphComments
           client:load
           comments={renderedComments}

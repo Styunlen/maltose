@@ -8,6 +8,13 @@ import LayoutShell from "./LayoutShell";
 import { getLayoutData } from "@api/api.ts";
 import { logger } from "@/lib/logger";
 import { SITE_NAME } from "@/lib/site-meta";
+import type { DocumentSlots } from "@/lib/document-slots";
+import {
+  astroShouldRender,
+  injectableHeadTags,
+  type HeadPolicy,
+  type HeadTag,
+} from "@/lib/head-merge";
 
 let primaryMenu: any = null;
 let generalSettings: any = { title: SITE_NAME, url: "", description: "" };
@@ -19,7 +26,18 @@ const {
   sidebarData = null,
   robots = null,
   sidebarStartsAfterIntro = false,
-} = Astro.props;
+  documentSlots = null,
+  styleMode = "wordpressHead",
+  styleHeadTags = null,
+  styleHeadPolicy = null,
+  includeThemeStyles = false,
+}: {
+  documentSlots?: DocumentSlots | null;
+  styleMode?: "assetBridge" | "wordpressHead";
+  styleHeadTags?: HeadTag[] | null;
+  styleHeadPolicy?: HeadPolicy | null;
+  includeThemeStyles?: boolean;
+} & Record<string, any> = Astro.props;
 
 try {
   // Site chrome is started by middleware (parallel with the page's own data)
@@ -39,15 +57,32 @@ try {
 }
 
 const pageTitle = `${title} | ${generalSettings.title}`;
+const bodyClass = (
+  (documentSlots?.document.bodyClasses ?? []) as string[]
+)
+  .filter(Boolean)
+  .join(" ");
+const headPolicy: HeadPolicy = styleHeadPolicy ??
+  documentSlots?.headPolicy ?? {
+    default: "plugin",
+    overrides: { "meta:robots": "astro" },
+  };
+const wpHeadTags = styleHeadTags ?? documentSlots?.document.head ?? [];
+const injectedHead = injectableHeadTags(wpHeadTags, headPolicy, {
+  styleMode,
+  includeThemeStyles,
+})
+  .map((tag) => tag.html)
+  .join("\n");
 ---
 
 <html lang="en">
   <head>
-    <!-- WordPress block styles for this page. Pages inline the per-block CSS
-         (mirrors wp_maybe_inline_styles) via this slot so it stays ahead of our
-         own CSS; anything that cannot inline a stylesheet falls back to the
-         global /api/block-library link. -->
+    <!-- assetBridge fallback only: route pages inline per-block CSS (mirrors
+         wp_maybe_inline_styles) through this slot. wordpressHead mode emits
+         WordPress' own head tags instead. -->
     <slot name="head" />
+    {injectedHead && <Fragment set:html={injectedHead} />}
     <!-- First-frame stability for the right sidebar (dev-only FOUC fix).
          Astro dev inlines component CSS as <style data-vite-dev-id> AFTER
          this head content, so on a streamed first paint the sidebar's
@@ -76,11 +111,19 @@ const pageTitle = `${title} | ${generalSettings.title}`;
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="generator" content={Astro.generator} />
-    <title>{`${title} | ${generalSettings.title}`}</title>
-    <meta name="description" content={description} />
-    {robots && <meta name="robots" content={robots} />}
+    {astroShouldRender("title", wpHeadTags, headPolicy) && (
+      <title>{`${title} | ${generalSettings.title}`}</title>
+    )}
+    {description && astroShouldRender("meta:description", wpHeadTags, headPolicy) && (
+      <meta name="description" content={description} />
+    )}
+    {robots && astroShouldRender("meta:robots", wpHeadTags, headPolicy) && (
+      <meta name="robots" content={robots} />
+    )}
     {/* canonical 去掉查询参数（如 ?page=N、?x=），分页页指向自身路径 */}
-    <link rel="canonical" href={Astro.url.origin + Astro.url.pathname} />
+    {astroShouldRender("canonical", wpHeadTags, headPolicy) && (
+      <link rel="canonical" href={Astro.url.origin + Astro.url.pathname} />
+    )}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -206,7 +249,10 @@ const pageTitle = `${title} | ${generalSettings.title}`;
     </script>
     <ClientRouter fallback="swap" />
   </head>
-  <body>
+  <body class={bodyClass || undefined}>
+    {documentSlots?.document.bodyOpenHtml && (
+      <Fragment set:html={documentSlots.document.bodyOpenHtml} />
+    )}
     {/* Launch Splash (ADR-0045): plain SSR element, mobile-only, removed after
         the first ClientRouter swap — never replayed on in-app navigation. */}
     <MobileSplash siteName={generalSettings.title} />

@@ -26,10 +26,49 @@ class MaltoseRestController {
             'permission_callback' => '__return_true',
             'callback'            => [self::class, 'listBlockTypes'],
         ]);
+        register_rest_route(self::NAMESPACE, '/post-assets', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => '__return_true',
+            'callback'            => [self::class, 'listPostAssets'],
+        ]);
         register_rest_route(self::NAMESPACE, '/block-assets', [
             'methods'             => WP_REST_Server::READABLE,
             'permission_callback' => '__return_true',
             'callback'            => [self::class, 'listBlockAssets'],
+        ]);
+        // Document shell slots (ADR-0067). Signed with the GraphQL secret;
+        // never public: the payload contains head/footer/nonce-bearing data.
+        register_rest_route(self::NAMESPACE, '/document-slots', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [MaltoseDocumentSlots::class, 'canRead'],
+            'callback'            => [MaltoseDocumentSlots::class, 'listForPost'],
+        ]);
+        // Admin-only raw version/plugin/filter inventory; public payloads only
+        // expose the opaque cacheVersion.
+        register_rest_route(self::NAMESPACE, '/admin/manifest', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'adminManifest'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/document-policy', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'getDocumentPolicy'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/document-policy', [
+            'methods'             => WP_REST_Server::EDITABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'updateDocumentPolicy'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/document-policy/rescan', [
+            'methods'             => WP_REST_Server::EDITABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'rescanDocumentPolicy'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/document-policy/purge-cache', [
+            'methods'             => WP_REST_Server::EDITABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'purgeDocumentCache'],
         ]);
         register_rest_route(self::NAMESPACE, '/settings', [
             'methods'             => WP_REST_Server::READABLE,
@@ -130,6 +169,32 @@ class MaltoseRestController {
 
     public static function canManage(): bool {
         return current_user_can('manage_options');
+    }
+
+    public static function adminManifest(): WP_REST_Response {
+        return rest_ensure_response(MaltoseDocumentPolicy::manifestPayload());
+    }
+
+    public static function getDocumentPolicy(): WP_REST_Response {
+        return rest_ensure_response(MaltoseDocumentPolicy::manifestPayload());
+    }
+
+    public static function updateDocumentPolicy(WP_REST_Request $request): WP_REST_Response {
+        $params = $request->get_json_params();
+        $input = is_array($params) && isset($params['policy']) && is_array($params['policy'])
+            ? $params['policy']
+            : (is_array($params) ? $params : []);
+        MaltoseDocumentPolicy::save($input);
+        return rest_ensure_response(MaltoseDocumentPolicy::manifestPayload());
+    }
+
+    public static function rescanDocumentPolicy(): WP_REST_Response {
+        return rest_ensure_response(MaltoseDocumentPolicy::manifestPayload());
+    }
+
+    public static function purgeDocumentCache(): WP_REST_Response {
+        MaltoseDocumentPolicy::purgeCaches();
+        return rest_ensure_response(MaltoseDocumentPolicy::manifestPayload());
     }
 
     /**
@@ -603,29 +668,29 @@ class MaltoseRestController {
         return rest_ensure_response(MaltoseTestData::cleanup());
     }
 
+    /**
+     * Assets WordPress would enqueue for one published post.
+     *
+     * GET /maltose/v1/post-assets?postId=1863
+     *
+     * Transport only: the render pipeline, front-end context, enqueue parsing
+     * and caching live in MaltoseBlockAssets (single implementation, reusable
+     * from GraphQL/CLI).
+     */
+    public static function listPostAssets(WP_REST_Request $request): WP_REST_Response {
+        $payload = MaltoseBlockAssets::assetsForPost(
+            (int) $request->get_param('postId'),
+        );
+
+        return null === $payload
+            ? new WP_REST_Response(['error' => 'post not found'], 404)
+            : rest_ensure_response($payload);
+    }
+
     /* ── Block registry (audit + asset bridge) ───────────────────────── */
 
-    /**
-     * Every registered block type (core + theme + plugins).
-     * `dynamic` mirrors WP_Block_Type::is_dynamic(): a render_callback exists,
-     * so the front-end must not expect saved innerHTML for it.
-     */
     public static function listBlockTypes(): WP_REST_Response {
-        $registry = WP_Block_Type_Registry::get_instance();
-        $out = [];
-        foreach ($registry->get_all_registered() as $name => $block) {
-            $out[] = [
-                'name'      => (string) $name,
-                'title'     => (string) ($block->title ?? $name),
-                'category'  => (string) ($block->category ?? ''),
-                'dynamic'   => is_callable($block->render_callback),
-                'apiVersion' => (int) ($block->api_version ?? 0),
-                'styles' => array_values(array_filter((array) ($block->style_handles ?? []))),
-                'scripts' => array_values(array_filter((array) ($block->view_script_handles ?? []))),
-            ];
-        }
-        usort($out, static fn($a, $b) => strcmp($a['name'], $b['name']));
-        return rest_ensure_response($out);
+        return rest_ensure_response(MaltoseBlockAssets::registeredBlockTypes());
     }
 
     /**
@@ -633,102 +698,14 @@ class MaltoseRestController {
      *
      * GET /maltose/v1/block-assets?names=core/verse,foo/bar
      * → { styles: [{ handle, src, version }], scripts: [{ handle, src, version }] }
-     *
-     * This is the piece that makes unknown plugin blocks look right: the
-     * plugin registers `style` in block.json, WP stores the handle, and we
-     * resolve it to a real URL without the plugin knowing we exist.
      */
     public static function listBlockAssets(WP_REST_Request $request): WP_REST_Response {
         $raw = (string) $request->get_param('names');
         $names = array_values(array_filter(array_map('trim', explode(',', $raw))));
-        $registry = WP_Block_Type_Registry::get_instance();
 
-        // Core styles are already handled by the front-end theme; only the
-        // per-block handles (usually plugin-provided) are resolved here.
-        // `includeGlobal=1` opts back in to `wp-block-library` (the front-end
-        // proxies it through its own same-origin CSS route).
-        $includeGlobal = (bool) $request->get_param('includeGlobal');
-        $styleHandles = [];
-        if ($includeGlobal) {
-            $styleHandles['wp-block-library'] = true;
-        }
-        $scriptHandles = [];
-        foreach ($names as $name) {
-            $block = $registry->get_registered($name);
-            if (!$block) {
-                continue;
-            }
-            foreach ((array) ($block->style_handles ?? []) as $handle) {
-                $styleHandles[(string) $handle] = true;
-            }
-            // Older plugins only set the deprecated `style` property.
-            foreach ((array) ($block->style ?? []) as $handle) {
-                $styleHandles[(string) $handle] = true;
-            }
-            foreach ((array) ($block->view_script_handles ?? []) as $handle) {
-                $scriptHandles[(string) $handle] = true;
-            }
-        }
-
-        return rest_ensure_response([
-            // Part of the cache contract: a WP upgrade changes block CSS in
-            // place, so clients key their caches on this version.
-            'wpVersion' => (string) get_bloginfo('version'),
-            'styles'  => self::resolveAssetHandles(array_keys($styleHandles), 'styles', $includeGlobal),
-            'scripts' => self::resolveAssetHandles(array_keys($scriptHandles), 'scripts'),
-        ]);
-    }
-
-    /**
-     * Walk a handle list (plus their deps) and resolve each to a URL.
-     * Unknown handles are skipped silently — a broken plugin must not break
-     * the response for the rest.
-     */
-    private static function resolveAssetHandles(array $handles, string $kind, bool $allowGlobal = false): array {
-        $registry = $kind === 'styles' ? wp_styles() : wp_scripts();
-        // Global WordPress assets assume a classic/block theme wrapper and would
-        // fight our own design (margins, alignwide widths, resets). Plugin
-        // block styles often list `wp-block-library` in their deps, so it has
-        // to be filtered here, not only at the top-level request.
-        $ignored = [
-            'wp-block-library',
-            'wp-block-library-theme',
-            'classic-theme-styles',
-            'global-styles',
-            'wp-block-directory',
-        ];
-        $seen = [];
-        $queue = $handles;
-        $out = [];
-        while ($queue) {
-            $handle = (string) array_shift($queue);
-            if ('' === $handle || isset($seen[$handle])) {
-                continue;
-            }
-            if (!$allowGlobal && in_array($handle, $ignored, true)) {
-                continue;
-            }
-            $seen[$handle] = true;
-            $item = $registry->query($handle, 'registered');
-            if (!$item) {
-                continue;
-            }
-            foreach ((array) ($item->deps ?? []) as $dep) {
-                $queue[] = (string) $dep;
-            }
-            $src = (string) ($item->src ?? '');
-            if ('' === $src) {
-                continue;
-            }
-            if (0 !== strpos($src, 'http://') && 0 !== strpos($src, 'https://')) {
-                $src = home_url('/' . ltrim($src, '/'));
-            }
-            $out[] = [
-                'handle'  => $handle,
-                'src'     => $src,
-                'version' => (string) ($item->ver ?? ''),
-            ];
-        }
-        return $out;
+        return rest_ensure_response(MaltoseBlockAssets::assetsForBlocks(
+            $names,
+            (bool) $request->get_param('includeGlobal'),
+        ));
     }
 }

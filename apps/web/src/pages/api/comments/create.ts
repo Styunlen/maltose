@@ -1,11 +1,13 @@
 import type { APIRoute } from "astro";
 import { getProxyUrl } from "@lib/graphql-proxy";
+import { resolveClientIp } from "@lib/client-address";
 import { sanitizeMarkdownSource } from "@lib/markdown";
 import { __internalLruCache } from "@api/api";
 import { logger } from "@/lib/logger";
 import { getRequestWpToken } from "@lib/auth/request-token";
 
-export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
+export const POST: APIRoute = async (context) => {
+  const { request, cookies } = context;
   try {
     const wpToken = getRequestWpToken(request, cookies);
     if (!wpToken) {
@@ -45,16 +47,12 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
     // Read the real browser UA from the incoming request instead of trusting
     // a client-supplied value. WordPress records this as the comment agent.
     const realUserAgent = request.headers.get("user-agent") || "";
-    // The client's real IP: the browser never sends X-Forwarded-For itself —
-    // Astro's clientAddress (resolved from the trusted proxy headers via
-    // security.allowedDomains) holds the real visitor IP. Fall back to the
-    // raw header only when clientAddress is unavailable (direct/local dev).
-    // This route forwards to the local proxy (getProxyUrl), which would
-    // otherwise see a loopback client and lose the real IP.
-    const realClientIp =
-      (clientAddress && clientAddress !== "::1" && clientAddress !== "127.0.0.1"
-        ? clientAddress
-        : "") || request.headers.get("x-forwarded-for") || "";
+    // The client's real IP: the browser never sends X-Forwarded-For itself.
+    // resolveClientIp prefers the trusted adapter value and only uses raw
+    // proxy headers as a fallback for internal/local requests. This route
+    // forwards to the local proxy (getProxyUrl), which would otherwise see a
+    // loopback client and lose the real IP.
+    const realClientIp = resolveClientIp(context);
 
     const fetchHeaders: Record<string, string> = {
       "Content-Type": "application/json",

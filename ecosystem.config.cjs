@@ -14,6 +14,7 @@
  * Pick the cache driver per app via the env block you uncomment.
  */
 const { execFileSync } = require("node:child_process");
+const path = require("node:path");
 
 // Resolve Bun to an absolute path in the deploy CLI environment (which sources
 // deploy/env.sh and therefore sees mise/nvm/etc). PM2 passes this absolute
@@ -32,22 +33,28 @@ module.exports = {
   apps: [
     {
       name: "maltose-production",
+      // Resolve `--env-file=.env` and the relative script path against the
+      // deploy directory, not the PM2 daemon's cwd.
+      cwd: __dirname,
       script: "./apps/web/dist/server/entry.mjs",
-      instances: process.env.PM2_INSTANCES || 2,
+      // The production host also runs WordPress, Authentik and MariaDB; one
+      // worker keeps memory headroom. Set PM2_INSTANCES=2 after a RAM upgrade.
+      instances: process.env.PM2_INSTANCES || 1,
       exec_mode: "cluster",
       autorestart: true,
       max_memory_restart: "1G",
       // Load the deploy-directory .env into the process at runtime (Node
-      // --env-file, path relative to pm_cwd = deploy dir). This makes every
-      // env var (APP_SECRET, AUTHENTIK_*, GRAPHQL_CACHE_*, …) runtime-mutable:
-      // edit .env on the server, `pm2 restart`, done — no rebuild.
+      // --env-file). Use an absolute path so PM2 cluster workers resolve it
+      // regardless of their cwd. This makes every env var (APP_SECRET,
+      // AUTHENTIK_*, GRAPHQL_CACHE_*, …) runtime-mutable: edit .env on the
+      // server, `pm2 restart`, done — no rebuild.
       //
       // Cache driver deliberately NOT pinned here (same rule as staging):
       // GRAPHQL_CACHE_DRIVER comes from the deploy-dir .env, and pinning it in
       // env: would shadow .env — Node's --env-file never overrides an
       // already-present variable. Set GRAPHQL_CACHE_DRIVER=lmdb (or redis) in
       // the server .env when a shared backend is wanted.
-      node_args: "--env-file=.env",
+      node_args: `--env-file=${path.join(__dirname, ".env")}`,
       env: {
         NODE_ENV: "production",
       },
@@ -58,6 +65,9 @@ module.exports = {
     },
     {
       name: "maltose-staging",
+      // Same cwd contract as production: .env and the script are relative to
+      // the deploy directory.
+      cwd: __dirname,
       script: "./apps/web/dist/server/entry.mjs",
       // Staging runs Astro SSR under Bun (Phase 4a). PM2 >= 7.1 supports Bun
       // in cluster mode; production intentionally stays on Node for rollback.
@@ -72,7 +82,7 @@ module.exports = {
       // deploy-directory .env file, loaded via node --env-file=.env. Do NOT pin
       // env vars here — an env: value would shadow .env (Node's --env-file
       // never overrides an already-present variable).
-      node_args: "--env-file=.env",
+      node_args: `--env-file=${path.join(__dirname, ".env")}`,
       env: {
         NODE_ENV: "production",
       },

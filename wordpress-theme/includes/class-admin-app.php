@@ -40,8 +40,8 @@ class MaltoseAdminApp {
             return;
         }
 
-        // Child-theme aware: argon_styunlen (child) holds the admin bundle, so
-        // use get_theme_file_* which resolves child first, then parent.
+        // Theme-agnostic: get_theme_file_* resolves the active theme's
+        // assets, so the bundle ships with this theme.
         $js  = get_theme_file_path(self::ASSET_DIR . '/admin.js');
         $css = get_theme_file_path(self::ASSET_DIR . '/admin.css');
 

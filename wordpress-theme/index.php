@@ -1,8 +1,28 @@
 <?php
 /**
- * 最小主题入口 — 此主题提供的是后端功能而非前端样式。
- * 如需自定义前端页面，请创建子主题。
+ * Minimal fallback template. The public front end is Astro; this template is
+ * used by WordPress previews or if the headless front end is unavailable.
  */
 get_header();
-echo '<p>' . esc_html__('此主题不提供前端页面，请使用子主题或搭配 Astro 前端使用。', 'astropress-bridge') . '</p>';
+
+if (have_posts()) {
+    while (have_posts()) {
+        the_post();
+        ?>
+        <main id="primary" class="site-main">
+            <article <?php post_class(); ?>>
+                <h1><?php the_title(); ?></h1>
+                <?php the_content(); ?>
+            </article>
+        </main>
+        <?php
+    }
+} else {
+    ?>
+    <main id="primary" class="site-main">
+        <p><?php esc_html_e('此主题只提供 WordPress 后端功能，前台由 Astro 提供。', 'maltose'); ?></p>
+    </main>
+    <?php
+}
+
 get_footer();

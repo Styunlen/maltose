@@ -9,6 +9,7 @@ import {
   MoonStar,
   Orbit,
   Settings,
+  ShieldCheck,
   Sun,
 } from "lucide-react";
 import { Toast } from "./components";
@@ -20,6 +21,7 @@ import { DataPage } from "./pages/DataPage";
 import { UninstallPage } from "./pages/UninstallPage";
 import { OrphansPage } from "./pages/OrphansPage";
 import { TestDataPage } from "./pages/TestDataPage";
+import { CompatibilityPage } from "./pages/CompatibilityPage";
 import { cn } from "@maltose/shared";
 
 const NAV_GROUPS = [
@@ -31,6 +33,7 @@ const NAV_GROUPS = [
   { id: "test-data", label: "测试数据", icon: FlaskConical },
   { id: "uninstall", label: "卸载向导", icon: Archive },
   { id: "orphans", label: "悬空评论", icon: Orbit },
+  { id: "compatibility", label: "兼容性", icon: ShieldCheck },
 ] as const;
 
 type NavId = (typeof NAV_GROUPS)[number]["id"];
@@ -140,6 +143,7 @@ export function App() {
           {active === "test-data" && <TestDataPage />}
         {active === "uninstall" && <UninstallPage />}
         {active === "orphans" && <OrphansPage />}
+        {active === "compatibility" && <CompatibilityPage />}
       </main>
       {toast && (
         <Toast

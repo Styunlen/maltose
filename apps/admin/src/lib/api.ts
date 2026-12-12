@@ -75,6 +75,57 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+
+export type HeadOwner = "plugin" | "astro";
+export type ContentFilterStatus = "supported" | "planned" | "unsupported" | "ignored" | "stale";
+
+export interface DocumentPolicy {
+  head: {
+    default: HeadOwner;
+    overrides: Record<string, HeadOwner>;
+  };
+  contentFilters: {
+    documentLevel: Record<
+      string,
+      { status: ContentFilterStatus; component?: string; issue?: string }
+    >;
+  };
+  cache: { ttl: number };
+  repoUrl: string;
+}
+
+export interface ContentFilterItem {
+  id: string;
+  callback: string;
+  source: {
+    type: "core" | "theme" | "plugin" | "unknown";
+    slug?: string;
+    name?: string;
+    version?: string;
+  };
+  priority: number;
+  acceptedArgs: number;
+  classification: "per_block" | "document_level" | "ignored";
+  status: ContentFilterStatus;
+  component: string | null;
+  issue: string | null;
+}
+
+export interface DocumentPolicyPayload {
+  versions: {
+    wp: string;
+    theme: { name: string; version: string };
+    plugins: { file: string; name: string; version: string }[];
+    pluginsHash: string;
+    cacheVersion: string;
+    policyVersion: number;
+    saltSource: string;
+  };
+  policy: DocumentPolicy;
+  contentFilters: ContentFilterItem[];
+  cache: { ttl: number; policyVersion: number };
+}
+
 export const adminApi = {
   getSettings: () =>
     request<{ options: MaltoseSettings; users: WpUser[] }>("/settings"),
@@ -171,6 +222,18 @@ export const adminApi = {
     request<MigrationResult>("/migrations/run", {
       method: "POST",
       body: JSON.stringify({ key }),
+    }),
+  documentPolicy: () => request<DocumentPolicyPayload>("/document-policy"),
+  saveDocumentPolicy: (policy: DocumentPolicy) =>
+    request<DocumentPolicyPayload>("/document-policy", {
+      method: "POST",
+      body: JSON.stringify({ policy }),
+    }),
+  rescanDocumentPolicy: () =>
+    request<DocumentPolicyPayload>("/document-policy/rescan", { method: "POST" }),
+  purgeDocumentCache: () =>
+    request<DocumentPolicyPayload>("/document-policy/purge-cache", {
+      method: "POST",
     }),
 };
 

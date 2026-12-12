@@ -36,13 +36,13 @@ async function resolveBlockLibraryUrl(): Promise<Resolved> {
   const base = wpBaseUrl();
   try {
     const res = await fetch(
-      `${base}/wp-json/maltose/v1/block-assets?includeGlobal=1`,
+      `${base}/wp-json/maltose/v1/block-assets?includeGlobal=1&_=${Date.now()}`,
       { signal: AbortSignal.timeout(3000) },
     );
     if (res.ok) {
       const data = (await res.json()) as {
         styles?: { handle?: string; src?: string }[];
-        wpVersion?: string;
+        cacheVersion?: string;
       };
       const entry = (data.styles ?? []).find(
         (style) => style.handle === "wp-block-library" && style.src,
@@ -54,7 +54,7 @@ async function resolveBlockLibraryUrl(): Promise<Resolved> {
         // sibling `style.min.css` — same WP version, same origin.
         return {
           url: entry.src.replace(/common\.min\.css$/, "style.min.css"),
-          version: data.wpVersion ?? "",
+          version: data.cacheVersion ?? "",
         };
       }
     }
@@ -73,7 +73,7 @@ function cssResponse(css: string, ok: boolean, version: string): Response {
     headers: {
       "Content-Type": "text/css; charset=utf-8",
       "Cache-Control": ok ? "public, max-age=43200" : "no-store",
-      "X-WP-Version": version || "unknown",
+      "X-Maltose-Cache-Version": version || "unknown",
     },
   });
 }

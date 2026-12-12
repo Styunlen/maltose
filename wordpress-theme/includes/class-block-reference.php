@@ -124,7 +124,12 @@ class MaltoseBlockReference {
         return $blocks;
     }
 
-    private static function stableClientId(array $block): string {
+    /** Reset the hash+sequence counter before a batch of stableClientId() calls. */
+    public static function resetStableClientIdSequence(): void {
+        self::$textSeq = [];
+    }
+
+    public static function stableClientId(array $block): string {
         // 持久化优先：post_content 里的 attrs.clientId（含我们保存钩子写入的 UUID）。
         if (!empty($block['attrs']['clientId'])) {
             return $block['attrs']['clientId'];

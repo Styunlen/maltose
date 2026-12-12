@@ -8,6 +8,8 @@ interface WordPressBlocksProps {
   noWrapper?: boolean;
   commentsByBlock?: Record<string, number>;
   onCommentClick?: (clientId: string) => void;
+  /** clientId → shortcode-rendered HTML for standalone shortcode blocks. */
+  shortcodesHtml?: Record<string, string>;
 }
 
 export default function WordPressBlocks({
@@ -16,6 +18,7 @@ export default function WordPressBlocks({
   noWrapper = false,
   commentsByBlock,
   onCommentClick,
+  shortcodesHtml,
 }: WordPressBlocksProps) {
   // console.log("Rendering WordPressBlocks with blocks:", blocks);
   if (!blocks || blocks.length === 0) {
@@ -34,6 +37,7 @@ export default function WordPressBlocks({
         dataBlockId={block.clientId}
         commentsByBlock={commentsByBlock}
         onCommentClick={onCommentClick}
+        shortcodesHtml={shortcodesHtml}
       />
     );
   });

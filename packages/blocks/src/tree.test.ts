@@ -20,6 +20,31 @@ describe("@maltose/blocks tree helpers", () => {
     expect(collectClientIds(roots)).toEqual(["a", "b"]);
   });
 
+  it("drops orphans whose parent was filtered out (no duplicate markup)", () => {
+    // Kadence accordion renders its panes in `renderedHtml`; `kadence/pane`
+    // itself is not registered server-side, so the pane's children arrive with
+    // a parentClientId that has no matching block.
+    const blocks = normalizeEditorBlocks([
+      {
+        clientId: "accordion",
+        type: "KadenceAccordion",
+        renderedHtml: "<div><p>pane child</p></div>",
+      },
+      {
+        clientId: "heading",
+        parentClientId: "missing-pane",
+        type: "KadenceAdvancedheading",
+        renderedHtml: "<p>pane child</p>",
+      },
+      { clientId: "paragraph", type: "CoreParagraph", renderedHtml: "<p>hi</p>" },
+    ]);
+    const roots = buildBlockTree(blocks);
+    expect(roots.map((block) => block.clientId)).toEqual([
+      "accordion",
+      "paragraph",
+    ]);
+  });
+
   it("splits pages at CoreNextpage", () => {
     const blocks = normalizeEditorBlocks([
       { clientId: "1", type: "CoreParagraph" },

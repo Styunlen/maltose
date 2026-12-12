@@ -51,12 +51,14 @@ export default function BlockRenderer({
   dataBlockId,
   commentsByBlock,
   onCommentClick,
-}: BlockRendererProps) {
+  shortcodesHtml,
+}: BlockRendererProps & { shortcodesHtml?: Record<string, string> }) {
   if (inVisibleBlockTypes.includes(block.type)) {
     return <></>;
   }
 
   const Component = blockRendererMap[block.type] || UnsupportedBlock;
+  const shortcodeHtml = shortcodesHtml?.[block.clientId];
 
   // Handle nested blocks
   let children: React.ReactNode = null;
@@ -67,6 +69,7 @@ export default function BlockRenderer({
         noWrapper={true}
         commentsByBlock={commentsByBlock}
         onCommentClick={onCommentClick}
+        shortcodesHtml={shortcodesHtml}
       />
     );
   }
@@ -205,6 +208,7 @@ export default function BlockRenderer({
     block,
     endAdornment: useInlineTail ? commentAffordance : undefined,
     rootProps,
+    fallbackHtml: shortcodeHtml,
   };
 
   if (noWrapper && commentable) {
@@ -239,6 +243,7 @@ export default function BlockRenderer({
           className={[className, "wp-block-no-wrapper", "my-2"]
             .filter(Boolean)
             .join(" ")}
+          fallbackHtml={shortcodeHtml}
         >
           {children}
         </Component>

@@ -5,8 +5,10 @@
 .wp-block-legacy {
   width: 100%;
   min-width: 0;
-  color: var(--foreground);
-  font-size: 1.02rem;
+  color: inherit;
+  // Match the WordPress front end (16px); the old 1.02rem made plugin blocks
+  // 0.32px larger than the reference rendering.
+  font-size: 1rem;
   line-height: 1.8;
 
   > :first-child {
@@ -18,7 +20,8 @@
   }
 
   figure {
-    margin: 1.5rem 0;
+    // WordPress/Argon reference: 48px above, 16px below.
+    margin: 3rem 0 1rem;
     max-width: 100%;
   }
 
@@ -55,7 +58,10 @@
   }
 
   p {
-    margin: 0.85rem 0;
+    // Reference paragraphs are flush at the top with a 16px bottom gap.
+    // Kadence's advanced headings are <p> too, so the old `.85rem 0` showed
+    // up as 13.6px on both sides.
+    margin: 0 0 1rem;
   }
 
   a {

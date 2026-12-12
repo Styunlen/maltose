@@ -41,6 +41,7 @@ interface RegisteredBlock {
   title?: string;
   category?: string;
   dynamic?: boolean;
+  scripts?: string[];
 }
 
 async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
@@ -126,6 +127,9 @@ async function main(): Promise<void> {
   const web = new Set(WEB_RENDERED_TYPES);
   const mini = miniSupported();
   const registeredNames = new Set((registered ?? []).map((b) => b.name));
+  const blocksWithScripts = (registered ?? []).filter(
+    (b) => (b.scripts?.length ?? 0) > 0,
+  ).length;
   const dynamicNames = new Set(
     (registered ?? []).filter((b) => b.dynamic).map((b) => b.name),
   );
@@ -183,6 +187,7 @@ async function main(): Promise<void> {
   console.log(`  registeredButUnrendered:    ${registeredButUnrendered.length ? registeredButUnrendered.join(", ") : registered ? "none" : "unknown (theme not deployed)"}`);
   console.log(`  inContentNotRegistered:     ${inContentNotRegistered.length ? inContentNotRegistered.join(", ") : registered ? "none" : "unknown"}`);
   console.log(`  emptyRenderedHtml:          ${emptyHtml.length ? emptyHtml.join(", ") : "none"}`);
+  console.log(`  blocksWithScripts:          ${registered ? blocksWithScripts : "unknown"}`);
 
   if (inContentNotRegistered.length || emptyHtml.length) {
     console.error("\nFAIL: content references blocks that no longer render (removed theme/plugin).");

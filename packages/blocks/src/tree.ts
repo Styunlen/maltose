@@ -32,11 +32,20 @@ export function buildBlockTree(blocks: SupportedBlock[]): SupportedBlock[] {
     if (!block.innerBlocks) block.innerBlocks = [];
   }
   for (const block of blocks) {
-    if (block.parentClientId && byId.has(block.parentClientId)) {
-      byId.get(block.parentClientId)!.innerBlocks!.push(block);
-    } else {
-      roots.push(block);
+    if (block.parentClientId) {
+      const parent = byId.get(block.parentClientId);
+      // Parent present → normal nesting.
+      if (parent) {
+        parent.innerBlocks!.push(block);
+        continue;
+      }
+      // Parent missing: WPGraphQL filtered it out because its block type is not
+      // registered server-side (Kadence `kadence/pane` is JS-only). The nearest
+      // rendered ancestor's HTML already contains this subtree, so promoting
+      // the orphan to a root would duplicate its markup on the page.
+      continue;
     }
+    roots.push(block);
   }
   return roots;
 }

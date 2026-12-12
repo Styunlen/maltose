@@ -6,8 +6,14 @@ import { sanitizeHtml } from "@/lib/sanitize";
  * server-rendered markup, so show that instead of a placeholder card: layout
  * survives, and the generic `.wp-block-legacy` styles keep it readable.
  */
-export default function Unsupported({ block, className }: BlockRendererProps) {
-  const html = block.renderedHtml?.trim();
+export default function Unsupported({
+  block,
+  className,
+  fallbackHtml,
+}: BlockRendererProps & { fallbackHtml?: string }) {
+  // Shortcode-only blocks (e.g. NextGEN) are pre-rendered by the document
+  // slots endpoint; GraphQL only exposes the raw shortcode text.
+  const html = (fallbackHtml || block.renderedHtml || "").trim();
 
   if (!html) {
     return (

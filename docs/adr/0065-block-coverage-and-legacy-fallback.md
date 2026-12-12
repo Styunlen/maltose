@@ -88,21 +88,96 @@ never runs WordPress' enqueue pipeline, so those files are simply absent.
    `overflow-x: clip` on `html` to absorb the `100vw` scrollbar gap), not a
    per-block hack.
 
-6. **Caches are keyed on the WordPress version.** `/maltose/v1/block-assets`
-   returns `wpVersion` (`get_bloginfo('version')`); the inline-style cache key
-   becomes `${wpVersion}|${sortedBlockNames}`, and `/api/block-library`
-   re-validates the version at most once a minute before serving its cached
-   bytes (`X-WP-Version` response header). A WP upgrade invalidates stale block
-   CSS without a REST call per page view.
+6. **Plugin view scripts are injected for fallback blocks.** The asset
+   resolver also returns classic `viewScript` handles with their registered
+   `type`; `/maltose/v1/block-assets` resolves dependencies depth-first so a
+   dependency always precedes its dependent, and the article page emits
+   `<script defer>` (or `type="module"` when WP reports a module) for blocks
+   that have no local renderer. `viewScriptModule` registered through the
+   Script Modules API lives in a separate registry and is **not** resolved
+   yet — it needs `wp_script_modules()` wiring on the PHP side. Nothing is inlined, nothing is `eval`ed, and only absolute
+   http(s) URLs are accepted. Current registry: 0 blocks declare scripts, so
+   this ships dark until a plugin starts using it. `audit:blocks` reports
+   `blocksWithScripts` so that moment is visible. Known limit: Astro
+   view-transition navigations do not re-run scripts from a previous page.
 
-7. **Audit as the safety net.** `bun run audit:blocks` compares
+7. **Post-level enqueue capture for plugins that bypass block.json.**
+   Kadence Blocks (and similar) declare no `style` / `viewScript` handles; they
+   enqueue conditionally while rendering, so the block registry cannot see
+   them. `GET /maltose/v1/post-assets?postId=…` runs WordPress' own pipeline
+   (`do_blocks()`, `do_shortcode()`, then `wp_enqueue_scripts`) inside a
+   singular main query for a published post, reads
+   `wp_styles()->queue` / `wp_scripts()->queue` and drops anything served by the
+   active theme (the classic theme bundle must not leak into the headless app).
+   Plugins that gate on `REST_REQUEST` are captured by the front-end
+   `?maltose_post_assets=<id>` endpoint instead (ADR-0067). The payload contains
+   styles, scripts and `wp_add_inline_style()` payloads
+   (5-minute transient). ADR-0066 specifies splitting the queue into a global
+   baseline and a post delta: the baseline is captured without post context and
+   the post payload is the difference. The web app merges these with the
+   block-handle styles, inlines the CSS and routes scripts through the same
+   `<script|module>` injection (classic scripts stay synchronous, like
+   WordPress prints them). Inline scripts are captured too: per queued handle
+   the service returns `wp_localize_script` data and `wp_add_inline_script`
+   before/after, and the web emits them in WordPress print order
+   (data → before → external → after). Kadence's video popup needs both its
+   `data-popup-*` attributes and the localized `kadence_pro_video_pop` config.
+   The HTML sanitizer therefore keeps `data-*`, `role` and ARIA (and allows
+   `button`): plugin CSS matches `[data-kb-block]` and plugin JS reads
+   `data-popup-*`; stripping them silently disables otherwise valid markup.
+   The GraphQL `renderedHtml` is already the interactive front-end markup:
+   Kadence 3.9.3 emits the accordion's
+   `<button class="kt-blocks-accordion-header">` there, and only the JS-added
+   ids/ARIA are absent (expected pre-init). The element that disappeared was
+   removed by our side: the HTML sanitizer's tag whitelist dropped `<button>`
+   while keeping its children, so plugin JS found no headers and threw. The
+   whitelist now includes `button`; no front-end-context re-render is needed
+   (an `includeHtml` variant was implemented, verified redundant, and removed).
+
+   A second structural gap surfaced there: WPGraphQL filters out block types
+   not registered server-side (`kadence/pane` is JS-only), so the pane's
+   children arrive with a `parentClientId` that has no matching block.
+   `buildBlockTree()` drops such orphans instead of promoting them to roots:
+   the nearest rendered ancestor's HTML already contains that subtree, and
+   promotion duplicated it (4 pane headings rendered twice).
+8. **Caches are keyed on an opaque version token.** `/maltose/v1/block-assets`
+   returns `cacheVersion` (ADR-0067), an HMAC/salted token folding WordPress,
+   theme and plugin versions; raw versions stay in the protected admin manifest.
+   The inline-style cache key becomes `${cacheVersion}|${sortedBlockNames}`, and
+   `/api/block-library` re-validates the token at most once a minute before
+   serving its cached bytes (`X-Maltose-Cache-Version` response header).
+   `/maltose/v1/post-assets` keys its transient by
+   `cacheVersion + post_modified_gmt`, and the web cache is keyed by
+   `node.modified` + `cacheVersion`, so a content edit invalidates per-instance
+   CSS and inline config immediately instead of waiting out the 5/10-minute
+   TTLs. ADR-0067 supersedes the old public `wpVersion` field. The cutover is
+   atomic: the Astro web is stopped for the theme deploy; no dual-field
+   compatibility window is kept.
+
+9. **The asset pipeline lives in a service, not the REST controller.**
+   `MaltoseBlockAssets` (`includes/class-block-assets.php`) is the single
+   implementation of registry reads, enqueue resolution, `do_blocks()` side
+   effects and caching. The REST callbacks only parse parameters, map `null` to
+   404 and return the payload, so a GraphQL field or `wp eval` command can reuse
+   the same path. GraphQL was evaluated as the transport and rejected for now:
+   the payload is transport metadata (handle/URL lists), not content graph; the
+   pipeline runs the render pipeline and mutates the enqueue queue mid-request
+   (acceptable in an isolated REST request, hazardous between resolver fields);
+   and asset caches expire on plugin/theme upgrades while content caches expire
+   per post. ADR-0066 later reproduced that leakage: a second capture in the
+   same PHP request inherited the first post's handles and roughly doubled its
+   inline CSS/config. If another GraphQL client ever needs it, the field must
+   read precomputed data (or run in an isolated request), not execute the
+   pipeline inside a shared query.
+
+10. **Audit as the safety net.** `bun run audit:blocks` compares
    content ∩ registry ∩ both front-end coverage sets and reports four groups:
    supported, fallback-only, registered-but-unrendered, and
    `inContentNotRegistered` (theme/plugin removed — the case where dynamic
    blocks render empty). It exits non-zero on that last group or on any empty
    `renderedHtml`.
 
-8. **Mini-program limitation is explicit.** It cannot inject external WXSS at
+11. **Mini-program limitation is explicit.** It cannot inject external WXSS at
    runtime and cannot load remote components; plugin blocks use `rich-text` +
    built-in primitives only. Visual fidelity for third-party blocks is a web
    guarantee, not a mini-program one.

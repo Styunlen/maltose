@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type LoginMode = "otp" | "password";
 
@@ -42,6 +42,24 @@ export default function LoginForm({
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [countdown, setCountdown] = useState(0);
+
+  // Surface redirect errors from /api/auth/*; those routes now return to
+  // /login with auth_error/auth_hint instead of dropping the user on "/".
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get("auth_error");
+    if (!authError) return;
+    const hint = params.get("auth_hint");
+    setError(hint ? `${authError}：${hint}` : authError);
+    params.delete("auth_error");
+    params.delete("auth_hint");
+    const qs = params.toString();
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${qs ? `?${qs}` : ""}`,
+    );
+  }, []);
 
   const finish = (path: string) => {
     window.location.href = path;

@@ -18,31 +18,6 @@ class MaltoseRestController {
     }
 
     public static function registerRoutes(): void {
-        // Block registry introspection. Public on purpose: it only exposes
-        // block names/handles/asset URLs (no content, no credentials) and lets
-        // a headless front-end support plugin blocks it has never heard of.
-        register_rest_route(self::NAMESPACE, '/block-types', [
-            'methods'             => WP_REST_Server::READABLE,
-            'permission_callback' => '__return_true',
-            'callback'            => [self::class, 'listBlockTypes'],
-        ]);
-        register_rest_route(self::NAMESPACE, '/post-assets', [
-            'methods'             => WP_REST_Server::READABLE,
-            'permission_callback' => '__return_true',
-            'callback'            => [self::class, 'listPostAssets'],
-        ]);
-        register_rest_route(self::NAMESPACE, '/block-assets', [
-            'methods'             => WP_REST_Server::READABLE,
-            'permission_callback' => '__return_true',
-            'callback'            => [self::class, 'listBlockAssets'],
-        ]);
-        // Document shell slots (ADR-0067). Signed with the GraphQL secret;
-        // never public: the payload contains head/footer/nonce-bearing data.
-        register_rest_route(self::NAMESPACE, '/document-slots', [
-            'methods'             => WP_REST_Server::READABLE,
-            'permission_callback' => [MaltoseDocumentSlots::class, 'canRead'],
-            'callback'            => [MaltoseDocumentSlots::class, 'listForPost'],
-        ]);
         // Admin-only raw version/plugin/filter inventory; public payloads only
         // expose the opaque cacheVersion.
         register_rest_route(self::NAMESPACE, '/admin/manifest', [
@@ -666,46 +641,5 @@ class MaltoseRestController {
 
     public static function testCommentsCleanup(): WP_REST_Response {
         return rest_ensure_response(MaltoseTestData::cleanup());
-    }
-
-    /**
-     * Assets WordPress would enqueue for one published post.
-     *
-     * GET /maltose/v1/post-assets?postId=1863
-     *
-     * Transport only: the render pipeline, front-end context, enqueue parsing
-     * and caching live in MaltoseBlockAssets (single implementation, reusable
-     * from GraphQL/CLI).
-     */
-    public static function listPostAssets(WP_REST_Request $request): WP_REST_Response {
-        $payload = MaltoseBlockAssets::assetsForPost(
-            (int) $request->get_param('postId'),
-        );
-
-        return null === $payload
-            ? new WP_REST_Response(['error' => 'post not found'], 404)
-            : rest_ensure_response($payload);
-    }
-
-    /* ── Block registry (audit + asset bridge) ───────────────────────── */
-
-    public static function listBlockTypes(): WP_REST_Response {
-        return rest_ensure_response(MaltoseBlockAssets::registeredBlockTypes());
-    }
-
-    /**
-     * Resolve the stylesheet URLs a set of blocks needs.
-     *
-     * GET /maltose/v1/block-assets?names=core/verse,foo/bar
-     * → { styles: [{ handle, src, version }], scripts: [{ handle, src, version }] }
-     */
-    public static function listBlockAssets(WP_REST_Request $request): WP_REST_Response {
-        $raw = (string) $request->get_param('names');
-        $names = array_values(array_filter(array_map('trim', explode(',', $raw))));
-
-        return rest_ensure_response(MaltoseBlockAssets::assetsForBlocks(
-            $names,
-            (bool) $request->get_param('includeGlobal'),
-        ));
     }
 }

@@ -50,7 +50,7 @@ import {
 // Client-side markdown rendering for dynamic comment refresh
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import { Undo2 } from "lucide-react";
+import { ChevronDown, Pencil, Undo2 } from "lucide-react";
 import { scrollToElement, scrollToY } from "@/lib/scroll";
 import {
   clearCommentReturn,
@@ -61,6 +61,9 @@ import {
   clearCommentAuthReturn,
   peekCommentAuthReturn,
 } from "@/lib/comment-auth-return";
+
+/** Mobile-only preference: docked composer collapsed into the 写评论 button. */
+const COMPOSER_COLLAPSED_KEY = "maltose-composer-collapsed";
 
 interface Props {
   comments: any[];
@@ -142,7 +145,85 @@ export default function CommentSection({
   const returningRef = React.useRef(false);
   const sectionRef = React.useRef<HTMLElement>(null);
   const dockRef = React.useRef<HTMLDivElement>(null);
+  const composerFabRef = React.useRef<HTMLButtonElement>(null);
   const [composerDocked, setComposerDocked] = React.useState(false);
+  // Mobile composer collapse (ADR-0055): persisted so a reader who tucked the
+  // dock away does not get it back on reload. Desktop ignores the preference.
+  const [composerCollapsed, setComposerCollapsed] = React.useState(false);
+  const composerCollapsedRef = React.useRef(false);
+  const [isMobileViewport, setIsMobileViewport] = React.useState(false);
+  const focusAfterToggleRef = React.useRef<"fab" | "composer" | null>(null);
+
+  // The collapse affordance only exists in the mobile dock layout (<768px), so
+  // track that breakpoint here instead of relying on CSS alone (the button is
+  // also the only way back, so it must never render on desktop).
+  React.useEffect(() => {
+    const mql = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsMobileViewport(mql.matches);
+    sync();
+    mql.addEventListener("change", sync);
+    return () => mql.removeEventListener("change", sync);
+  }, []);
+
+  // Restore the mobile preference after mount (SSR has no localStorage, and a
+  // lazy initialiser would desync hydration).
+  React.useEffect(() => {
+    try {
+      setComposerCollapsed(
+        window.localStorage.getItem(COMPOSER_COLLAPSED_KEY) === "1",
+      );
+    } catch {
+      // Private mode / storage disabled: keep the dock expanded.
+    }
+  }, []);
+
+  const mobileComposerCollapsed = isMobileViewport && composerCollapsed;
+
+  React.useEffect(() => {
+    composerCollapsedRef.current = composerCollapsed;
+  }, [composerCollapsed]);
+
+  const setCollapsedPreference = React.useCallback(
+    (collapsed: boolean) => {
+      // Only queue a focus move for a real toggle; repeated calls (e.g. a reply
+      // tap while already expanded) must not steal focus later.
+      if (composerCollapsedRef.current !== collapsed) {
+        focusAfterToggleRef.current = collapsed ? "fab" : "composer";
+      }
+      composerCollapsedRef.current = collapsed;
+      setComposerCollapsed(collapsed);
+      try {
+        if (collapsed) {
+          window.localStorage.setItem(COMPOSER_COLLAPSED_KEY, "1");
+        } else {
+          window.localStorage.removeItem(COMPOSER_COLLAPSED_KEY);
+        }
+      } catch {
+        // Storage unavailable: the in-session state still applies.
+      }
+    },
+    [],
+  );
+
+  // Move focus along with the toggle: collapsing lands on the 写评论 button,
+  // expanding lands in the editor so the keyboard can come straight up.
+  React.useLayoutEffect(() => {
+    const target = focusAfterToggleRef.current;
+    if (!target) return;
+    focusAfterToggleRef.current = null;
+    if (target === "fab") {
+      composerFabRef.current?.focus();
+      return;
+    }
+    const dock = dockRef.current;
+    const input =
+      dock?.querySelector<HTMLElement>(".cm-content") ??
+      dock?.querySelector<HTMLElement>(
+        "input, textarea, [contenteditable='true']",
+      );
+    input?.focus();
+  }, [composerCollapsed]);
+
   const returnState = useCommentReturn();
   const [parentId, setParentId] = React.useState<number | null>(null);
   const [replyingTo, setReplyingTo] = React.useState<string | null>(null);
@@ -829,6 +910,9 @@ export default function CommentSection({
   };
 
   const focusJoin = React.useCallback(() => {
+    // The join card lives in the same dock: restore it if it was tucked away.
+    // Desktop keeps the stored mobile preference untouched.
+    if (isMobileViewport) setCollapsedPreference(false);
     const dock = document.querySelector(".comments-composer-dock");
     if (dock) scrollToElement(dock, { block: "center" });
     window.setTimeout(() => {
@@ -838,7 +922,7 @@ export default function CommentSection({
         )
         ?.focus();
     }, 150);
-  }, []);
+  }, [isMobileViewport, setCollapsedPreference]);
 
 
   // Reset the global edit store on unmount so an in-progress edit never
@@ -970,15 +1054,21 @@ export default function CommentSection({
     [editingId],
   );
 
-  const startReply = React.useCallback((id, n) => {
-    setParentId(id);
-    setReplyingTo(n);
-    // Scroll to editor
-    setTimeout(() => {
-      const editor = document.querySelector(".markdown-editor-wrapper");
-      if (editor) scrollToElement(editor, { block: "center" });
-    }, 100);
-  }, []);
+  const startReply = React.useCallback(
+    (id, n) => {
+      setParentId(id);
+      setReplyingTo(n);
+      // Replying needs the editor visible: bring the dock back if collapsed.
+      // Desktop keeps the stored mobile preference untouched.
+      if (isMobileViewport) setCollapsedPreference(false);
+      // Scroll to editor
+      setTimeout(() => {
+        const editor = document.querySelector(".markdown-editor-wrapper");
+        if (editor) scrollToElement(editor, { block: "center" });
+      }, 100);
+    },
+    [isMobileViewport, setCollapsedPreference],
+  );
 
   const scrollTo = React.useCallback((id: string) => {
     const c = scrollRef.current;
@@ -1497,15 +1587,38 @@ export default function CommentSection({
           )}
 
           {/* ─── Comment Form ─── */}
-          {isOpen && composerDocked && (
+          {isOpen && composerDocked && !mobileComposerCollapsed && (
             <div className="comments-composer-spacer" aria-hidden="true" />
           )}
           <div
             ref={dockRef}
+            id="comments-composer-dock"
             className={`comments-composer-dock${
-              isOpen && composerDocked ? " is-docked" : ""
+              isOpen && composerDocked && !mobileComposerCollapsed
+                ? " is-docked"
+                : ""
+            }${
+              mobileComposerCollapsed && composerDocked ? " is-dock-collapsed" : ""
             }`}
           >
+            {/* Mobile-only dock header: an explicit way out of the fixed dock so
+                long drafts and the reading tools are not trapped underneath it. */}
+            {isMobileViewport && isOpen && composerDocked && !composerCollapsed && (
+              <div className="comments-composer-dock__bar">
+                <span className="comments-composer-dock__bar-label">写评论</span>
+                <button
+                  type="button"
+                  className="comments-composer-dock__collapse"
+                  aria-label="收起评论框"
+                  aria-expanded="true"
+                  aria-controls="comments-composer-dock"
+                  onClick={() => setCollapsedPreference(true)}
+                >
+                  <ChevronDown aria-hidden="true" />
+                  收起
+                </button>
+              </div>
+            )}
             <CommentComposerGate
               surface="main"
               viewer={
@@ -1553,6 +1666,29 @@ export default function CommentSection({
               }}
             />
           </div>
+
+          {/* Collapsed dock (mobile): a compact 写评论 pill above the Tabbar.
+              The return-to-reading chip rides along so the jump is not lost. */}
+          {isMobileViewport &&
+            isOpen &&
+            composerDocked &&
+            composerCollapsed && (
+              <div className="comments-composer-fabbar">
+                {returnToReading}
+                <button
+                  type="button"
+                  ref={composerFabRef}
+                  className="comments-composer-fab"
+                  aria-label="展开评论框"
+                  aria-expanded="false"
+                  aria-controls="comments-composer-dock"
+                  onClick={() => setCollapsedPreference(false)}
+                >
+                  <Pencil aria-hidden="true" />
+                  写评论
+                </button>
+              </div>
+            )}
 
           {/* Store-driven reply discussion modal; only this surface renders it. */}
           <ReplyPopupModal surface="main" />

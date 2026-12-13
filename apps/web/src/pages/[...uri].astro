@@ -6,6 +6,7 @@ import Single from "@/components/wp-templates/Single.astro";
 import { getNodeByURI, getAllUris } from "@api/api";
 import { logger } from "@/lib/logger";
 import { getDocumentSlots } from "@/lib/document-slots";
+import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";
 
 const rawUri = `/${Astro.params.uri}`;
 // 路径式分页：/archives/xxx/page/2 → uri=/archives/xxx, page=2
@@ -102,12 +103,18 @@ const isTestPage =
   node?.__typename === "Page" &&
   (decodedUri === "/分页测试" || decodedUri === "/分页测试/");
 
-// Posts/pages embed live view counts → never cache at the HTTP layer.
-// Archive (category/tag) pages have no view counts → cacheable.
-if (node?.__typename === "Post" || node?.__typename === "Page") {
+// Public content pages follow the admin cache policy; the pagination test page
+// stays no-cache so QA always sees the current fixture.
+if (
+  !isTestPage &&
+  (node?.__typename === "Post" ||
+    node?.__typename === "Page" ||
+    node?.__typename === "Category" ||
+    node?.__typename === "Tag")
+) {
+  applyHtmlCacheHeaders(Astro, await getHtmlCachePolicy());
+} else if (isTestPage) {
   Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
-} else if (node?.__typename === "Category" || node?.__typename === "Tag") {
-  Astro.response.headers.set("Cache-Control", "max-age=600, must-revalidate");
 }
 ---
 

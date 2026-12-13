@@ -54,7 +54,6 @@ require_once $theme_dir . '/includes/class-block-reference.php';
 require_once $theme_dir . '/includes/class-version-token.php';
 require_once $theme_dir . '/includes/class-content-filters.php';
 require_once $theme_dir . '/includes/class-document-policy.php';
-require_once $theme_dir . '/includes/class-block-assets.php';
 require_once $theme_dir . '/includes/class-document-slots.php';
 require_once $theme_dir . '/includes/class-announcements.php';
 require_once $theme_dir . '/includes/class-site-config.php';
@@ -105,11 +104,9 @@ add_action('save_post', [MaltosePostViews::class, 'onSavePost']);
 add_action('switch_theme', [MaltoseAdminSettings::class, 'onSwitchTheme']);
 add_action('init', [MaltoseAdminApp::class, 'init']);
 add_action('rest_api_init', [MaltoseRestController::class, 'registerRoutes']);
-// Front-end asset capture (REST_REQUEST-free): ?maltose_post_assets=<id>
-add_action('template_redirect', [MaltoseBlockAssets::class, 'maybeServeFrontendAssets']);
-// Front-end head capture used by the default wordpressHead CSS mode: ?maltose_head=<id>
-add_action('template_redirect', [MaltoseDocumentSlots::class, 'maybeServeFrontendHead']);
-add_action('template_redirect', [MaltoseDocumentSlots::class, 'maybeServeFrontendHeadUri']);
+// Single document-slot capture (ADR-0067): head + body_open + footer, including
+// block CSS WordPress hoists into the head at the end of a front-end request.
+add_action('template_redirect', [MaltoseDocumentSlots::class, 'maybeServeDocument']);
 add_action('init', [MaltoseDataRegistry::class, 'init']);
 add_action('init', [MaltoseAnnouncements::class, 'init']);
 add_action('admin_init', [MaltoseSiteConfig::class, 'init']);

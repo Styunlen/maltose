@@ -2,19 +2,16 @@
 
 - Status: Accepted (direction)
 - Date: 2026-12-10
-- Implementation: Phase 1+2 live on 2026-12-11: signed document-slots endpoint,
-  body classes/body-open consumption, shortcode-only block map, front-end asset
-  endpoint for REST_REQUEST-gated plugins, content-filter manifest/policy,
-  admin Compatibility page, head merge (plugin-first default), and the
-  `wordpressHead` CSS default (post/page/archive/home via front-end
-  head-by-URI capture). `assetBridge` remains the explicit rollback and the
-  automatic fallback when head capture fails. A preview-build measurement
-  shows +16 CSS requests and roughly unchanged FCP. Smoke coverage now includes
-  mobile (no horizontal overflow), dark mode, alignwide/alignfull containment,
-  Kadence/NextGEN interactions, archives, tag archives, home pagination and
-  `/page/N` head capture; a full content-wide block audit remains open. Footer
-  raw is captured but scripts/config continue through the asset bridge;
-  explicit document-level components are still pending.
+- Implementation: Phase 1+2 live on 2026-12-11: signed document-slot capture,
+  body classes/body-open consumption, shortcode-only block map, content-filter
+  manifest/policy, admin Compatibility page, head merge (plugin-first default).
+  **2026-12-13:** the separate head-only capture and the `assetBridge`
+  (`post-assets` / `block-assets` / `/api/block-library`) were removed. A single
+  front-end capture (`?maltose_document=<id>` / `?maltose_document_uri=1`)
+  renders head → body_open → the_content → footer inside WordPress' template
+  enhancement output buffer and returns the finalized head/footer; Astro injects
+  them verbatim. This is what makes late/hoisted core block CSS (e.g.
+  `core/gallery`) reach the Astro front end.
 - Related: ADR-0065 (block coverage and asset delivery), ADR-0066 (asset baseline
   and transport isolation), ADR-0044 (React admin + theme REST controller)
 
@@ -26,7 +23,7 @@ WPGraphQL `editorBlocks`. Two compatibility gaps remained:
 
 1. **Document shell.** Plugins also modify `wp_head()`, `wp_footer()`,
    `body_class()`, `wp_body_open()` and enqueue assets from the full front-end
-   lifecycle. The current `post-assets` pipeline runs only
+   lifecycle. The original `post-assets` pipeline ran only
    `do_blocks()` + `wp_enqueue_scripts`; footer-localized configs (Kadence
    progress bars, NextGEN configs) never appear.
 2. **Content filters.** `the_content` filters (shortcodes, image CDN/lazy load,
@@ -66,12 +63,17 @@ add the same footer/analytics behaviour.
 3. **The render pipeline executes the content but discards it.**
    Order:
    1. resolve the main query (`is_singular()`, `get_queried_object()` valid)
-   2. capture `wp_head()`
-   3. execute `the_content()` into a discarded buffer (triggers
+   2. start the template enhancement output buffer
+      (`wp_start_template_enhancement_output_buffer()`), which registers
+      `wp_hoist_late_printed_styles()`
+   3. capture `wp_head()`
+   4. execute `the_content()` into a discarded buffer (triggers
       `do_blocks` + `do_shortcode` + content filters + enqueues)
-   4. capture `wp_footer()`
-   The discarded content is never returned; step 3 is still mandatory because
-   footer configs and shortcode assets depend on it.
+   5. capture `wp_footer()`
+   6. finalize the assembled document (`ob_get_clean()`), so block CSS enqueued
+      in step 4 is hoisted back into the head
+   The discarded content is never returned; step 4 is still mandatory because
+   footer configs, shortcode assets and late block CSS depend on it.
 
 4. **Content filters are classified into two execution modes.**
    - `per_block`: applied to each block's HTML (shortcodes, image CDN/lazy
@@ -111,25 +113,14 @@ add the same footer/analytics behaviour.
    - Styles de-duplicate by `href`; inline scripts keep WordPress order.
      `bodyClasses` is a union. Footer tags are appended with `src`
      de-duplication.
-   - CSS has two delivery modes: **wordpressHead** (default: a front-end
-     `wp_head` capture preserves `<style>`/stylesheet links; theme styles are
-     optional via `includeThemeStyles`) and **assetBridge** (rollback/failure
-     fallback: selected/inlined CSS). `MALTOSE_STYLE_MODE=assetBridge` opts out
-     in production; a dev query opt-out is available behind
-     `MALTOSE_STYLE_ALLOW_QUERY=1`.
-   - Route coverage: Post/Page and Archive/Home (including `/page/N`) capture
-     head by post ID or front-end URI. Astro-native pages (search, category/tag
-     index, timeline, 404) render no WordPress blocks and keep Astro CSS only.
-   - Head tags are parsed server-side into a keyed list (no client DOM parser).
-     In `wordpressHead`, core/plugin `<style>` blocks and stylesheet links are
-     injected; theme assets are excluded unless `includeThemeStyles` is on.
-     In `assetBridge`, all `<style>` blocks and stylesheet links are dropped
-     because the bridge inlines them. Charset, viewport and the WordPress
-     generator are always dropped. JS stays on the asset bridge: `wp_head`
-     script tags from core/plugin/theme are dropped (post-assets re-emits
-     them), while inline configs (`*-js-extra/before/after`), Speculation Rules
-     and JSON-LD survive. `meta:robots` defaults to Astro so test/preview pages
-     cannot become indexable via a core/SEO default.
+   - CSS/JS has one delivery mode: the finalized front-end document. The
+     capture returns the hoisted head and the raw footer; Astro injects both
+     verbatim. `head-merge` only de-duplicates Astro-owned keys
+     (`title`, `description`, `robots`, `canonical`, charset, viewport,
+     generator) and keeps theme/plugin styles, stylesheet links and scripts.
+     There is no `assetBridge` rollback: if the capture fails, the article still
+     renders and Astro's own `wordpress.scss` remains, but WordPress CSS/JS is
+     absent.
 
 8. **Policy is editable in the Maltose admin app.**
    A Compatibility page (ADR-0044 admin) exposes:
@@ -170,9 +161,9 @@ add the same footer/analytics behaviour.
 
 10. **Maltose theme is the render context.**
     The render template lives in the Maltose theme; Argon-specific head/footer
-    behaviour is out of scope. Argon head styles are excluded by default
-    (`includeThemeStyles=false`); the final contract is evaluated with Maltose
-    as the active theme.
+    behaviour is out of scope. The active theme's head/footer output is included
+    as-is (the capture is a real front-end request); the final contract is
+    evaluated with Maltose as the active theme.
 
 11. **Strong caching.**
     Key: `uri + modified + cacheVersion`.
@@ -180,19 +171,17 @@ add the same footer/analytics behaviour.
     anonymously with `show_admin_bar(false)`. Nonces and other user-specific
     output must not be cached blindly.
 
-12. **REST_REQUEST-gated plugins need a front-end asset endpoint.**
-    NextGEN (and possibly others) skip `wp_enqueue_*` when `REST_REQUEST` is
-    true, so the REST `post-assets` endpoint cannot see their styles/scripts.
-    `?maltose_post_assets=<id>` is served from `template_redirect` (a real
-    front-end request), signed with the same secret, cached under a separate
-    `_fe` key. It is the canonical asset source for the Astro server; the REST
-    `post-assets` route remains a best-effort/legacy interface for tooling.
+12. **The capture is a real front-end request.**
+    REST_REQUEST-gated plugins (NextGEN and others) skip `wp_enqueue_*` inside
+    REST requests. The single document capture therefore runs from
+    `template_redirect` (`?maltose_document=<id>` / `?maltose_document_uri=1`),
+    never from a REST route; there is no separate `post-assets`/`block-assets`
+    transport anymore.
 
 13. **Version disclosure is opaque.**
-    Public payloads (`document-slots`, `post-assets`, `block-assets`) return a
-    `cacheVersion`, not raw WordPress/theme/plugin versions. It is an
-    HMAC/salted token folding WP, theme, plugin and policy versions, truncated
-    to a fixed length. A plain `md5` is not acceptable: the version space is
+    The public `document-slots` payload returns a `cacheVersion`, not raw
+    WordPress/theme/plugin versions. It is an HMAC/salted token folding WP,
+    theme, plugin and policy versions, truncated to a fixed length. A plain `md5` is not acceptable: the version space is
     small enough to enumerate. Raw versions live only in the admin manifest
     (`manage_options`).
     This is fingerprint reduction, not a security boundary: asset URLs and

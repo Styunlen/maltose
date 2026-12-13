@@ -1,9 +1,8 @@
 //// WordPress Block Styles ////
 @use "sass:list";
-// wp-block-library is loaded as a same-origin <link> from MainLayout.astro,
-// served by src/pages/api/block-library.ts (resolves WP's enqueue_style URL
-// through the theme REST bridge, caches 12h). Keeping it out of this file
-// avoids postcss-import trying to resolve a runtime path at build time.
+// wp-block-library styles now arrive as WordPress head tags through the
+// document-slots endpoint (MainLayout injects them). This file only carries
+// the block styles/content rules Astro layers on top of that.
 // ─── CoreHeading ───
 // Scoped to rendered WordPress content so UI headings (dialogs, drawers) keep
 // their own Tailwind/component sizes instead of inheriting article sizes.

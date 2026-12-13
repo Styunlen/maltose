@@ -13,7 +13,6 @@ import {
   astroShouldRender,
   injectableHeadTags,
   type HeadPolicy,
-  type HeadTag,
 } from "@/lib/head-merge";
 
 let primaryMenu: any = null;
@@ -27,16 +26,8 @@ const {
   robots = null,
   sidebarStartsAfterIntro = false,
   documentSlots = null,
-  styleMode = "wordpressHead",
-  styleHeadTags = null,
-  styleHeadPolicy = null,
-  includeThemeStyles = false,
 }: {
   documentSlots?: DocumentSlots | null;
-  styleMode?: "assetBridge" | "wordpressHead";
-  styleHeadTags?: HeadTag[] | null;
-  styleHeadPolicy?: HeadPolicy | null;
-  includeThemeStyles?: boolean;
 } & Record<string, any> = Astro.props;
 
 try {
@@ -62,26 +53,18 @@ const bodyClass = (
 )
   .filter(Boolean)
   .join(" ");
-const headPolicy: HeadPolicy = styleHeadPolicy ??
-  documentSlots?.headPolicy ?? {
-    default: "plugin",
-    overrides: { "meta:robots": "astro" },
-  };
-const wpHeadTags = styleHeadTags ?? documentSlots?.document.head ?? [];
-const injectedHead = injectableHeadTags(wpHeadTags, headPolicy, {
-  styleMode,
-  includeThemeStyles,
-})
+const headPolicy: HeadPolicy = documentSlots?.headPolicy ?? {
+  default: "plugin",
+  overrides: { "meta:robots": "astro" },
+};
+const wpHeadTags = documentSlots?.document.head ?? [];
+const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
   .map((tag) => tag.html)
   .join("\n");
 ---
 
 <html lang="en">
   <head>
-    <!-- assetBridge fallback only: route pages inline per-block CSS (mirrors
-         wp_maybe_inline_styles) through this slot. wordpressHead mode emits
-         WordPress' own head tags instead. -->
-    <slot name="head" />
     {injectedHead && <Fragment set:html={injectedHead} />}
     <!-- First-frame stability for the right sidebar (dev-only FOUC fix).
          Astro dev inlines component CSS as <style data-vite-dev-id> AFTER
@@ -277,6 +260,9 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy, {
       <slot />
       <SiteFooter />
     </LayoutShell>
+    {documentSlots?.document.footerHtml && (
+      <Fragment set:html={documentSlots.document.footerHtml} />
+    )}
   </body>
 </html>
 

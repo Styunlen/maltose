@@ -214,13 +214,17 @@ class MaltoseDocumentSlots {
         callable $renderContent
     ): array {
         $obLevel = ob_get_level();
+        // Outer capture. The template enhancement buffer must be finalized
+        // with `ob_end_flush()`; `ob_get_clean()` ends it with the CLEAN flag,
+        // and `wp_finalize_template_enhancement_output_buffer()` deliberately
+        // skips CLEAN, so hoisted block CSS would be lost.
+        ob_start();
         $started = function_exists('wp_start_template_enhancement_output_buffer')
             && wp_start_template_enhancement_output_buffer();
         if (!$started) {
             // Older WordPress, or a site that opted out of the enhancement
             // buffer: install the same hooks and apply the filter manually.
             do_action('wp_template_enhancement_output_buffer_started');
-            ob_start();
         }
 
         $bodyClasses = array_values(array_unique(array_map('strval', (array) get_body_class())));
@@ -240,6 +244,16 @@ class MaltoseDocumentSlots {
             wp_footer();
             echo '</body></html>';
 
+            // Close any buffer a plugin left open inside the enhancement
+            // buffer (outer + enhancement = $obLevel + 2), then flush the
+            // enhancement buffer into the outer capture so its finalize filter
+            // runs.
+            while (ob_get_level() > $obLevel + 2) {
+                ob_end_clean();
+            }
+            if ($started) {
+                ob_end_flush();
+            }
             $html = (string) ob_get_clean();
             if (!$started) {
                 $html = (string) apply_filters('wp_template_enhancement_output_buffer', $html, $html);

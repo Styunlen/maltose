@@ -586,6 +586,149 @@ img.lazy-img[data-ll-status="loading"] {
     display: block;
     height: 9rem;
   }
+
+  /* Collapsed dock: fully out of the flow (no fixed overlay, no spacer) so
+   * the reading tools and the 返回阅读 chip get their space back. The dock
+   * stays mounted to keep the draft, it just paints nothing. */
+  #comments-section .comments-composer-dock.is-dock-collapsed {
+    display: none;
+  }
+
+  /* Sticky header inside the scrollable dock: stays reachable when a long
+   * draft makes the composer taller than 48dvh. */
+  #comments-section .comments-composer-dock__bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: -0.65rem -0.75rem 0.45rem;
+    padding: 0.4rem 0.75rem 0.35rem;
+    border-bottom: 1px solid color-mix(in oklch, var(--border) 60%, transparent);
+    border-radius: 1rem 1rem 0 0;
+    background: color-mix(in oklch, var(--background) 94%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  #comments-section .comments-composer-dock__bar-label {
+    overflow: hidden;
+    color: var(--muted-foreground);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #comments-section .comments-composer-dock__collapse {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.15rem;
+    margin-left: auto;
+    padding: 0.22rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: color-mix(in oklch, var(--background) 88%, transparent);
+    color: var(--muted-foreground);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.4;
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      background 0.15s ease,
+      border-color 0.15s ease;
+    svg {
+      width: 0.8rem;
+      height: 0.8rem;
+      flex: none;
+    }
+    &:hover {
+      border-color: color-mix(in oklch, var(--primary) 40%, var(--border));
+      background: color-mix(in oklch, var(--primary) 10%, transparent);
+      color: var(--primary);
+    }
+    &:active {
+      transform: scale(0.98);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+  }
+}
+
+/* Collapsed dock replacement (mobile): floats above the Tabbar on the left,
+ * opposite the reading-tools column on the right, so neither is covered. */
+.comments-composer-fabbar {
+  position: fixed;
+  bottom: calc(4rem + env(safe-area-inset-bottom, 0px) + 1rem);
+  left: 1rem;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  max-width: calc(100% - 5.5rem);
+}
+
+.comments-composer-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.95rem;
+  border: 1px solid color-mix(in oklch, var(--primary) 38%, var(--border));
+  border-radius: 9999px;
+  background: color-mix(in oklch, var(--background) 92%, transparent);
+  box-shadow: 0 10px 30px color-mix(in oklch, var(--foreground) 14%, transparent);
+  backdrop-filter: blur(12px);
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  animation: comments-composer-fab-in 0.18s ease-out;
+  svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+  &:hover {
+    background: color-mix(in oklch, var(--primary) 12%, var(--background));
+  }
+  &:active {
+    transform: scale(0.97);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes comments-composer-fab-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (min-width: 768px) {
+  .comments-composer-fabbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comments-composer-fab {
+    animation: none;
+  }
 }
 
 .chat-time-sep {

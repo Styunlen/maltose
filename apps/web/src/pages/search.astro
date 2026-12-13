@@ -10,6 +10,7 @@ import {
   normalizeSiteSearchData,
   paginateSearchResults,
   parseSearchTypes,
+  type SearchResultItem,
   type SearchType,
 } from "@maltose/core/search";
 import { logger } from "@/lib/logger";
@@ -52,35 +53,99 @@ const description = query
   ? `“${query}”的站内搜索结果`
   : "搜索文章、页面、评论、标签和分类。";
 
+/** 空态里的快捷关键词，点击直接带上 q。 */
+const suggestedQueries = ["缓存", "GraphQL", "评论", "部署"];
+
 function pageUrl(page: number): string {
   return canonicalSearchPath(query, selectedTypes, page);
+}
+
+/** 结果行右列的日期：统一裁成 YYYY-MM-DD，避免时区与位数漂移。 */
+function shortDate(value?: string): string | undefined {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : undefined;
+}
+
+/** 结果行右列的计数：文章/页面是评论数，标签/分类是文章数。 */
+function metaCount(item: SearchResultItem): string | undefined {
+  if (item.type === "tag" || item.type === "category") {
+    return item.count === undefined ? undefined : `${item.count} 篇文章`;
+  }
+  return item.count ? `${item.count} 条评论` : undefined;
+}
+
+/** 标签/分类没有描述时 snippet 会等于标题，这时不重复渲染。 */
+function snippetText(item: SearchResultItem): string | undefined {
+  const snippet = item.snippet?.trim();
+  if (!snippet) return undefined;
+  return snippet === item.title.trim() ? undefined : item.snippet;
+}
+
+/** 结果行右列的日期与计数在渲染前算好，避免模板里重复调用。 */
+const viewGroups = results.groups
+  .filter((group) => group.items.length > 0)
+  .map((group) => ({
+    type: group.type,
+    label: group.label,
+    total: group.total,
+    items: group.items.map((item) => ({
+      row: item,
+      typeLabel: SEARCH_TYPE_LABELS[item.type],
+      snippet: snippetText(item),
+      date: shortDate(item.date),
+      count: metaCount(item),
+    })),
+  }));
+
+/** 分页页码窗口：页数少时全列，页数多时保留首尾与当前页邻位。 */
+function pageWindow(current: number, total: number): Array<number | "gap"> {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  const wanted = [1, current - 1, current, current + 1, total]
+    .filter((page) => page >= 1 && page <= total)
+    .sort((left, right) => left - right);
+  const pages = [...new Set(wanted)];
+  const out: Array<number | "gap"> = [];
+  pages.forEach((page, index) => {
+    if (index > 0 && page - pages[index - 1] > 1) out.push("gap");
+    out.push(page);
+  });
+  return out;
 }
 ---
 
 <MainLayout title={title} description={description} robots={Astro.url.search ? "noindex,follow" : "index,follow"}>
   <section class="search-shell" aria-labelledby="search-title">
-    <div class="search-hero">
-      <p class="eyebrow">SITE-WIDE INDEX</p>
+    <header class="search-hero">
+      <p class="eyebrow">SITE-WIDE INDEX · 站内检索</p>
       <h1 id="search-title">站内搜索</h1>
-      <p class="hero-copy">从一个缓存查询中查找文章、页面、评论、标签和分类。</p>
-      <form class="search-form" method="get" action="/search">
+      <p class="hero-copy">从一个关键词出发，在文章、页面、评论、标签与分类里找东西。</p>
+      <form class="search-form" method="get" action="/search" role="search">
+        <span class="search-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20l-3.6-3.6"></path>
+          </svg>
+        </span>
         <label class="sr-only" for="q">搜索关键词</label>
         <input id="q" name="q" value={query} placeholder="搜索文章、评论或标签……" autocomplete="off" />
         {selectedTypes.length < SEARCH_TYPES.length && selectedTypes.map((type) => <input type="hidden" name="type" value={type} />)}
         <button type="submit">搜索</button>
       </form>
-    </div>
+    </header>
 
-    <form class="type-filters" method="get" action="/search">
+    <form class="search-filters" method="get" action="/search" aria-label="筛选结果类型">
       {query && <input type="hidden" name="q" value={query} />}
       <fieldset>
-        <legend>筛选结果类型</legend>
+        <legend class="sr-only">筛选结果类型</legend>
+        <span class="filter-label" aria-hidden="true">类型</span>
         <div class="type-options">
           {SEARCH_TYPES.map((type) => (
             <label class={`type-chip ${selectedSet.has(type) ? "active" : ""}`}>
               <input type="checkbox" name="type" value={type} checked={selectedSet.has(type)} />
-              <span>{SEARCH_TYPE_LABELS[type]}</span>
-              {query && <strong>{results.groups.find((group) => group.type === type)?.total ?? 0}</strong>}
+              <span class="type-label">{SEARCH_TYPE_LABELS[type]}</span>
+              {query && !hasError && (
+                <strong aria-hidden="true">{results.groups.find((group) => group.type === type)?.total ?? 0}</strong>
+              )}
             </label>
           ))}
         </div>
@@ -88,53 +153,80 @@ function pageUrl(page: number): string {
       <button class="filter-submit" type="submit">应用筛选</button>
     </form>
 
-    {!query && (
-      <div class="empty-state">
-        <h2>从一个关键词开始</h2>
-        <p>可以先选择类型再搜索。搜索结果页不会进入公共搜索索引。</p>
+    {hasError && (
+      <div class="search-state search-state--error">
+        <h2>搜索暂时不可用</h2>
+        <p>搜索服务这次没有响应。稍后重试，或者先去归档按月份翻。</p>
+        <a class="search-retry" href={canonicalPath}>重新搜索</a>
       </div>
     )}
 
-    {hasError && (
-      <div class="empty-state error">
-        <h2>搜索暂时不可用</h2>
-        <p>缓存的 GraphQL 查询失败，请稍后重试。</p>
+    {!query && (
+      <div class="search-state">
+        <p class="state-label">还没有关键词</p>
+        <h2>从一个关键词开始</h2>
+        <p>搜索会同时查文章、页面、评论、标签和分类，每类最多加载 50 条。结果页不会被搜索引擎收录，可以放心搜。</p>
+        <div class="search-suggests">
+          <span class="suggests-label">试试</span>
+          {suggestedQueries.map((keyword) => (
+            <a href={`/search?q=${encodeURIComponent(keyword)}`}>{keyword}</a>
+          ))}
+        </div>
       </div>
     )}
 
     {query && !hasError && results.total === 0 && (
-      <div class="empty-state">
+      <div class="search-state">
+        <p class="state-label">没有匹配结果</p>
         <h2>没有找到“{query}”的结果</h2>
         <p>可以减少关键词，或扩大结果类型筛选范围。</p>
+        <div class="search-suggests">
+          <span class="suggests-label">试试</span>
+          {suggestedQueries.map((keyword) => (
+            <a href={`/search?q=${encodeURIComponent(keyword)}`}>{keyword}</a>
+          ))}
+        </div>
       </div>
     )}
 
     {query && !hasError && results.total > 0 && (
       <>
-        <div class="result-summary">
-          <span>找到 {results.total} 条结果（每类最多加载 50 条）</span>
-          <span>第 {results.page} / {results.totalPages} 页</span>
+        <div class="search-summary">
+          <p>
+            找到 <b>{results.total}</b> 条结果<span class="summary-note">（每类最多加载 50 条）</span>
+          </p>
+          <p class="summary-page">第 {results.page} / {results.totalPages} 页</p>
         </div>
 
-        <div class="result-groups">
-          {results.groups.filter((group) => group.items.length > 0).map((group) => (
-            <section class="result-group" aria-labelledby={`group-${group.type}`}>
-              <div class="group-heading">
+        <div class="search-groups">
+          {viewGroups.map((group) => (
+            <section class="search-group" aria-labelledby={`group-${group.type}`}>
+              <div class="group-head">
                 <h2 id={`group-${group.type}`}>{group.label}</h2>
-                <span>{group.total} total</span>
+                <span class="group-count">{group.total}</span>
+                <span class="group-rule" aria-hidden="true"></span>
               </div>
               <div class="result-list">
-                {group.items.map((item) => (
-                  <article class={`result-card result-${item.type}`}>
-                    <div class="result-kicker">
-                      <span>{SEARCH_TYPE_LABELS[item.type].slice(0, -1)}</span>
-                      {item.count !== undefined && <span>{item.count} 条关联内容</span>}
+                {group.items.map(({ row, typeLabel, snippet, date, count }) => (
+                  <article class={`result-row result-${row.type}`}>
+                    <span class="result-type">{typeLabel}</span>
+                    <div class="result-body">
+                      <h3 class="result-title"><a href={row.url}>{row.title}</a></h3>
+                      {snippet && <p class="result-snippet" set:html={highlightSearchText(snippet, query)} />}
+                      {row.type === "comment" && row.parentUrl && row.parentTitle && (
+                        <a class="parent-link" href={row.parentUrl}>
+                          <span>所属文章：{row.parentTitle}</span>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 4v10a4 4 0 004 4h12"></path>
+                            <path d="M16 14l4 4-4 4"></path>
+                          </svg>
+                        </a>
+                      )}
                     </div>
-                    <h3><a href={item.url}>{item.title}</a></h3>
-                    {item.snippet && <p set:html={highlightSearchText(item.snippet, query)} />}
-                    {item.type === "comment" && item.parentUrl && item.parentTitle && (
-                      <a class="parent-link" href={item.parentUrl}>所属文章：{item.parentTitle}</a>
-                    )}
+                    <div class="result-meta">
+                      {date && <b>{date}</b>}
+                      {count && <span>{count}</span>}
+                    </div>
                   </article>
                 ))}
               </div>
@@ -143,10 +235,26 @@ function pageUrl(page: number): string {
         </div>
 
         {results.totalPages > 1 && (
-          <nav class="search-pagination" aria-label="Search pagination">
-            <a class={results.page <= 1 ? "disabled" : ""} href={results.page > 1 ? pageUrl(results.page - 1) : undefined}>上一页</a>
-            <span>{results.page} / {results.totalPages}</span>
-            <a class={results.page >= results.totalPages ? "disabled" : ""} href={results.page < results.totalPages ? pageUrl(results.page + 1) : undefined}>下一页</a>
+          <nav class="search-pagination" aria-label="搜索结果分页">
+            {results.page > 1 ? (
+              <a class="pager-step" href={pageUrl(results.page - 1)} rel="prev">← 上一页</a>
+            ) : (
+              <span class="pager-step is-disabled" aria-disabled="true">← 上一页</span>
+            )}
+            {pageWindow(results.page, results.totalPages).map((page) =>
+              page === "gap" ? (
+                <span class="pager-gap" aria-hidden="true">…</span>
+              ) : page === results.page ? (
+                <span class="pager-num" aria-current="page">{page}</span>
+              ) : (
+                <a class="pager-num" href={pageUrl(page)} aria-label={`第 ${page} 页`}>{page}</a>
+              ),
+            )}
+            {results.page < results.totalPages ? (
+              <a class="pager-step" href={pageUrl(results.page + 1)} rel="next">下一页 →</a>
+            ) : (
+              <span class="pager-step is-disabled" aria-disabled="true">下一页 →</span>
+            )}
           </nav>
         )}
       </>
@@ -155,49 +263,747 @@ function pageUrl(page: number): string {
 </MainLayout>
 
 <style>
-  .search-shell { margin-top: 1.5rem; display: grid; gap: 1rem; }
-  .search-hero { position: relative; overflow: hidden; padding: 1.25rem; border: 1px solid var(--border); border-radius: calc(var(--radius) + 8px); background: linear-gradient(135deg, color-mix(in oklch, var(--primary), transparent 84%), var(--card)); }
-  .search-hero::after { content: ""; position: absolute; right: -4rem; top: -4rem; width: 12rem; height: 12rem; border-radius: 50%; background: color-mix(in oklch, var(--primary), transparent 72%); filter: blur(10px); }
-  .eyebrow { margin: 0 0 0.35rem; font: 700 0.75rem/1 "JetBrains Mono", monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mint-700); }
-  h1 { margin: 0; font-size: clamp(2rem, 6vw, 4rem); line-height: 0.95; letter-spacing: -0.06em; }
-  .hero-copy { max-width: 42rem; margin: 0.8rem 0 0; color: var(--muted-foreground); }
-  .search-form { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.6rem; margin-top: 1.2rem; }
-  .search-form input[type="text"], .search-form input[name="q"] { min-width: 0; padding: 0.85rem 1rem; color: var(--foreground); background: var(--background); border: 1px solid var(--border); border-radius: var(--radius); outline: none; }
-  .search-form input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary), transparent 78%); }
-  .search-form button, .search-pagination a { padding: 0.85rem 1rem; font-weight: 800; color: #000; background: var(--primary); border: 1px solid var(--primary); border-radius: var(--radius); text-decoration: none; }
-  .type-filters { display: flex; align-items: end; gap: 0.75rem; flex-wrap: wrap; padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
-  .type-filters fieldset { min-width: 0; flex: 1; border: 0; margin: 0; padding: 0; }
-  .type-filters legend { margin-bottom: 0.5rem; color: var(--muted-foreground); font-size: 0.8rem; font-weight: 800; }
-  .type-options { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-  .type-chip { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.75rem; color: var(--muted-foreground); border: 1px solid var(--border); border-radius: 999px; background: var(--background); cursor: pointer; transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease; }
-  .type-chip:hover { transform: translateY(-1px); border-color: var(--primary); }
-  .type-chip:has(input:checked) { color: #000; background: var(--primary); border-color: var(--primary); }
-  .type-chip input { position: absolute; opacity: 0; pointer-events: none; }
-  .type-chip input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 0.15rem; }
-  .type-chip strong { font-size: 0.75rem; }
-  .filter-submit { padding: 0.55rem 0.85rem; font-weight: 800; color: #000; background: var(--primary); border: 1px solid var(--primary); border-radius: var(--radius); cursor: pointer; }
-  .empty-state, .result-summary, .result-group { padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
-  .empty-state h2 { margin: 0 0 0.35rem; }
-  .empty-state p { margin: 0; color: var(--muted-foreground); }
-  .empty-state.error { border-color: var(--coral-500); }
-  .result-summary { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted-foreground); font-weight: 700; }
-  .result-groups { display: grid; gap: 1rem; }
-  .group-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
-  .group-heading h2 { margin: 0; font-size: 1.2rem; }
-  .group-heading span { color: var(--muted-foreground); font-size: 0.85rem; }
-  .result-list { display: grid; gap: 0.65rem; }
-  .result-card { padding: 0.9rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in oklch, var(--card), var(--primary) 2%); }
-  .result-card h3 { margin: 0.25rem 0 0; font-size: 1.05rem; }
-  .result-card h3 a { color: var(--foreground); text-decoration: none; }
-  .result-card h3 a:hover { color: var(--primary); }
-  .result-card p { margin: 0.45rem 0 0; color: var(--muted-foreground); line-height: 1.65; }
-  .result-card :global(mark) { padding: 0 0.15em; color: #000; background: var(--accent); border-radius: 0.2em; }
-  .result-kicker { display: flex; gap: 0.5rem; flex-wrap: wrap; color: var(--mint-700); font: 700 0.72rem/1.2 "JetBrains Mono", monospace; text-transform: uppercase; }
-  .parent-link { display: inline-flex; margin-top: 0.55rem; color: var(--mint-700); font-size: 0.88rem; text-decoration: none; }
-  .parent-link:hover { text-decoration: underline; }
-  .search-pagination { display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-top: 0.5rem; }
-  .search-pagination span { color: var(--muted-foreground); font-weight: 800; }
-  .search-pagination a.disabled { opacity: 0.35; pointer-events: none; }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  @media (max-width: 640px) { .search-form { grid-template-columns: 1fr; } .result-summary { flex-direction: column; } }
+  /* ─── 搜索页 · 紧凑编辑风（视觉基准：.omo/tmp/search-mockup A 版） ───────
+   * 字号与全站对齐：正文 15.2px (0.95rem) / 1.7，结果标题 1rem，meta 0.75rem。
+   * 颜色全部走站点 token（--primary、--border、--radius、mint 色阶、暗色变量）。
+   */
+  .search-shell {
+    --search-body: 0.95rem;
+    --search-title: 1rem;
+    --search-meta: 0.75rem;
+    --search-display: "Space Grotesk", "Smiley Sans", "PingFang SC", "Hiragino Sans GB",
+      "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --search-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --search-ink-soft: color-mix(in oklch, var(--foreground) 78%, transparent);
+    --search-accent: var(--mint-700);
+    --search-link: color-mix(in oklch, var(--primary), black 42%);
+    margin-top: 1rem;
+    font-size: var(--search-body);
+    color: var(--foreground);
+  }
+
+  /* ─── Hero ────────────────────────────────────────────────────────────── */
+  .search-hero {
+    padding: 0 0 0.35rem;
+  }
+
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0;
+    color: var(--search-accent);
+    font-family: var(--search-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+
+  .eyebrow::before {
+    content: "";
+    width: 1.5rem;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.55;
+  }
+
+  h1 {
+    margin: 0.55rem 0 0;
+    font-family: var(--search-display);
+    font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+    font-weight: 700;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+  }
+
+  .hero-copy {
+    margin: 0.55rem 0 0;
+    max-width: 36rem;
+    color: var(--muted-foreground);
+    font-size: 0.9rem;
+    line-height: 1.7;
+  }
+
+  /* ─── 搜索框 ──────────────────────────────────────────────────────────── */
+  .search-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1.1rem;
+    padding: 0 0.3rem 0 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--background);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .search-form:focus-within {
+    border-color: color-mix(in oklch, var(--primary) 72%, var(--border));
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 24%, transparent);
+  }
+
+  .search-icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--muted-foreground);
+  }
+
+  .search-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .search-form input[name="q"] {
+    flex: 1;
+    min-width: 0;
+    appearance: none;
+    padding: 0.8rem 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: var(--search-body);
+    font-weight: 600;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .search-form input[name="q"]::placeholder {
+    color: var(--muted-foreground);
+    font-weight: 500;
+  }
+
+  .search-form button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    margin: 0.3rem 0;
+    padding: 0.55rem 1.05rem;
+    border: 1px solid var(--primary);
+    border-radius: var(--radius);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-family: var(--search-display);
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: box-shadow 0.18s ease, transform 0.12s ease;
+  }
+
+  .search-form button:hover {
+    box-shadow: 0 6px 18px color-mix(in oklch, var(--primary) 42%, transparent);
+  }
+
+  .search-form button:active {
+    transform: scale(0.98);
+  }
+
+  /* ─── 类型筛选 ────────────────────────────────────────────────────────── */
+  .search-filters {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 1.1rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-filters fieldset {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    min-width: 0;
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .filter-label {
+    color: var(--muted-foreground);
+    font-family: var(--search-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    line-height: 1.6;
+    text-transform: uppercase;
+  }
+
+  .type-options {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .type-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 1.7rem;
+    padding: 0 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: color-mix(in oklch, var(--foreground) 72%, transparent);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .type-chip:hover {
+    color: var(--foreground);
+    border-color: color-mix(in oklch, var(--primary) 55%, var(--border));
+    background: color-mix(in oklch, var(--primary) 10%, transparent);
+  }
+
+  .type-chip:has(input:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .type-chip:has(input:checked) {
+    color: var(--foreground);
+    border-color: color-mix(in oklch, var(--primary) 62%, var(--border));
+    background: color-mix(in oklch, var(--primary) 16%, transparent);
+  }
+
+  .type-chip input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .type-chip strong {
+    font-family: var(--search-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    opacity: 0.6;
+  }
+
+  .type-chip:has(input:checked) strong {
+    opacity: 0.8;
+  }
+
+  .filter-submit {
+    margin-left: auto;
+    padding: 0.34rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 0.55rem;
+    background: var(--card);
+    color: var(--search-ink-soft);
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+  }
+
+  .filter-submit:hover {
+    border-color: color-mix(in oklch, var(--primary) 60%, var(--border));
+    background: color-mix(in oklch, var(--primary) 10%, transparent);
+    color: var(--foreground);
+  }
+
+  /* ─── 结果摘要 ────────────────────────────────────────────────────────── */
+  .search-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.15rem 0 0.15rem;
+    color: var(--muted-foreground);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .search-summary p {
+    margin: 0;
+  }
+
+  .search-summary b {
+    color: var(--search-ink-soft);
+    font-weight: 800;
+  }
+
+  .summary-page {
+    font-family: var(--search-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  /* ─── 分组与结果行 ────────────────────────────────────────────────────── */
+  .search-group {
+    margin-top: 1.5rem;
+  }
+
+  .group-head {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0 0.15rem 0.35rem;
+  }
+
+  .group-head h2 {
+    margin: 0;
+    font-family: var(--search-display);
+    font-size: 0.98rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .group-count {
+    color: var(--muted-foreground);
+    font-family: var(--search-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+
+  .group-rule {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .result-list {
+    border-top: 1px solid var(--border);
+  }
+
+  .result-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 4.6rem minmax(0, 1fr) 6.4rem;
+    grid-template-areas: "type body meta";
+    gap: 0 1.15rem;
+    padding: 1rem 0.9rem;
+    border-bottom: 1px solid var(--border);
+    transition: background-color 0.18s ease;
+  }
+
+  .result-row::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.55rem;
+    bottom: 0.55rem;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--primary);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+
+  .result-row:hover {
+    background: color-mix(in oklch, var(--primary) 5%, transparent);
+  }
+
+  .result-row:hover::before,
+  .result-row:focus-within::before {
+    opacity: 1;
+  }
+
+  .result-type {
+    grid-area: type;
+    padding-top: 0.15rem;
+    color: var(--search-accent);
+    font-family: var(--search-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .result-body {
+    grid-area: body;
+    min-width: 0;
+  }
+
+  .result-title {
+    margin: 0;
+    font-family: var(--search-display);
+    font-size: var(--search-title);
+    font-weight: 600;
+    line-height: 1.45;
+    letter-spacing: -0.008em;
+  }
+
+  /* 全站 article h1-h3 有绿色装饰条（wordpress.scss），搜索结果标题不需要。 */
+  .result-title::before {
+    content: none;
+  }
+
+  .result-title a {
+    color: var(--foreground);
+    text-decoration: none;
+    text-underline-offset: 3px;
+    transition: color 0.16s ease;
+  }
+
+  .result-title a:hover {
+    color: var(--search-link);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+
+  .result-snippet {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0.3rem 0 0;
+    color: var(--muted-foreground);
+    font-size: var(--search-body);
+    line-height: 1.7;
+  }
+
+  .result-snippet :global(mark) {
+    padding: 0.05em 0.2em;
+    border-radius: 0.25em;
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+  }
+
+  .parent-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    max-width: 100%;
+    margin-top: 0.45rem;
+    color: var(--search-link);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.5;
+    text-decoration: none;
+  }
+
+  .parent-link span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .parent-link:hover span {
+    text-decoration: underline;
+  }
+
+  .parent-link svg {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    opacity: 0.8;
+  }
+
+  .result-meta {
+    grid-area: meta;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding-top: 0.1rem;
+    text-align: right;
+    color: var(--muted-foreground);
+    font-family: var(--search-mono);
+    font-size: var(--search-meta);
+    line-height: 1.45;
+  }
+
+  .result-meta b {
+    color: var(--search-ink-soft);
+    font-weight: 600;
+  }
+
+  /* ─── 分页 ────────────────────────────────────────────────────────────── */
+  .search-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    flex-wrap: wrap;
+    margin-top: 2.25rem;
+    padding-top: 1.35rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .search-pagination a,
+  .search-pagination .pager-step,
+  .search-pagination .pager-num,
+  .search-pagination .pager-gap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.6rem;
+    border-radius: 0.6rem;
+    color: var(--search-ink-soft);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .search-pagination a:hover {
+    background: color-mix(in oklch, var(--primary) 16%, transparent);
+    color: var(--foreground);
+  }
+
+  .pager-step {
+    font-family: var(--search-display);
+  }
+
+  .pager-num[aria-current="page"] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-family: var(--search-display);
+  }
+
+  .pager-step.is-disabled {
+    opacity: 0.35;
+  }
+
+  .pager-gap {
+    min-width: 1rem;
+    color: var(--muted-foreground);
+  }
+
+  /* ─── 空态 / 错误态 ───────────────────────────────────────────────────── */
+  .search-state {
+    padding: 1.9rem 0 0.5rem;
+  }
+
+  .search-state h2 {
+    margin: 0;
+    font-family: var(--search-display);
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .search-state p {
+    margin: 0.45rem 0 0;
+    max-width: 38rem;
+    color: var(--muted-foreground);
+    font-size: var(--search-body);
+    line-height: 1.7;
+  }
+
+  .state-label {
+    margin: 0 0 0.6rem;
+    color: var(--muted-foreground);
+    font-family: var(--search-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    line-height: 1.6;
+    text-transform: uppercase;
+  }
+
+  .search-suggests {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    margin-top: 1.15rem;
+  }
+
+  .suggests-label {
+    color: var(--muted-foreground);
+    font-family: var(--search-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+  }
+
+  .search-suggests a {
+    padding: 0.35rem 0.7rem;
+    border: 1px dashed var(--border);
+    border-radius: 999px;
+    color: var(--muted-foreground);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+  }
+
+  .search-suggests a:hover {
+    border-style: solid;
+    border-color: color-mix(in oklch, var(--primary) 60%, var(--border));
+    background: color-mix(in oklch, var(--primary) 10%, transparent);
+    color: var(--foreground);
+  }
+
+  .search-state--error {
+    margin-top: 1.25rem;
+    padding: 1.45rem 1.25rem 1.5rem 1.4rem;
+    border-left: 3px solid var(--coral-500);
+    border-radius: 0 0.6rem 0.6rem 0;
+    background: color-mix(in oklch, var(--coral-500) 6%, transparent);
+  }
+
+  .search-retry {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 1rem;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--primary);
+    border-radius: var(--radius);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-family: var(--search-display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .search-retry:hover {
+    box-shadow: 0 6px 18px color-mix(in oklch, var(--primary) 38%, transparent);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* ─── 暗色 ────────────────────────────────────────────────────────────── */
+  :global(html.dark) .search-shell {
+    --search-accent: var(--mint-300);
+    --search-link: color-mix(in oklch, var(--primary), white 34%);
+  }
+
+  :global(html.dark) .result-snippet :global(mark) {
+    background: color-mix(in oklch, var(--primary) 30%, transparent);
+    color: var(--foreground);
+  }
+
+  /* ─── 移动端 ──────────────────────────────────────────────────────────── */
+  @media (max-width: 640px) {
+    .search-shell {
+      margin-top: 0.75rem;
+    }
+
+    h1 {
+      font-size: 1.7rem;
+    }
+
+    .search-form {
+      gap: 0.4rem;
+      margin-top: 0.9rem;
+      padding-left: 0.75rem;
+    }
+
+    .search-form button {
+      padding: 0.52rem 0.9rem;
+      font-size: 0.82rem;
+    }
+
+    .search-filters {
+      gap: 0.5rem;
+      margin-top: 0.9rem;
+      padding: 0.55rem 0;
+    }
+
+    .search-filters fieldset {
+      gap: 0.5rem;
+    }
+
+    .filter-label {
+      display: none;
+    }
+
+    .type-options {
+      gap: 0.28rem;
+    }
+
+    .type-chip {
+      height: 1.6rem;
+      padding: 0 0.5rem;
+      gap: 0.28rem;
+      font-size: 0.72rem;
+    }
+
+    .type-chip strong {
+      font-size: 0.62rem;
+    }
+
+    .filter-submit {
+      margin-left: 0;
+      padding: 0.28rem 0.55rem;
+      font-size: 0.7rem;
+    }
+
+    .search-summary {
+      padding-top: 0.9rem;
+    }
+
+    .summary-note {
+      display: none;
+    }
+
+    .result-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "type meta"
+        "body body";
+      gap: 0.3rem 0.75rem;
+      padding: 0.9rem 0.5rem;
+    }
+
+    .result-type {
+      align-self: center;
+      padding-top: 0;
+    }
+
+    .result-meta {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 0.35rem;
+      padding-top: 0;
+    }
+
+    .result-meta > * + *::before {
+      content: "·";
+      margin-right: 0.32rem;
+      opacity: 0.5;
+    }
+
+    .result-snippet {
+      -webkit-line-clamp: 3;
+    }
+
+    .parent-link {
+      width: 100%;
+    }
+
+    .search-pagination {
+      margin-top: 1.6rem;
+    }
+
+    .search-state--error {
+      padding: 1.2rem 1rem 1.2rem 1.1rem;
+    }
+  }
 </style>

@@ -18,12 +18,15 @@ class MaltoseSiteConfig {
     const OPTION_OWNER_USER_IDS    = 'maltose_owner_user_ids';
     const OPTION_FRIENDS_PAGE_URL  = 'maltose_friends_page_url';
     const OPTION_ABOUT_PAGE_URL    = 'maltose_about_page_url';
+    const OPTION_NAV_MENU          = 'maltose_nav_menu';
     const OPTION_COMMENT_HISTORY_PUBLIC = 'maltose_comment_history_public';
     const OPTION_COMMENT_GROUP_TITLE     = 'maltose_comment_group_title';
     const OPTION_COMMENT_GROUP_JOIN_COPY = 'maltose_comment_group_join_copy';
     const OPTION_COMMENT_GROUP_JOIN_LABEL = 'maltose_comment_group_join_label';
     const DEFAULT_FRIENDS_PAGE_URL = '/warp-gate';
     const DEFAULT_ABOUT_PAGE_URL   = '/me-comments';
+    /** `primary` means "use the theme's primary menu location"; `0` hides it. */
+    const DEFAULT_NAV_MENU = 'primary';
 
     /** 群聊头部 / OTP 副句 / 加入按钮默认文案（站长可配置，空值回退默认）。 */
     const DEFAULT_COMMENT_GROUP_TITLE     = '群聊';
@@ -61,6 +64,81 @@ class MaltoseSiteConfig {
             'sanitize_callback' => 'absint',
             'default'           => 0,
         ]);
+        register_setting(self::SETTINGS_GROUP, self::OPTION_NAV_MENU, [
+            'type'              => 'string',
+            'sanitize_callback' => [self::class, 'sanitizeNavMenu'],
+            'default'           => self::DEFAULT_NAV_MENU,
+        ]);
+    }
+
+    /**
+     * Top navigation menu: `primary` (location), `0` (hidden) or a menu term id.
+     */
+    public static function sanitizeNavMenu($value): string {
+        $value = trim((string) $value);
+        if ($value === '' || $value === self::DEFAULT_NAV_MENU) {
+            return self::DEFAULT_NAV_MENU;
+        }
+        if ($value === '0') {
+            return '0';
+        }
+        $id = absint($value);
+        if ($id > 0 && wp_get_nav_menu_object($id)) {
+            return (string) $id;
+        }
+        return self::DEFAULT_NAV_MENU;
+    }
+
+    public static function navMenuOption(): string {
+        return self::sanitizeNavMenu(get_option(self::OPTION_NAV_MENU, self::DEFAULT_NAV_MENU));
+    }
+
+    /**
+     * Resolve the configured menu once, server-side, so the front end never has
+     * to query WPGraphQL's `menus` connection. Returns null when nothing is
+     * assigned; Astro then renders no navigation at all.
+     */
+    public static function navMenuPayload(): ?array {
+        $choice = self::navMenuOption();
+        $termId = 0;
+        if ($choice === self::DEFAULT_NAV_MENU) {
+            $locations = get_nav_menu_locations();
+            $termId = (int) ($locations['primary'] ?? 0);
+        } else {
+            $termId = absint($choice);
+        }
+        if ($termId <= 0) {
+            return null;
+        }
+        $menu = wp_get_nav_menu_object($termId);
+        if (!$menu) {
+            return null;
+        }
+
+        $homeHost = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
+        $items = wp_get_nav_menu_items($termId);
+        $nodes = [];
+        foreach (is_array($items) ? $items : [] as $item) {
+            $url = (string) ($item->url ?? '');
+            $urlHost = (string) wp_parse_url($url, PHP_URL_HOST);
+            $path = (string) wp_parse_url($url, PHP_URL_PATH);
+            $uri = ($urlHost !== '' && $urlHost !== $homeHost)
+                ? $url
+                : ($path !== '' ? $path : '/');
+            $nodes[] = [
+                'label' => (string) ($item->title ?? ''),
+                'uri'   => $uri,
+                'url'   => $url,
+                'order' => (int) ($item->menu_order ?? 0),
+            ];
+        }
+        usort($nodes, static fn(array $a, array $b): int => $a['order'] <=> $b['order']);
+
+        return [
+            'id'        => (int) $menu->term_id,
+            'name'      => (string) $menu->name,
+            'menuItems' => ['nodes' => $nodes],
+        ];
     }
 
     /** 校验并序列化社交链接：label/url/icon 非空、url 须 http(s)、iconType 合法。 */
@@ -207,6 +285,38 @@ class MaltoseSiteConfig {
             ],
         ]);
 
+        register_graphql_object_type('MaltoseNavMenuItem', [
+            'description' => __('顶部导航菜单项。', 'maltose'),
+            'fields'      => [
+                'label' => ['type' => 'String', 'description' => __('菜单项文案。', 'maltose')],
+                'uri'   => ['type' => 'String', 'description' => __('站内路径或外部完整 URL。', 'maltose')],
+                'url'   => ['type' => 'String', 'description' => __('WordPress 原始 URL。', 'maltose')],
+                'order' => ['type' => 'Int', 'description' => __('菜单顺序。', 'maltose')],
+            ],
+        ]);
+
+        register_graphql_object_type('MaltoseNavMenuItems', [
+            'description' => __('顶部导航菜单项列表。', 'maltose'),
+            'fields'      => [
+                'nodes' => [
+                    'type'        => ['list_of' => 'MaltoseNavMenuItem'],
+                    'description' => __('菜单项。', 'maltose'),
+                ],
+            ],
+        ]);
+
+        register_graphql_object_type('MaltoseNavMenu', [
+            'description' => __('后台选择的顶部导航菜单（未配置时为 null）。', 'maltose'),
+            'fields'      => [
+                'id'        => ['type' => 'Int', 'description' => __('菜单 term ID。', 'maltose')],
+                'name'      => ['type' => 'String', 'description' => __('菜单名。', 'maltose')],
+                'menuItems' => [
+                    'type'        => 'MaltoseNavMenuItems',
+                    'description' => __('菜单项（按 menu_order 排序）。', 'maltose'),
+                ],
+            ],
+        ]);
+
         register_graphql_object_type('MaltoseSiteConfig', [
             'description' => __('站点级配置（社交链接 + 博主）。', 'maltose'),
             'fields'      => [
@@ -225,6 +335,10 @@ class MaltoseSiteConfig {
                 'aboutPageUrl' => [
                     'type'        => 'String',
                     'description' => __('「我的」页关于入口地址（后台可配置，默认 /me-comments）。', 'maltose'),
+                ],
+                'navMenu' => [
+                    'type'        => 'MaltoseNavMenu',
+                    'description' => __('后台「站点配置 → 顶部导航菜单」选中的菜单；未配置时为 null。', 'maltose'),
                 ],
                 'commentHistoryPublic' => [
                     'type'        => 'Boolean',
@@ -263,6 +377,7 @@ class MaltoseSiteConfig {
                     'owner'          => self::ownerPayload(),
                     'friendsPageUrl' => self::friendsPageUrl(),
                     'aboutPageUrl'   => self::aboutPageUrl(),
+                    'navMenu'        => self::navMenuPayload(),
                     'commentHistoryPublic' => self::commentHistoryPublicDefault(),
                     'commentGroupTitle'    => self::commentGroupTitle(),
                     'commentGroupJoinCopy' => self::commentGroupJoinCopy(),

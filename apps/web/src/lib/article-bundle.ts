@@ -14,14 +14,13 @@ import { COMMENT_NODE_FIELDS } from "@/components/comment/comment-fetch";
  */
 
 export const LAYOUT_FIELDS = `
-  menus {
-    nodes {
+  generalSettings { title url description }
+  siteConfig {
+    navMenu {
+      id
       name
       menuItems { nodes { uri url order label } }
     }
-  }
-  generalSettings { title url description }
-  siteConfig {
     socialLinks { label url iconType icon }
     owner { name description avatar { url } url }
     commentHistoryPublic
@@ -128,7 +127,7 @@ export async function getArticleBundle(uri: string): Promise<any> {
 /** Layout fields from an ArticleBundle response, for MainLayout. */
 export function layoutDataFromBundle(data: any) {
   return {
-    primaryMenu: data?.menus?.nodes?.[0] ?? null,
+    primaryMenu: data?.siteConfig?.navMenu ?? null,
     generalSettings:
       data?.generalSettings ?? {
         title: SITE_NAME,

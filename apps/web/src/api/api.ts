@@ -282,19 +282,6 @@ export async function getQuery(query, variables = {}) {
 export async function layoutQuery() {
   const query = gql`
     query LayoutQuery {
-      menus {
-        nodes {
-          name
-          menuItems {
-            nodes {
-              uri
-              url
-              order
-              label
-            }
-          }
-        }
-      }
       generalSettings {
         title
         url
@@ -310,8 +297,14 @@ export async function layoutQuery() {
 export async function layoutBundleQuery() {
   const query = gql`
     query LayoutBundle {
-      menus {
-        nodes {
+      generalSettings {
+        title
+        url
+        description
+      }
+      siteConfig {
+        navMenu {
+          id
           name
           menuItems {
             nodes {
@@ -322,13 +315,6 @@ export async function layoutBundleQuery() {
             }
           }
         }
-      }
-      generalSettings {
-        title
-        url
-        description
-      }
-      siteConfig {
         socialLinks {
           label
           url
@@ -368,7 +354,7 @@ export interface LayoutData {
 
 function layoutDataFrom(value: any): LayoutData {
   return {
-    primaryMenu: value?.menus?.nodes?.[0] ?? null,
+    primaryMenu: value?.siteConfig?.navMenu ?? null,
     generalSettings:
       value?.generalSettings ?? {
         title: SITE_NAME,
@@ -416,7 +402,7 @@ export async function getLayoutData(): Promise<LayoutData> {
   const annValue: any =
     anns.status === "fulfilled" ? anns.value : null;
   return {
-    primaryMenu: layoutValue?.menus?.nodes?.[0] ?? null,
+    primaryMenu: siteValue?.siteConfig?.navMenu ?? null,
     generalSettings:
       layoutValue?.generalSettings ?? {
         title: SITE_NAME,
@@ -1443,6 +1429,18 @@ export async function siteConfigQuery() {
   const query = gql`
     query SiteConfig {
       siteConfig {
+        navMenu {
+          id
+          name
+          menuItems {
+            nodes {
+              uri
+              url
+              order
+              label
+            }
+          }
+        }
         socialLinks {
           label
           url

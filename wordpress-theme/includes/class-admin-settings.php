@@ -21,6 +21,7 @@ class MaltoseAdminSettings {
         'maltose_preview_cache_ttl' => 300,
         'maltose_preview_recent'    => 3,
         'maltose_site_birthday' => '',
+        'maltose_nav_menu'      => 'primary',
         'maltose_comment_group_title'     => MaltoseSiteConfig::DEFAULT_COMMENT_GROUP_TITLE,
         'maltose_comment_group_join_copy' => MaltoseSiteConfig::DEFAULT_COMMENT_GROUP_JOIN_COPY,
         'maltose_comment_group_join_label' => MaltoseSiteConfig::DEFAULT_COMMENT_GROUP_JOIN_LABEL,

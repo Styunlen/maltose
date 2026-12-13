@@ -64,6 +64,24 @@ In this repository:
 - Before proposing a commit, push, or PR, verify the diff contains **no secrets, real IPs, or credentials**. If in doubt, ask.
 - If the user rejects a commit, push, or PR, do not proceed — rebase/amend locally as requested and re-present.
 
+### Git Flow branch model (MANDATORY)
+
+This repository uses Git Flow: `main` holds released code, `develop` is the
+integration branch.
+
+- feature/fix branches start from `develop` and merge back into `develop`;
+- release branches start from `develop`, merge into `main`, then **immediately
+  merge back into `develop`**;
+- hotfix branches start from `main`, merge into `main`, then **immediately
+  merge back into `develop`**;
+- shared branches (`main`, `develop`, `release/*`, `hotfix/*`) are merge-only;
+  never rebase them. Rebase is allowed only for private, unpushed feature/fix
+  branches;
+- after a release/hotfix PR lands on `main`, open the `main → develop`
+  back-merge PR in the same round (or perform the approved local merge), so
+  `main` stays an ancestor of `develop`;
+- see `docs/agents/git-flow.md` for commands and conflict handling.
+
 ## Todo list vs. waiting-on-human (MANDATORY)
 
 OpenCode's todo-continuation timer re-drives any unfinished todo item. **Leaving a

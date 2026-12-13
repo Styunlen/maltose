@@ -55,13 +55,14 @@ In this repository:
 
 ## Release gate (MANDATORY)
 
-**Never commit, or push to any remote (GitHub origin), without explicit human approval first.**
+**Never commit, push, or create/update a PR without explicit human approval first.**
 
 - **Commits also require approval**: do not create commits on the user's behalf unless the user has explicitly asked for them (e.g. "commit this"). When in doubt, stage the work and ask before committing.
-- Local work-in-progress is fine; anything that would create a commit or reach a remote (`git commit`, `git push`, force-push, PR creation, release) **must be proposed and await the user's explicit go-ahead**.
+- Local work-in-progress is fine; anything that would create a commit or reach a remote (`git commit`, `git push`, force-push, `gh pr create`, `gh pr edit`, `gh pr merge`, `gh pr close`, release) **must be proposed and await the user's explicit go-ahead**.
+- **PR operations are gated exactly like pushes**: before creating or updating a PR, present the source branch, target branch, commit list, diff summary, PR title/base, and any sensitive-content check — then wait.
 - When you have staged or committed work ready to publish, present: what will be committed/pushed, the commit list, and any sensitive-content check — then wait.
-- Before proposing a commit or push, verify the diff contains **no secrets, real IPs, or credentials**. If in doubt, ask.
-- If the user rejects a commit or push, do not proceed — rebase/amend locally as requested and re-present.
+- Before proposing a commit, push, or PR, verify the diff contains **no secrets, real IPs, or credentials**. If in doubt, ask.
+- If the user rejects a commit, push, or PR, do not proceed — rebase/amend locally as requested and re-present.
 
 ## Todo list vs. waiting-on-human (MANDATORY)
 

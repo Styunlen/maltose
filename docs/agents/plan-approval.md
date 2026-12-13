@@ -105,6 +105,10 @@ or logs.
 ## Relation to other gates
 
 - **Release gate** (`AGENTS.md`): commits, pushes, PRs, releases require separate
-  explicit approval, even after implementation is approved.
+  explicit approval, even after implementation is approved. PR creation and
+  updates (`gh pr create`, `gh pr edit`, `gh pr merge`, `gh pr close`) are gated
+  exactly like `git push`: show the source/target branch, commit list, diff
+  summary, PR title/base, and sensitive-content check, then wait for an explicit
+  "确认 / 执行 / 发".
 - **Todo list rule** (`AGENTS.md`): never keep a todo waiting on plan/release
   approval; end the turn with the question instead.

@@ -51,12 +51,6 @@ const tags: HeadTag[] = [
     html: '<script src="https://cdn.test/analytics.js"></script>',
   },
   {
-    key: "script-id:kadence-blocks-progress-bar-js-extra",
-    kind: "script",
-    source: "inline",
-    html: '<script id="kadence-blocks-progress-bar-js-extra">var x=1;</script>',
-  },
-  {
     key: "inline:script:abc",
     kind: "script",
     source: "inline",
@@ -80,6 +74,18 @@ const tags: HeadTag[] = [
     source: "core",
     html: '<meta name="generator" content="WordPress 7.2">',
   },
+  {
+    key: "meta:charset",
+    kind: "meta",
+    source: "core",
+    html: '<meta charset="UTF-8">',
+  },
+  {
+    key: "meta:viewport",
+    kind: "meta",
+    source: "core",
+    html: '<meta name="viewport" content="width=device-width">',
+  },
 ];
 
 describe("head merge", () => {
@@ -94,47 +100,29 @@ describe("head merge", () => {
     expect(astroShouldRender("title", tags, astroFirst)).toBe(true);
     const keys = injectableHeadTags(tags, astroFirst).map((t) => t.key);
     expect(keys).not.toContain("title");
+    expect(keys).not.toContain("meta:description");
     expect(keys).toContain("meta:og:title");
   });
 
-  it("assetBridge drops styles, stylesheets, generator and non-config inline scripts", () => {
-    const keys = injectableHeadTags(tags, pluginFirst, {
-      styleMode: "assetBridge",
-    }).map((t) => t.key);
-    expect(keys).not.toContain("link:stylesheet:https://wp.test/theme.css");
-    expect(keys).not.toContain("link:stylesheet:https://wp.test/plugin.css");
-    expect(keys).not.toContain(
-      "link:stylesheet:https://wp.test/wp-includes/css/dist/block-library/style.min.css",
-    );
-    expect(keys).not.toContain("style-id:global-styles-inline-css");
-    expect(keys).not.toContain("meta:generator");
-    expect(keys).not.toContain("inline:script:abc");
-    expect(keys).toContain("script-id:kadence-blocks-progress-bar-js-extra");
-  });
-
-  it("wordpressHead keeps WordPress CSS and drops duplicated WP scripts", () => {
-    const keys = injectableHeadTags(tags, pluginFirst, {
-      styleMode: "wordpressHead",
-    }).map((t) => t.key);
+  it("keeps theme, plugin and core styles/stylesheets/scripts", () => {
+    const keys = injectableHeadTags(tags, pluginFirst).map((t) => t.key);
+    expect(keys).toContain("link:stylesheet:https://wp.test/theme.css");
     expect(keys).toContain("link:stylesheet:https://wp.test/plugin.css");
     expect(keys).toContain(
       "link:stylesheet:https://wp.test/wp-includes/css/dist/block-library/style.min.css",
     );
     expect(keys).toContain("style-id:global-styles-inline-css");
-    expect(keys).not.toContain("link:stylesheet:https://wp.test/theme.css");
-    // JS stays on the asset bridge; wp_head copies would double-load jQuery.
-    expect(keys).not.toContain(
+    expect(keys).toContain(
       "script:https://wp.test/wp-includes/js/jquery/jquery.min.js",
     );
     expect(keys).toContain("script:https://cdn.test/analytics.js");
-    expect(keys).toContain("script-id:kadence-blocks-progress-bar-js-extra");
+    expect(keys).toContain("inline:script:abc");
   });
 
-  it("wordpressHead can opt into theme styles", () => {
-    const keys = injectableHeadTags(tags, pluginFirst, {
-      styleMode: "wordpressHead",
-      includeThemeStyles: true,
-    }).map((t) => t.key);
-    expect(keys).toContain("link:stylesheet:https://wp.test/theme.css");
+  it("always drops generator, charset and viewport", () => {
+    const keys = injectableHeadTags(tags, pluginFirst).map((t) => t.key);
+    expect(keys).not.toContain("meta:generator");
+    expect(keys).not.toContain("meta:charset");
+    expect(keys).not.toContain("meta:viewport");
   });
 });

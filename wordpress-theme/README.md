@@ -38,7 +38,7 @@ page.
 - `wp theme list` shows `maltose` active;
 - WordPress admin → Maltose page loads and its admin assets return 200;
 - GraphQL queries still return menus, featured images and site config;
-- `/?maltose_head=<id>` and `/?maltose_post_assets=<id>` return JSON;
+- `/?maltose_document=<id>` and `/?maltose_document_uri=1` return the signed JSON document slots;
 - comments, OTP login and the document-slot endpoints still work.
 
 ## Rollback

@@ -22,6 +22,7 @@ export function SiteConfigPage() {
   const ownerIds = form.owner_user_ids;
   const friendsPageUrl = form.friends_page_url ?? "";
   const aboutPageUrl = form.about_page_url ?? "";
+  const navMenu = form.nav_menu ?? "primary";
   const commentHistoryPublic = form.comment_history_public === 1;
   const groupTitlePresets = form.comment_group_title_presets ?? [];
   const knownUsers = new Map(users.map((user) => [user.id, user.name]));
@@ -62,6 +63,7 @@ export function SiteConfigPage() {
                 owner_user_ids: ownerIds,
                 friends_page_url: friendsPageUrl,
                 about_page_url: aboutPageUrl,
+                nav_menu: navMenu,
                 comment_history_public: commentHistoryPublic ? 1 : 0,
                 comment_group_title: form.comment_group_title,
                 comment_group_join_copy: form.comment_group_join_copy,
@@ -74,6 +76,42 @@ export function SiteConfigPage() {
           </Button>
         }
       />
+
+      <Card className="mb-4">
+        <div className="mb-1">
+          <div className="text-sm font-semibold">顶部导航</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            选择前台顶部导航使用的菜单。默认使用主题的 primary 位置；选择「不显示」或该位置未绑定菜单时，前台不请求菜单。
+          </div>
+        </div>
+        <Field
+          label="导航菜单"
+          description="菜单内容在「外观 → 菜单」中维护；这里只决定使用哪一个。"
+        >
+          <div className="flex items-center gap-2">
+            <select
+              value={navMenu}
+              onChange={(e) => set("nav_menu", e.target.value)}
+            >
+              <option value="primary">默认（primary 位置）</option>
+              <option value="0">不显示</option>
+              {(form.nav_menus ?? []).map((menu) => (
+                <option key={menu.id} value={String(menu.id)}>
+                  {menu.name}
+                </option>
+              ))}
+            </select>
+            <a
+              className="text-xs text-muted-foreground underline"
+              href={`${window.location.origin}/wp-admin/nav-menus.php`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              管理菜单
+            </a>
+          </div>
+        </Field>
+      </Card>
 
       <Card className="mb-4">
         <div className="mb-3 flex items-center justify-between">

@@ -221,6 +221,14 @@ class MaltoseRestController {
                 'owner_user_ids'       => MaltoseSiteConfig::ownerUserIds(),
                 'friends_page_url'     => MaltoseSiteConfig::friendsPageUrl(),
                 'about_page_url'       => MaltoseSiteConfig::aboutPageUrl(),
+                'nav_menu'             => MaltoseSiteConfig::navMenuOption(),
+                'nav_menus'            => array_map(
+                    static fn($menu): array => [
+                        'id'   => (int) $menu->term_id,
+                        'name' => (string) $menu->name,
+                    ],
+                    wp_get_nav_menus()
+                ),
                 'comment_history_public' => MaltoseSiteConfig::commentHistoryPublicDefault() ? 1 : 0,
                 'comment_group_title'  => MaltoseSiteConfig::commentGroupTitle(),
                 'comment_group_join_copy' => MaltoseSiteConfig::commentGroupJoinCopy(),
@@ -274,6 +282,12 @@ class MaltoseRestController {
                 );
             }
             update_option($option, $clean);
+        }
+        if (array_key_exists('nav_menu', $body)) {
+            update_option(
+                MaltoseSiteConfig::OPTION_NAV_MENU,
+                MaltoseSiteConfig::sanitizeNavMenu($body['nav_menu'])
+            );
         }
         if (array_key_exists('comment_history_public', $body)) {
             update_option(

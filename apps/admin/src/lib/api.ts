@@ -16,6 +16,8 @@ export interface MaltoseSettings {
   owner_user_ids: number[];
   friends_page_url: string;
   about_page_url: string;
+  nav_menu: string;
+  nav_menus: { id: number; name: string }[];
   comment_history_public: 0 | 1;
   comment_group_title: string;
   comment_group_join_copy: string;

@@ -17,6 +17,8 @@ import { logger } from "@/lib/logger";
 
 export const prerender = false;
 
+Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
+
 const perPage = 10;
 const rawQuery = Astro.url.searchParams.get("q");
 const query = normalizeSearchQuery(rawQuery);

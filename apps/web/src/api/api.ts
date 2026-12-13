@@ -93,6 +93,7 @@ const TTL_CONFIG: Record<string, number> = {
   LayoutBundle: 600,
   HomeBundle: 180,
   SiteConfig: 600,
+  HtmlCachePolicy: 60,
   Announcements: 600,
   MegaQuery: 600,
   TimelinePosts: 600,

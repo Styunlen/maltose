@@ -222,6 +222,9 @@ class MaltoseRestController {
                 'friends_page_url'     => MaltoseSiteConfig::friendsPageUrl(),
                 'about_page_url'       => MaltoseSiteConfig::aboutPageUrl(),
                 'nav_menu'             => MaltoseSiteConfig::navMenuOption(),
+                'html_cache_mode'      => MaltoseSiteConfig::htmlCacheMode(),
+                'html_cache_max_age'   => MaltoseSiteConfig::htmlCacheMaxAge(),
+                'html_cache_swr'       => MaltoseSiteConfig::htmlCacheSwr(),
                 'nav_menus'            => array_map(
                     static fn($menu): array => [
                         'id'   => (int) $menu->term_id,
@@ -287,6 +290,24 @@ class MaltoseRestController {
             update_option(
                 MaltoseSiteConfig::OPTION_NAV_MENU,
                 MaltoseSiteConfig::sanitizeNavMenu($body['nav_menu'])
+            );
+        }
+        if (array_key_exists('html_cache_mode', $body)) {
+            update_option(
+                MaltoseSiteConfig::OPTION_HTML_CACHE_MODE,
+                MaltoseSiteConfig::sanitizeHtmlCacheMode($body['html_cache_mode'])
+            );
+        }
+        if (array_key_exists('html_cache_max_age', $body)) {
+            update_option(
+                MaltoseSiteConfig::OPTION_HTML_CACHE_MAX_AGE,
+                MaltoseSiteConfig::sanitizeHtmlCacheMaxAge($body['html_cache_max_age'])
+            );
+        }
+        if (array_key_exists('html_cache_swr', $body)) {
+            update_option(
+                MaltoseSiteConfig::OPTION_HTML_CACHE_SWR,
+                MaltoseSiteConfig::sanitizeHtmlCacheSwr($body['html_cache_swr'])
             );
         }
         if (array_key_exists('comment_history_public', $body)) {

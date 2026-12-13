@@ -19,6 +19,9 @@ class MaltoseSiteConfig {
     const OPTION_FRIENDS_PAGE_URL  = 'maltose_friends_page_url';
     const OPTION_ABOUT_PAGE_URL    = 'maltose_about_page_url';
     const OPTION_NAV_MENU          = 'maltose_nav_menu';
+    const OPTION_HTML_CACHE_MODE   = 'maltose_html_cache_mode';
+    const OPTION_HTML_CACHE_MAX_AGE = 'maltose_html_cache_max_age';
+    const OPTION_HTML_CACHE_SWR    = 'maltose_html_cache_swr';
     const OPTION_COMMENT_HISTORY_PUBLIC = 'maltose_comment_history_public';
     const OPTION_COMMENT_GROUP_TITLE     = 'maltose_comment_group_title';
     const OPTION_COMMENT_GROUP_JOIN_COPY = 'maltose_comment_group_join_copy';
@@ -27,6 +30,10 @@ class MaltoseSiteConfig {
     const DEFAULT_ABOUT_PAGE_URL   = '/me-comments';
     /** `primary` means "use the theme's primary menu location"; `0` hides it. */
     const DEFAULT_NAV_MENU = 'primary';
+    /** Public HTML cache policy: `swr` (short TTL) or `no-cache` (always revalidate). */
+    const DEFAULT_HTML_CACHE_MODE = 'swr';
+    const DEFAULT_HTML_CACHE_MAX_AGE = 30;
+    const DEFAULT_HTML_CACHE_SWR = 120;
 
     /** 群聊头部 / OTP 副句 / 加入按钮默认文案（站长可配置，空值回退默认）。 */
     const DEFAULT_COMMENT_GROUP_TITLE     = '群聊';
@@ -69,6 +76,66 @@ class MaltoseSiteConfig {
             'sanitize_callback' => [self::class, 'sanitizeNavMenu'],
             'default'           => self::DEFAULT_NAV_MENU,
         ]);
+        register_setting(self::SETTINGS_GROUP, self::OPTION_HTML_CACHE_MODE, [
+            'type'              => 'string',
+            'sanitize_callback' => [self::class, 'sanitizeHtmlCacheMode'],
+            'default'           => self::DEFAULT_HTML_CACHE_MODE,
+        ]);
+        register_setting(self::SETTINGS_GROUP, self::OPTION_HTML_CACHE_MAX_AGE, [
+            'type'              => 'integer',
+            'sanitize_callback' => [self::class, 'sanitizeHtmlCacheMaxAge'],
+            'default'           => self::DEFAULT_HTML_CACHE_MAX_AGE,
+        ]);
+        register_setting(self::SETTINGS_GROUP, self::OPTION_HTML_CACHE_SWR, [
+            'type'              => 'integer',
+            'sanitize_callback' => [self::class, 'sanitizeHtmlCacheSwr'],
+            'default'           => self::DEFAULT_HTML_CACHE_SWR,
+        ]);
+    }
+
+    /** `swr` (short CDN TTL + stale-while-revalidate) or `no-cache`. */
+    public static function sanitizeHtmlCacheMode($value): string {
+        $value = trim((string) $value);
+        return $value === 'no-cache' ? 'no-cache' : self::DEFAULT_HTML_CACHE_MODE;
+    }
+
+    /** CDN s-maxage in seconds; empty falls back to the default, max one hour. */
+    public static function sanitizeHtmlCacheMaxAge($value): int {
+        $raw = trim((string) $value);
+        if ($raw === '') {
+            return self::DEFAULT_HTML_CACHE_MAX_AGE;
+        }
+        $seconds = absint($raw);
+        return $seconds > 0 ? min($seconds, HOUR_IN_SECONDS) : self::DEFAULT_HTML_CACHE_MAX_AGE;
+    }
+
+    /** stale-while-revalidate seconds; 0 disables the stale window, max one day. */
+    public static function sanitizeHtmlCacheSwr($value): int {
+        $raw = trim((string) $value);
+        if ($raw === '') {
+            return self::DEFAULT_HTML_CACHE_SWR;
+        }
+        return min(absint($raw), DAY_IN_SECONDS);
+    }
+
+    public static function htmlCacheMode(): string {
+        return self::sanitizeHtmlCacheMode(get_option(self::OPTION_HTML_CACHE_MODE, self::DEFAULT_HTML_CACHE_MODE));
+    }
+
+    public static function htmlCacheMaxAge(): int {
+        return self::sanitizeHtmlCacheMaxAge(get_option(self::OPTION_HTML_CACHE_MAX_AGE, self::DEFAULT_HTML_CACHE_MAX_AGE));
+    }
+
+    public static function htmlCacheSwr(): int {
+        return self::sanitizeHtmlCacheSwr(get_option(self::OPTION_HTML_CACHE_SWR, self::DEFAULT_HTML_CACHE_SWR));
+    }
+
+    public static function htmlCachePayload(): array {
+        return [
+            'mode'                => self::htmlCacheMode(),
+            'maxAge'              => self::htmlCacheMaxAge(),
+            'staleWhileRevalidate' => self::htmlCacheSwr(),
+        ];
     }
 
     /**
@@ -317,6 +384,24 @@ class MaltoseSiteConfig {
             ],
         ]);
 
+        register_graphql_object_type('MaltoseHtmlCache', [
+            'description' => __('公开 HTML 的 CDN 缓存策略。', 'maltose'),
+            'fields'      => [
+                'mode' => [
+                    'type'        => 'String',
+                    'description' => __('swr（短 TTL + stale-while-revalidate）或 no-cache。', 'maltose'),
+                ],
+                'maxAge' => [
+                    'type'        => 'Int',
+                    'description' => __('s-maxage 秒数。', 'maltose'),
+                ],
+                'staleWhileRevalidate' => [
+                    'type'        => 'Int',
+                    'description' => __('stale-while-revalidate 秒数；0 表示不启用。', 'maltose'),
+                ],
+            ],
+        ]);
+
         register_graphql_object_type('MaltoseSiteConfig', [
             'description' => __('站点级配置（社交链接 + 博主）。', 'maltose'),
             'fields'      => [
@@ -339,6 +424,10 @@ class MaltoseSiteConfig {
                 'navMenu' => [
                     'type'        => 'MaltoseNavMenu',
                     'description' => __('后台「站点配置 → 顶部导航菜单」选中的菜单；未配置时为 null。', 'maltose'),
+                ],
+                'htmlCache' => [
+                    'type'        => 'MaltoseHtmlCache',
+                    'description' => __('公开 HTML 的 CDN 缓存策略（后台可配置）。', 'maltose'),
                 ],
                 'commentHistoryPublic' => [
                     'type'        => 'Boolean',
@@ -378,6 +467,7 @@ class MaltoseSiteConfig {
                     'friendsPageUrl' => self::friendsPageUrl(),
                     'aboutPageUrl'   => self::aboutPageUrl(),
                     'navMenu'        => self::navMenuPayload(),
+                    'htmlCache'      => self::htmlCachePayload(),
                     'commentHistoryPublic' => self::commentHistoryPublicDefault(),
                     'commentGroupTitle'    => self::commentGroupTitle(),
                     'commentGroupJoinCopy' => self::commentGroupJoinCopy(),

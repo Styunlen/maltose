@@ -7,6 +7,7 @@ import { getNodeByURI, getAllUris } from "@api/api";
 import { getArticleBundle, layoutDataFromBundle } from "@/lib/article-bundle";
 import { logger } from "@/lib/logger";
 import { getDocumentSlots } from "@/lib/document-slots";
+import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";
 
 const uri = Astro.url.pathname ?? `/archives/post-${Astro.params.id}.html`;
 const parsedPostId = Number(Astro.params.id);
@@ -88,6 +89,13 @@ const documentSlots = await getDocumentSlots({
   postId: Number(node?.databaseId) || 0,
   modified: node?.modified,
 });
+
+// Public post/page HTML follows the admin cache policy; error/404 stays fresh.
+if (!fetchError && (node?.__typename === "Post" || node?.__typename === "Page")) {
+  applyHtmlCacheHeaders(Astro, await getHtmlCachePolicy());
+} else {
+  Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
+}
 ---
 
 {

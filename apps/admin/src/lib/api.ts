@@ -18,6 +18,9 @@ export interface MaltoseSettings {
   about_page_url: string;
   nav_menu: string;
   nav_menus: { id: number; name: string }[];
+  html_cache_mode: "swr" | "no-cache";
+  html_cache_max_age: number;
+  html_cache_swr: number;
   comment_history_public: 0 | 1;
   comment_group_title: string;
   comment_group_join_copy: string;

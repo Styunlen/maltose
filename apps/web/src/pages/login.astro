@@ -5,6 +5,8 @@ import LoginForm from "@/components/LoginForm";
 import { sanitizeReturnTo } from "@lib/url";
 
 const redirect = sanitizeReturnTo(Astro.url.searchParams.get("redirect") || "/");
+
+Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
 ---
 
 <MainLayout title="登录">

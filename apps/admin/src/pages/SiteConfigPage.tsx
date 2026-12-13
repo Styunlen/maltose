@@ -23,6 +23,9 @@ export function SiteConfigPage() {
   const friendsPageUrl = form.friends_page_url ?? "";
   const aboutPageUrl = form.about_page_url ?? "";
   const navMenu = form.nav_menu ?? "primary";
+  const htmlCacheMode = form.html_cache_mode ?? "swr";
+  const htmlCacheMaxAge = form.html_cache_max_age ?? 30;
+  const htmlCacheSwr = form.html_cache_swr ?? 120;
   const commentHistoryPublic = form.comment_history_public === 1;
   const groupTitlePresets = form.comment_group_title_presets ?? [];
   const knownUsers = new Map(users.map((user) => [user.id, user.name]));
@@ -64,6 +67,9 @@ export function SiteConfigPage() {
                 friends_page_url: friendsPageUrl,
                 about_page_url: aboutPageUrl,
                 nav_menu: navMenu,
+                html_cache_mode: htmlCacheMode,
+                html_cache_max_age: htmlCacheMaxAge,
+                html_cache_swr: htmlCacheSwr,
                 comment_history_public: commentHistoryPublic ? 1 : 0,
                 comment_group_title: form.comment_group_title,
                 comment_group_join_copy: form.comment_group_join_copy,
@@ -111,6 +117,70 @@ export function SiteConfigPage() {
             </a>
           </div>
         </Field>
+      </Card>
+
+      <Card className="mb-4">
+        <div className="mb-1">
+          <div className="text-sm font-semibold">HTML 缓存策略</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            只影响公开内容页（文章/页面/归档/首页）；/me、/login、/search
+            等用户页始终 no-cache。
+          </div>
+        </div>
+        <Field
+          label="策略"
+          description="默认短 TTL + SWR，兼顾 CDN 加速与编辑可见性。"
+        >
+          <select
+            value={htmlCacheMode}
+            onChange={(e) =>
+              set("html_cache_mode", e.target.value as "swr" | "no-cache")
+            }
+          >
+            <option value="swr">短 TTL + SWR（推荐）</option>
+            <option value="no-cache">no-cache（每次回源）</option>
+          </select>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label="CDN 缓存秒数 (s-maxage)"
+            description="默认 30；范围 1–3600。"
+          >
+            <input
+              type="number"
+              min={1}
+              max={3600}
+              value={htmlCacheMaxAge}
+              disabled={htmlCacheMode === "no-cache"}
+              onChange={(e) => set("html_cache_max_age", Number(e.target.value))}
+            />
+          </Field>
+          <Field
+            label="SWR 秒数"
+            description="默认 120；0 表示不启用；范围 0–86400。"
+          >
+            <input
+              type="number"
+              min={0}
+              max={86400}
+              value={htmlCacheSwr}
+              disabled={htmlCacheMode === "no-cache"}
+              onChange={(e) => set("html_cache_swr", Number(e.target.value))}
+            />
+          </Field>
+        </div>
+        <div className="mt-2 rounded-lg border border-border p-3 text-xs text-muted-foreground">
+          <p>
+            <b>短 TTL + SWR</b>：CDN 缓存 N 秒；过期后先返回旧页并在后台刷新，最多再旧
+            M 秒。编辑后通常 N 秒 + origin 60s SWR 窗口内可见；流量大时 origin
+            压力最小。
+          </p>
+          <p className="mt-1">
+            <b>no-cache</b>：CDN 可以存但每次使用前必须回源校验；EdgeOne 实测为
+            MISS，编辑相对更及时；origin 每次 SSR（约 300–500ms），且
+            ArticleBundle 仍有 60s SWR 窗口，绝对实时需另加保存失效。
+          </p>
+        </div>
       </Card>
 
       <Card className="mb-4">

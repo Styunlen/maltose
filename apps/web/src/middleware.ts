@@ -181,6 +181,19 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const finalize = async (response: Response): Promise<Response> => {
       if (!isPageRequest) return response;
 
+      // Always declare UTF-8 for HTML. The Node adapter emits `text/html`
+      // without a charset, and the WP-injected <title> can precede the
+      // <meta charset> tag; without this header some browsers decode the
+      // title with the system locale and show mojibake.
+      const contentType = response.headers.get("content-type");
+      if (contentType?.toLowerCase().startsWith("text/html")) {
+        try {
+          response.headers.set("Content-Type", "text/html; charset=utf-8");
+        } catch {
+          // immutable headers: keep the original
+        }
+      }
+
       // Synthetic probe mode: buffer the whole stream, then emit a complete
       // Server-Timing header and log. Normal visitors keep streaming and get a
       // header covering only the queries finished before the first byte; the

@@ -18,7 +18,6 @@ import { logger } from "@/lib/logger";
 import { getHomeBundle } from "@/lib/home-bundle";
 import { layoutDataFromBundle } from "@/lib/article-bundle";
 import { getDocumentSlots } from "@/lib/document-slots";
-import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";
 
 interface Props {
   currentPage: number;
@@ -102,9 +101,6 @@ try {
 }
 
 const totalPages = Math.max(1, Math.ceil(total / perPage));
-
-// Homepage is public content: follow the admin HTML cache policy.
-applyHtmlCacheHeaders(Astro, await getHtmlCachePolicy());
 
 // Homepage is not a singular post: ask WordPress for the document shell by URI.
 const documentSlots = await getDocumentSlots({ uri: Astro.url.pathname });

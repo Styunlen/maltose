@@ -1,5 +1,8 @@
 ---
 import HomePage from "../components/HomePage.astro";
+import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";
+
+applyHtmlCacheHeaders(Astro, await getHtmlCachePolicy());
 ---
 
 <HomePage currentPage={1} />

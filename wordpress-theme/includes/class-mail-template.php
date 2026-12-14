@@ -12,6 +12,8 @@ class MaltoseMailTemplate {
 
     const ACCENT = '#00f0a0';
     const ACCENT_TEXT = '#0b1f17';
+    const LINK = '#0a8f66';
+    const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif";
 
     /**
      * @param array{
@@ -42,13 +44,13 @@ class MaltoseMailTemplate {
             $excerpt = trim((string) ($item['excerpt'] ?? ''));
             $url = (string) ($item['url'] ?? '');
             $actorHtml = $actor !== ''
-                ? '<strong style="color:' . self::ACCENT . ';">@' . esc_html($actor) . '</strong> '
+                ? '<strong style="color:' . self::LINK . ';">@' . esc_html($actor) . '</strong> '
                 : '';
             $excerptHtml = $excerpt !== ''
                 ? nl2br(esc_html($excerpt))
                 : '';
             $linkHtml = $url !== ''
-                ? '<div style="margin-top:10px;"><a href="' . esc_url($url) . '" style="color:' . self::ACCENT . ';font-size:13px;text-decoration:none;">查看这条评论 →</a></div>'
+                ? '<div style="margin-top:10px;"><a href="' . esc_url($url) . '" style="color:' . self::LINK . ';font-size:13px;text-decoration:none;">查看这条评论 →</a></div>'
                 : '';
             $itemHtml .= '<div style="border-left:3px solid rgba(0,0,0,.12);background:rgba(0,0,0,.035);border-radius:8px;padding:14px 18px;margin:0 0 12px;">'
                 . '<div style="font-size:15px;line-height:1.7;color:#27272a;">' . $actorHtml . $excerptHtml . '</div>'
@@ -86,7 +88,7 @@ class MaltoseMailTemplate {
             : '';
 
         return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
-            . '<body style="margin:0;padding:0;background:#f4f4f5;">'
+            . '<body style="margin:0;padding:0;background:#f4f4f5;font-family:' . self::FONT . ';">'
             . '<div style="background:#f4f4f5;padding:28px 14px 40px;">'
             . '<div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:14px;box-shadow:0 15px 35px rgba(50,50,93,.08),0 5px 15px rgba(0,0,0,.05);padding:36px 32px;">'
             . '<div style="font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#a1a1aa;text-align:center;">' . esc_html($site) . '</div>'

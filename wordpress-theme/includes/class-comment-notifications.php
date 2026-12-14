@@ -33,6 +33,9 @@ class MaltoseCommentNotifications {
         add_action('wp_login', [self::class, 'onLogin'], 10, 2);
         add_action('deleted_user', [self::class, 'onUserDeleted'], 10, 1);
         add_action('deleted_post', [self::class, 'onPostDeleted'], 10, 1);
+        add_action('deleted_comment', [self::class, 'onCommentDeleted'], 10, 1);
+        add_action('trashed_comment', [self::class, 'onCommentDeleted'], 10, 1);
+        add_action('spammed_comment', [self::class, 'onCommentDeleted'], 10, 1);
         add_action('graphql_register_types', [self::class, 'registerGraphQL']);
 
         // The new system owns post-author notifications; moderation email stays.
@@ -82,6 +85,10 @@ class MaltoseCommentNotifications {
 
     public static function onPostDeleted(int $postId): void {
         MaltoseNotificationStore::deleteForPost($postId);
+    }
+
+    public static function onCommentDeleted(int $commentId): void {
+        MaltoseNotificationStore::deleteForComment($commentId);
     }
 
     public static function onComment(int $commentId, $approved, array $commentdata): void {

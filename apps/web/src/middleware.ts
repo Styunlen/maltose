@@ -342,7 +342,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // 幽灵登录态（ADR-0012 回归修复）：session 有效（UI 显示已登录）但 WP
     // 凭据最终无效（token 缺失 / 过期 / 刷新失败 → wpUserId 为空）。此时
     // 发评论/编辑全部 401，UI 却保持登录。清除 session 并重定向回当前页
-    // 带 auth_error，让 AuthErrorToast 提示重新登录。只对页面请求生效。
+    // 带 auth_error，让 AuthToasts 提示重新登录。只对页面请求生效。
     if (
       context.locals.user &&
       context.locals.wpUserId === null &&

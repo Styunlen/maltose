@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Button, Card, PageHeader, Toast } from "../components";
+import { Button, Card, PageHeader } from "../components";
+import { toast } from "../lib/toast";
 import {
   adminApi,
   type DataItem,
@@ -57,10 +58,6 @@ export function DataPage() {
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [busy, setBusy] = React.useState(false);
   const [report, setReport] = React.useState<string | null>(null);
-  const [toast, setToast] = React.useState<{
-    kind: "success" | "error";
-    message: string;
-  } | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const [importMode, setImportMode] = React.useState<"restore" | "migrate">(
     "restore",
@@ -76,10 +73,9 @@ export function DataPage() {
         setSelected(new Set());
       })
       .catch((error) =>
-        setToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : "数据预览加载失败",
-        }),
+        toast.error(
+          error instanceof Error ? error.message : "数据预览加载失败",
+        ),
       );
   }, []);
 
@@ -88,10 +84,9 @@ export function DataPage() {
       .migrationsStatus()
       .then(setMigrations)
       .catch((error) =>
-        setToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : "迁移状态加载失败",
-        }),
+        toast.error(
+          error instanceof Error ? error.message : "迁移状态加载失败",
+        ),
       );
   }, []);
 
@@ -122,7 +117,7 @@ export function DataPage() {
 
   const exportSelected = async () => {
     if (chosenExportable.length === 0) {
-      setToast({ kind: "error", message: "所选条目中没有可导出的数据" });
+      toast.error("所选条目中没有可导出的数据");
       return;
     }
     setBusy(true);
@@ -131,15 +126,9 @@ export function DataPage() {
         chosenExportable.map((item) => item.key),
       );
       downloadJson(bundle);
-      setToast({
-        kind: "success",
-        message: `已导出 ${chosenExportable.length} 类`,
-      });
+      toast.success(`已导出 ${chosenExportable.length} 类`);
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "导出失败",
-      });
+      toast.error(error instanceof Error ? error.message : "导出失败");
     } finally {
       setBusy(false);
     }
@@ -148,7 +137,7 @@ export function DataPage() {
   const importFile = async () => {
     const file = fileRef.current?.files?.[0];
     if (!file) {
-      setToast({ kind: "error", message: "请先选择 JSON 文件" });
+      toast.error("请先选择 JSON 文件");
       return;
     }
     setBusy(true);
@@ -157,13 +146,10 @@ export function DataPage() {
       const payload = JSON.parse(text);
       const { report: result } = await adminApi.dataImport(payload, importMode);
       setReport(summarizeReport(result));
-      setToast({ kind: "success", message: "导入完成" });
+      toast.success("导入完成");
       load();
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "导入失败",
-      });
+      toast.error(error instanceof Error ? error.message : "导入失败");
     } finally {
       setBusy(false);
     }
@@ -180,18 +166,14 @@ export function DataPage() {
     setMigrationBusy(true);
     try {
       const result = await adminApi.migrationsRun(key);
-      setToast({
-        kind: "success",
-        message: result.already
+      toast.success(
+        result.already
           ? `迁移 ${key} 已应用，无需重复执行`
           : `迁移 ${key} 执行完成`,
-      });
+      );
       loadMigrations();
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "迁移执行失败",
-      });
+      toast.error(error instanceof Error ? error.message : "迁移执行失败");
     } finally {
       setMigrationBusy(false);
     }
@@ -199,7 +181,7 @@ export function DataPage() {
 
   const cleanup = async () => {
     if (chosenCleanable.length === 0) {
-      setToast({ kind: "error", message: "所选条目中没有可清理的数据" });
+      toast.error("所选条目中没有可清理的数据");
       return;
     }
     const names = chosenCleanable.map((item) => item.label).join("、");
@@ -218,13 +200,10 @@ export function DataPage() {
         (sum, value) => sum + Number(value),
         0,
       );
-      setToast({ kind: "success", message: `已清理 ${count} 条记录` });
+      toast.success(`已清理 ${count} 条记录`);
       load();
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "清理失败",
-      });
+      toast.error(error instanceof Error ? error.message : "清理失败");
     } finally {
       setBusy(false);
     }
@@ -473,14 +452,6 @@ export function DataPage() {
             </tbody>
           </table>
         </Card>
-      )}
-
-      {toast && (
-        <Toast
-          kind={toast.kind}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
       )}
     </>
   );

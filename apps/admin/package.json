@@ -7,8 +7,11 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@animate-ui/react": "^2.5.1",
+    "@base-ui/react": "^1.9.0",
     "@maltose/shared": "workspace:*",
     "lucide-react": "^1.14.0",
+    "motion": "^15.0.2",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },

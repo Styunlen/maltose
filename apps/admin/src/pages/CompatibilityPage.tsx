@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Button, Card, PageHeader, TextInput, Toast } from "../components";
+import { Button, Card, PageHeader, TextInput } from "../components";
+import { toast } from "../lib/toast";
 import {
   adminApi,
   type ContentFilterItem,
@@ -72,10 +73,6 @@ export function CompatibilityPage() {
   const [data, setData] = React.useState<DocumentPolicyPayload | null>(null);
   const [policy, setPolicy] = React.useState<DocumentPolicy | null>(null);
   const [busy, setBusy] = React.useState(false);
-  const [toast, setToast] = React.useState<{
-    kind: "success" | "error";
-    message: string;
-  } | null>(null);
 
   const load = React.useCallback(() => {
     adminApi
@@ -85,10 +82,7 @@ export function CompatibilityPage() {
         setPolicy(clonePolicy(payload.policy));
       })
       .catch((error) =>
-        setToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : "加载失败",
-        }),
+        toast.error(error instanceof Error ? error.message : "加载失败"),
       );
   }, []);
 
@@ -112,7 +106,10 @@ export function CompatibilityPage() {
       return { ...prev, head: { ...prev.head, overrides } };
     });
 
-  const setFilterStatus = (item: ContentFilterItem, status: ContentFilterStatus) =>
+  const setFilterStatus = (
+    item: ContentFilterItem,
+    status: ContentFilterStatus,
+  ) =>
     setPolicy((prev) => {
       if (!prev) return prev;
       const current = prev.contentFilters.documentLevel[item.id] ?? {};
@@ -133,12 +130,9 @@ export function CompatibilityPage() {
       const saved = await adminApi.saveDocumentPolicy(policy);
       setData(saved);
       setPolicy(clonePolicy(saved.policy));
-      setToast({ kind: "success", message: "兼容性策略已保存；Astro 端最长 5 分钟后生效" });
+      toast.success("兼容性策略已保存；Astro 端最长 5 分钟后生效");
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "保存失败",
-      });
+      toast.error(error instanceof Error ? error.message : "保存失败");
     } finally {
       setBusy(false);
     }
@@ -149,12 +143,9 @@ export function CompatibilityPage() {
     try {
       const refreshed = await adminApi.rescanDocumentPolicy();
       setData(refreshed);
-      setToast({ kind: "success", message: "已重新扫描 content filters" });
+      toast.success("已重新扫描 content filters");
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "扫描失败",
-      });
+      toast.error(error instanceof Error ? error.message : "扫描失败");
     } finally {
       setBusy(false);
     }
@@ -166,12 +157,9 @@ export function CompatibilityPage() {
       const refreshed = await adminApi.purgeDocumentCache();
       setData(refreshed);
       setPolicy(clonePolicy(refreshed.policy));
-      setToast({ kind: "success", message: "文档槽缓存已清理" });
+      toast.success("文档槽缓存已清理");
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "清理失败",
-      });
+      toast.error(error instanceof Error ? error.message : "清理失败");
     } finally {
       setBusy(false);
     }
@@ -197,9 +185,10 @@ export function CompatibilityPage() {
       <div className="mb-5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
         <div className="font-semibold">Head 策略生效延迟</div>
         <p className="mt-1 text-xs leading-relaxed opacity-90">
-          策略保存后，Astro 端的 document slots 进程内缓存最长 5 分钟；新请求会在缓存过期后使用新策略。
-          需要立即生效时，请重启 Astro web 进程。下方“清理文档槽缓存”只清理 WordPress
-          transient，不会清理 Astro 进程内缓存。
+          策略保存后，Astro 端的 document slots 进程内缓存最长 5
+          分钟；新请求会在缓存过期后使用新策略。 需要立即生效时，请重启 Astro
+          web 进程。下方“清理文档槽缓存”只清理 WordPress transient，不会清理
+          Astro 进程内缓存。
         </p>
       </div>
 
@@ -232,10 +221,7 @@ export function CompatibilityPage() {
                   className="h-8 rounded-lg border border-border bg-card px-2 text-xs"
                   value={policy.head.overrides[key] ?? ""}
                   onChange={(event) =>
-                    setHeadOverride(
-                      key,
-                      event.target.value as "" | HeadOwner,
-                    )
+                    setHeadOverride(key, event.target.value as "" | HeadOwner)
                   }
                 >
                   <option value="">跟随默认</option>
@@ -269,7 +255,8 @@ export function CompatibilityPage() {
                 Content filters
               </div>
               <div className="mt-0.5 text-xs text-muted-foreground">
-                未知 filter 默认 document-level / unsupported；正文始终走 GraphQL blocks。
+                未知 filter 默认 document-level / unsupported；正文始终走
+                GraphQL blocks。
               </div>
             </div>
             <div className="text-xs text-muted-foreground">
@@ -370,7 +357,9 @@ export function CompatibilityPage() {
                             </a>
                           </div>
                         ) : (
-                          <span className="text-muted-foreground">未配置仓库</span>
+                          <span className="text-muted-foreground">
+                            未配置仓库
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -392,7 +381,8 @@ export function CompatibilityPage() {
             </div>
             <div>
               WP: {data.versions.wp} · theme: {data.versions.theme.name}@
-              {data.versions.theme.version} · plugins: {data.versions.plugins.length}
+              {data.versions.theme.version} · plugins:{" "}
+              {data.versions.plugins.length}
             </div>
           </div>
           <div className="mt-4 flex items-center gap-3">
@@ -426,14 +416,6 @@ export function CompatibilityPage() {
           </div>
         </Card>
       </div>
-
-      {toast && (
-        <Toast
-          kind={toast.kind}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
-      )}
     </div>
   );
 }

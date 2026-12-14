@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, Card, Field, PageHeader, Switch, Toast } from "../components";
+import { Button, Card, Field, PageHeader, Switch } from "../components";
+import { toast } from "../lib/toast";
 import { useSettingsForm } from "../lib/useSettingsForm";
 import type { SocialLink } from "../lib/api";
 
@@ -9,7 +10,7 @@ function emptyLink(): SocialLink {
 }
 
 export function SiteConfigPage() {
-  const { form, users, saving, toast, setToast, set, save } = useSettingsForm();
+  const { form, users, saving, set, save } = useSettingsForm();
   const [manualId, setManualId] = React.useState("");
 
   if (!form) {
@@ -317,7 +318,7 @@ export function SiteConfigPage() {
                 onClick={() => {
                   const id = Number.parseInt(manualId, 10);
                   if (!Number.isFinite(id) || id <= 0) {
-                    setToast({ kind: "error", message: "请输入有效的用户 ID" });
+                    toast.error("请输入有效的用户 ID");
                     return;
                   }
                   toggleOwner(id, true);
@@ -451,14 +452,6 @@ export function SiteConfigPage() {
           />
         </Field>
       </Card>
-
-      {toast && (
-        <Toast
-          kind={toast.kind}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
-      )}
     </>
   );
 }

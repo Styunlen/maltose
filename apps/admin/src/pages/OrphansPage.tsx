@@ -1,23 +1,17 @@
 import * as React from "react";
-import { Card, PageHeader, Toast } from "../components";
+import { Card, PageHeader } from "../components";
+import { toast } from "../lib/toast";
 import { adminApi, type OrphanCommentItem } from "../lib/api";
 
 export function OrphansPage() {
   const [items, setItems] = React.useState<OrphanCommentItem[] | null>(null);
-  const [toast, setToast] = React.useState<{
-    kind: "success" | "error";
-    message: string;
-  } | null>(null);
 
   React.useEffect(() => {
     adminApi
       .orphanComments()
       .then(({ items: list }) => setItems(list))
       .catch((error) =>
-        setToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : "列表加载失败",
-        }),
+        toast.error(error instanceof Error ? error.message : "列表加载失败"),
       );
   }, []);
 
@@ -88,13 +82,6 @@ export function OrphansPage() {
           </table>
         )}
       </Card>
-      {toast && (
-        <Toast
-          kind={toast.kind}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
-      )}
     </>
   );
 }

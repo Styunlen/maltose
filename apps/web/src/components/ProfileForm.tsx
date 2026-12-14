@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useState, useEffect } from "react";
+import { decodeHtmlEntities } from "@maltose/core/site-config";
 
 export interface ProfileFormProps {
   /** 保存成功后回调（内嵌场景用，替代页面跳转）。 */
@@ -49,7 +50,7 @@ export default function ProfileForm({
           setUsername(profile.user.username || "");
           setDisplayName(profile.user.name || "");
           setWebsiteUrl(profile.user.url || "");
-          setDescription(profile.user.description || "");
+          setDescription(decodeHtmlEntities(profile.user.description || ""));
           if (profile.user.maltoseLastLogin) {
             setLastLogin(
               new Date(profile.user.maltoseLastLogin).toLocaleString("zh-CN"),

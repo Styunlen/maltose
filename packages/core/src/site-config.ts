@@ -48,18 +48,53 @@ export function formatAnnouncementDate(value: string): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-/** Strip HTML tags and collapse whitespace, capped at `max` chars. */
-export function stripHtml(text: string, max = 80): string {
-  const plain = text
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
+/** Named entities we expect in WordPress text fields (one decode pass). */
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  apos: "'",
+  gt: ">",
+  lt: "<",
+  nbsp: " ",
+  quot: '"',
+};
+
+/**
+ * Decode one level of HTML entities without decoding replacement output again
+ * (`&amp;amp;` → `&amp;`). WordPress stores plain-text profile fields through
+ * KSES, which encodes bare `&` as `&amp;`; render/edit paths must decode once.
+ */
+export function decodeHtmlEntities(text: string): string {
+  return text.replace(
+    /&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]+);/gi,
+    (match, entity: string) => {
+      if (entity.startsWith("#")) {
+        const hex = entity[1]?.toLowerCase() === "x";
+        const raw = hex ? entity.slice(2) : entity.slice(1);
+        const code = Number.parseInt(raw, hex ? 16 : 10);
+        if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) {
+          return match;
+        }
+        try {
+          return String.fromCodePoint(code);
+        } catch {
+          return match;
+        }
+      }
+      return NAMED_ENTITIES[entity.toLowerCase()] ?? match;
+    },
+  );
+}
+
+/** Strip HTML tags, decode one entity level and collapse whitespace. */
+export function toPlainText(text: string): string {
+  return decodeHtmlEntities(text.replace(/<[^>]*>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** Strip HTML tags and collapse whitespace, capped at `max` chars. */
+export function stripHtml(text: string, max = 80): string {
+  const plain = toPlainText(text);
   if (plain.length <= max) return plain;
   return `${plain.slice(0, max - 1).trimEnd()}…`;
 }

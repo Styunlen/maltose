@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { createHash } from "node:crypto";
+import { join } from "node:path";
 import { RateLimiterMemory, RateLimiterRedis } from "rate-limiter-flexible";
 import { connectRedisIfConfigured } from "@lib/auth/redis";
 import { resolveClientIp } from "@lib/client-address";
@@ -26,6 +27,14 @@ const OTP_SEND_RATE_LIMIT_OPTS = {
   duration: Number(process.env.OTP_SEND_RATE_WINDOW_SEC) || 3600,
   keyPrefix: "otp_send",
 };
+
+// LMDB counters live next to the GraphQL cache by default: that directory is
+// created by the deploy user, while the parent `.cache` can be root-owned
+// (which made a relative `.cache/ratelimit` throw EACCES and every OTP send
+// look like a 429). Override with RATE_LIMIT_LMDB_PATH when needed.
+const LMDB_RATE_LIMIT_PATH =
+  process.env.RATE_LIMIT_LMDB_PATH ||
+  join(process.env.GRAPHQL_CACHE_PATH || ".cache/graphql", "ratelimit");
 
 // Lazy-initialized rate limiter. The backend follows the cache driver
 // (GRAPHQL_CACHE_DRIVER, ADR-0032): redis → shared via Redis (multi-instance
@@ -56,7 +65,7 @@ async function createLimiter(opts: {
   }
 
   if (driver === "lmdb") {
-    return new RateLimiterLmdb(opts);
+    return new RateLimiterLmdb({ ...opts, path: LMDB_RATE_LIMIT_PATH });
   }
 
   return new RateLimiterMemory(opts);
@@ -66,18 +75,58 @@ let viewRateLimiterPromise: Promise<AnyLimiter> | null = null;
 
 function getViewRateLimiter(): Promise<AnyLimiter> {
   if (!viewRateLimiterPromise) {
-    viewRateLimiterPromise = createLimiter(VIEW_RATE_LIMIT_OPTS);
+    viewRateLimiterPromise = createLimiter(VIEW_RATE_LIMIT_OPTS).catch((err) => {
+      logger.error(
+        { err, module: "rate-limit" },
+        "view rate-limit backend unavailable — using in-memory fallback",
+      );
+      return new RateLimiterMemory(VIEW_RATE_LIMIT_OPTS);
+    });
   }
   return viewRateLimiterPromise;
 }
 
 let otpSendLimiterPromise: Promise<AnyLimiter> | null = null;
+let otpFallbackLimiter: RateLimiterMemory | null = null;
 
 function getOtpSendLimiter(): Promise<AnyLimiter> {
   if (!otpSendLimiterPromise) {
-    otpSendLimiterPromise = createLimiter(OTP_SEND_RATE_LIMIT_OPTS);
+    otpSendLimiterPromise = createLimiter(OTP_SEND_RATE_LIMIT_OPTS).catch((err) => {
+      logger.error(
+        { err, module: "rate-limit" },
+        "OTP rate-limit backend unavailable — using in-memory fallback",
+      );
+      return new RateLimiterMemory(OTP_SEND_RATE_LIMIT_OPTS);
+    });
   }
   return otpSendLimiterPromise;
+}
+
+async function consumeOtpSend(ip: string): Promise<boolean> {
+  try {
+    const limiter = await getOtpSendLimiter();
+    await limiter.consume(ip);
+    return true;
+  } catch (err) {
+    // A quota rejection is a RateLimiterRes object, not an Error. Anything
+    // else means the backend broke mid-flight; fall back to per-process memory
+    // rather than turning an outage into a fake "too many requests" message.
+    if (err instanceof Error) {
+      logger.error(
+        { err, module: "graphql-proxy", ip },
+        "OTP rate-limit backend failed — using in-memory fallback",
+      );
+      otpFallbackLimiter ??= new RateLimiterMemory(OTP_SEND_RATE_LIMIT_OPTS);
+      try {
+        await otpFallbackLimiter.consume(ip);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    logger.warn({ module: "graphql-proxy", ip }, "sendEmailOtp rate limited");
+    return false;
+  }
 }
 
 function getSecret(): string {
@@ -206,14 +255,16 @@ function isPublicMutation(query: string): boolean {
     // Per-IP throttle on OTP sends (public endpoint; prevents mail-bombing).
     if (/\bsendEmailOtp\s*\(/.test(query)) {
       const ip = clientAddress || "unknown";
-      try {
-        const limiter = await getOtpSendLimiter();
-        await limiter.consume(ip);
-      } catch {
-        logger.warn({ module: "graphql-proxy", ip }, "sendEmailOtp rate limited");
+      if (!(await consumeOtpSend(ip))) {
         return new Response(
           JSON.stringify({ error: "发送过于频繁，请稍后再试" }),
-          { status: 429, headers: { "Content-Type": "application/json" } },
+          {
+            status: 429,
+            headers: {
+              "Content-Type": "application/json",
+              "Retry-After": String(OTP_SEND_RATE_LIMIT_OPTS.duration),
+            },
+          },
         );
       }
     }

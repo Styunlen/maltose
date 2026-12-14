@@ -160,7 +160,7 @@ export async function markAllNotificationsRead(token: string): Promise<number> {
   }>(
     token,
     `mutation MarkAllNotificationsRead {
-      markAllMaltoseNotificationsRead { updated error }
+      markAllMaltoseNotificationsRead(input: {}) { updated error }
     }`,
   );
   return Number(data?.markAllMaltoseNotificationsRead?.updated ?? 0);
@@ -204,7 +204,7 @@ export async function emptyNotificationTrash(token: string): Promise<number> {
   }>(
     token,
     `mutation EmptyNotificationTrash {
-      emptyMaltoseNotificationTrash { deleted error }
+      emptyMaltoseNotificationTrash(input: {}) { deleted error }
     }`,
   );
   return Number(data?.emptyMaltoseNotificationTrash?.deleted ?? 0);

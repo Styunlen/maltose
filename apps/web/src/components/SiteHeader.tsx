@@ -4,6 +4,7 @@ import * as React from "react";
 import { Menu, PanelRightOpen, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationBell from "@/components/NotificationBell";
 import SettingsDrawer from "@/components/SettingsDrawer";
 import { toggleRightRail } from "@/lib/right-rail-store";
 
@@ -185,6 +186,7 @@ export default function SiteHeader({
 
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
+            <NotificationBell />
             {/* Right-rail toggle for 1280–1536px where the fixed right rail is
                 hidden but can be opened as an overlay (ADR-0043). */}
             <Button

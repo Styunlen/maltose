@@ -36,6 +36,14 @@ class MaltoseMigrations {
             'description' => '为历史文章（post + page）每个块补写持久化 clientId（UUID），幂等，已有 clientId 的块跳过。',
             'callback'    => static fn() => MaltoseBlockReference::migrateAllPosts(),
         ]);
+
+        self::register([
+            'id'          => 'comment-notifications',
+            'version'     => 1,
+            'label'       => '评论通知与订阅表',
+            'description' => '创建 maltose_comment_subscriptions 与 maltose_notifications 两张表（回复/文章订阅、站内消息、邮件队列、回收站），并为通知添加收件人去重键。',
+            'callback'    => static fn() => MaltoseNotificationStore::install(),
+        ]);
     }
 
     public static function register(array $def): void {

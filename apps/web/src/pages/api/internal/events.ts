@@ -1,0 +1,77 @@
+import type { APIRoute } from "astro";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { getSafeClientAddress } from "@/lib/client-address";
+import { publishMany } from "@/lib/event-bus";
+
+export const prerender = false;
+
+function verifySignature(timestamp: string, signature: string): boolean {
+  const secret = process.env.WP_GRAPHQL_SECRET_KEY || "";
+  if (!secret || !timestamp || !signature) return false;
+  if (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 60)
+    return false;
+  const expected = createHash("sha256")
+    .update(secret + timestamp)
+    .digest("hex");
+  const given = signature.toLowerCase();
+  if (expected.length !== given.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(expected), Buffer.from(given));
+  } catch {
+    return false;
+  }
+}
+
+export const POST: APIRoute = async (context) => {
+  // WordPress calls the Astro process directly on loopback. Never expose this
+  // ingress publicly, even with a valid signature.
+  const ip = getSafeClientAddress(context);
+  if (ip && !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ip)) {
+    return new Response(JSON.stringify({ error: "forbidden" }), {
+      status: 403,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+  const timestamp = context.request.headers.get("x-maltose-timestamp") || "";
+  const signature = context.request.headers.get("x-maltose-signature") || "";
+  if (!verifySignature(timestamp, signature)) {
+    return new Response(JSON.stringify({ error: "invalid signature" }), {
+      status: 403,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+  try {
+    interface RawRecipient {
+      userId?: unknown;
+      data?: unknown;
+    }
+    const body = (await context.request.json().catch(() => null)) as {
+      type?: unknown;
+      recipients?: unknown;
+    } | null;
+    const type = typeof body?.type === "string" ? body.type : "notification";
+    const raw: RawRecipient[] = Array.isArray(body?.recipients)
+      ? (body.recipients as RawRecipient[])
+      : [];
+    const recipients = raw
+      .filter((item) => item != null && Number(item.userId) > 0)
+      .slice(0, 500)
+      .map((item) => ({ userId: Number(item.userId), data: item.data }));
+    if (recipients.length === 0) {
+      return new Response(JSON.stringify({ ok: true, delivered: 0 }), {
+        status: 202,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    publishMany(recipients, type);
+    return new Response(
+      JSON.stringify({ ok: true, delivered: recipients.length }),
+      { status: 202, headers: { "Content-Type": "application/json" } },
+    );
+  } catch {
+    return new Response(JSON.stringify({ error: "invalid body" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+};

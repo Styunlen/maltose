@@ -95,34 +95,6 @@ export function TextInput({
   );
 }
 
-export function Toast({
-  kind,
-  message,
-  onDismiss,
-}: {
-  kind: "success" | "error";
-  message: string;
-  onDismiss: () => void;
-}) {
-  React.useEffect(() => {
-    const timer = setTimeout(onDismiss, 4000);
-    return () => clearTimeout(timer);
-  }, [onDismiss]);
-  return (
-    <div
-      className={cn(
-        "fixed right-6 top-16 z-50 rounded-lg px-4 py-2.5 text-sm font-medium shadow-lg",
-        kind === "success"
-          ? "bg-primary text-primary-foreground"
-          : "bg-destructive text-destructive-foreground",
-      )}
-      role="status"
-    >
-      {message}
-    </div>
-  );
-}
-
 export function PageHeader({
   title,
   description,

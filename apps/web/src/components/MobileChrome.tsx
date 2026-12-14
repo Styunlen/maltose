@@ -3,6 +3,7 @@
 import { ArrowLeft, FileText, Home, Search, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationBell from "@/components/NotificationBell";
 
 /**
  * Mobile WebApp chrome (ADR-0045): fixed AppBar + bottom Tabbar. Rendered only
@@ -92,7 +93,8 @@ export default function MobileChrome({
               </div>
             )}
           </div>
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <NotificationBell />
             <ThemeToggle />
           </div>
         </div>

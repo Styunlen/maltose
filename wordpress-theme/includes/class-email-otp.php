@@ -89,10 +89,10 @@ class MaltoseEmailOtp {
                 $code = self::generateCode();
                 set_transient($lastKey, time(), self::RESEND_MIN_INTERVAL);
 
-                $sent = wp_mail(
+                $sent = MaltoseMailTemplate::send(
                     $email,
                     '[' . wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES) . '] 登录验证码',
-                    '您的登录验证码是：' . $code . "\n\n" . '验证码 ' . intval(self::OTP_TTL / 60) . ' 分钟内有效。如果不是您本人操作，请忽略此邮件。',
+                    MaltoseMailTemplate::otp($code, (int) (self::OTP_TTL / 60))
                 );
 
                 if (!$sent) {
@@ -236,6 +236,10 @@ class MaltoseEmailOtp {
                 // 'private' (its fields never initialize) — both surfaced as the
                 // user.databaseId 500 and refreshToken null we fixed.
                 wp_set_current_user($user->ID);
+                MaltoseCommentNotifications::linkGuestSubscriptions(
+                    (int) $user->ID,
+                    (string) $user->user_email
+                );
 
                 self::log('verify user found: ' . $user->ID . ' email=' . $email);
 

@@ -12,7 +12,9 @@ import {
   ShieldCheck,
   Sun,
 } from "lucide-react";
-import { Toast } from "./components";
+import { Toast } from "@animate-ui/react/primitives/base-ui/toast";
+import { Toaster } from "./Toaster";
+import { toast, toastManager } from "./lib/toast";
 import { GeneralPage } from "./pages/GeneralPage";
 import { PreviewPage } from "./pages/PreviewPage";
 import { SiteConfigPage } from "./pages/SiteConfigPage";
@@ -69,16 +71,12 @@ function useAdminTheme() {
 export function App() {
   const { dark, toggle } = useAdminTheme();
   const [active, setActive] = React.useState<NavId>("general");
-  const [toast, setToast] = React.useState<{
-    kind: "success" | "error";
-    message: string;
-  } | null>(null);
 
   // Session-expiry / fetch errors from the api layer surface here.
   React.useEffect(() => {
     const onApiError = (event: Event) => {
       const detail = (event as CustomEvent<{ message: string }>).detail;
-      setToast({ kind: "error", message: detail?.message || "请求失败" });
+      toast.error(detail?.message || "请求失败");
     };
     window.addEventListener("maltose:admin-api-error", onApiError);
     return () =>
@@ -86,72 +84,70 @@ export function App() {
   }, []);
 
   return (
-    <div className="maltose-admin flex min-h-full">
-      <aside className="w-52 shrink-0">
-        <div className="sticky top-6">
-          <div className="mb-4 flex items-center gap-2 px-2">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-mint-600 text-sm font-bold text-primary-foreground shadow-[0_0_10px] shadow-primary/30">
-              M
-            </span>
-            <div>
-              <div className="text-sm font-bold text-foreground">Maltose</div>
-              <div className="text-[11px] text-muted-foreground">主题后台</div>
+    <Toast.Provider toastManager={toastManager} limit={3} timeout={4000}>
+      <div className="maltose-admin flex min-h-full">
+        <aside className="w-52 shrink-0">
+          <div className="sticky top-6">
+            <div className="mb-4 flex items-center gap-2 px-2">
+              <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-mint-600 text-sm font-bold text-primary-foreground shadow-[0_0_10px] shadow-primary/30">
+                M
+              </span>
+              <div>
+                <div className="text-sm font-bold text-foreground">Maltose</div>
+                <div className="text-[11px] text-muted-foreground">
+                  主题后台
+                </div>
+              </div>
             </div>
+            <nav className="flex flex-col gap-0.5">
+              {NAV_GROUPS.map((group) => {
+                const Icon = group.icon;
+                const isActive = active === group.id;
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    onClick={() => setActive(group.id)}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
+                      isActive
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <Icon className="size-4" />
+                    {group.label}
+                  </button>
+                );
+              })}
+            </nav>
+            <button
+              type="button"
+              onClick={toggle}
+              className="mt-4 flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              {dark ? (
+                <Sun className="size-4" />
+              ) : (
+                <MoonStar className="size-4" />
+              )}
+              {dark ? "浅色" : "深色"}
+            </button>
           </div>
-          <nav className="flex flex-col gap-0.5">
-            {NAV_GROUPS.map((group) => {
-              const Icon = group.icon;
-              const isActive = active === group.id;
-              return (
-                <button
-                  key={group.id}
-                  type="button"
-                  onClick={() => setActive(group.id)}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-primary/15 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  <Icon className="size-4" />
-                  {group.label}
-                </button>
-              );
-            })}
-          </nav>
-          <button
-            type="button"
-            onClick={toggle}
-            className="mt-4 flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            {dark ? (
-              <Sun className="size-4" />
-            ) : (
-              <MoonStar className="size-4" />
-            )}
-            {dark ? "浅色" : "深色"}
-          </button>
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1 pl-8">
-        {active === "general" && <GeneralPage />}
-        {active === "preview" && <PreviewPage />}
-        {active === "site-config" && <SiteConfigPage />}
-        {active === "announcements" && <AnnouncementsPage />}
-        {active === "data" && <DataPage />}
+        </aside>
+        <main className="min-w-0 flex-1 pl-8">
+          {active === "general" && <GeneralPage />}
+          {active === "preview" && <PreviewPage />}
+          {active === "site-config" && <SiteConfigPage />}
+          {active === "announcements" && <AnnouncementsPage />}
+          {active === "data" && <DataPage />}
           {active === "test-data" && <TestDataPage />}
-        {active === "uninstall" && <UninstallPage />}
-        {active === "orphans" && <OrphansPage />}
-        {active === "compatibility" && <CompatibilityPage />}
-      </main>
-      {toast && (
-        <Toast
-          kind={toast.kind}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
-      )}
-    </div>
+          {active === "uninstall" && <UninstallPage />}
+          {active === "orphans" && <OrphansPage />}
+          {active === "compatibility" && <CompatibilityPage />}
+        </main>
+      </div>
+      <Toaster />
+    </Toast.Provider>
   );
 }

@@ -5,12 +5,11 @@ import {
   PageHeader,
   Switch,
   TextInput,
-  Toast,
 } from "../components";
 import { useSettingsForm } from "../lib/useSettingsForm";
 
 export function PreviewPage() {
-  const { form, saving, toast, setToast, set, save } = useSettingsForm();
+  const { form, saving, set, save } = useSettingsForm();
 
   if (!form) {
     return <PageHeader title="阅读增强" description="内链悬浮预览的参数" />;
@@ -100,13 +99,6 @@ export function PreviewPage() {
           />
         </Field>
       </Card>
-      {toast && (
-        <Toast
-          kind={toast.kind}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
-      )}
     </>
   );
 }

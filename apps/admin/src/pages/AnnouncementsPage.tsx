@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Pencil, Plus, Star, Trash2 } from "lucide-react";
-import { Button, Card, Field, PageHeader, Switch, Toast } from "../components";
+import { Button, Card, Field, PageHeader, Switch } from "../components";
+import { toast } from "../lib/toast";
 import {
   adminApi,
   type AnnouncementItem,
@@ -49,20 +50,13 @@ export function AnnouncementsPage() {
   const [items, setItems] = React.useState<AnnouncementItem[] | null>(null);
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [saving, setSaving] = React.useState(false);
-  const [toast, setToast] = React.useState<{
-    kind: "success" | "error";
-    message: string;
-  } | null>(null);
 
   const load = React.useCallback(() => {
     adminApi
       .listAnnouncements()
       .then(({ items: list }) => setItems(sortItems(list)))
       .catch((error) =>
-        setToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : "公告加载失败",
-        }),
+        toast.error(error instanceof Error ? error.message : "公告加载失败"),
       );
   }, []);
 
@@ -85,7 +79,7 @@ export function AnnouncementsPage() {
   const save = async () => {
     if (!draft) return;
     if (stripHtml(draft.content) === "") {
-      setToast({ kind: "error", message: "公告内容不能为空" });
+      toast.error("公告内容不能为空");
       return;
     }
     const payload: AnnouncementPayload = {
@@ -97,18 +91,15 @@ export function AnnouncementsPage() {
     try {
       if (draft.id === null) {
         await adminApi.createAnnouncement(payload);
-        setToast({ kind: "success", message: "已发布" });
+        toast.success("已发布");
       } else {
         await adminApi.updateAnnouncement(draft.id, payload);
-        setToast({ kind: "success", message: "已保存" });
+        toast.success("已保存");
       }
       setDraft(null);
       load();
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "保存失败",
-      });
+      toast.error(error instanceof Error ? error.message : "保存失败");
     } finally {
       setSaving(false);
     }
@@ -119,13 +110,10 @@ export function AnnouncementsPage() {
     if (!window.confirm(`删除这条公告？\n\n${preview}`)) return;
     try {
       await adminApi.deleteAnnouncement(item.id);
-      setToast({ kind: "success", message: "已删除" });
+      toast.success("已删除");
       load();
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "删除失败",
-      });
+      toast.error(error instanceof Error ? error.message : "删除失败");
     }
   };
 
@@ -256,14 +244,6 @@ export function AnnouncementsPage() {
           </div>
         )}
       </Card>
-
-      {toast && (
-        <Toast
-          kind={toast.kind}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
-      )}
     </>
   );
 }

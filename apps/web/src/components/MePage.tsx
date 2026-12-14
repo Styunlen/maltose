@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import {
+  BellRing,
   Clock,
   FolderTree,
+  Inbox,
   Info,
   Link2,
   LogOut,
@@ -14,6 +16,11 @@ import {
   UserRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  getUnreadCount,
+  refreshUnreadCount,
+  subscribeUnreadCount,
+} from "@/lib/notification-state";
 
 /**
  * "我的" tab (ADR-0045). Rendered as its own island outside LayoutShell's
@@ -69,6 +76,7 @@ function Row({
   onClick,
   danger,
   accent,
+  badge,
   last,
 }: {
   icon: React.ComponentType<{ className?: string }>;
@@ -78,6 +86,7 @@ function Row({
   onClick?: () => void;
   danger?: boolean;
   accent?: boolean;
+  badge?: number;
   last?: boolean;
 }) {
   const cls = cn(
@@ -101,11 +110,16 @@ function Row({
       <span className="min-w-0 flex-1">
         <span
           className={cn(
-            "block text-sm font-semibold",
+            "flex items-center gap-2 text-sm font-semibold",
             danger ? "text-destructive" : "text-foreground",
           )}
         >
           {label}
+          {badge ? (
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground">
+              {badge > 99 ? "99+" : badge}
+            </span>
+          ) : null}
         </span>
         {note && (
           <span className="mt-0.5 block truncate text-[0.7rem] text-muted-foreground">
@@ -147,6 +161,11 @@ export default function MePage({
 }) {
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const unread = React.useSyncExternalStore(
+    subscribeUnreadCount,
+    getUnreadCount,
+    () => 0,
+  );
 
   React.useEffect(() => {
     let cancelled = false;
@@ -170,6 +189,14 @@ export default function MePage({
   const openSettings = () => {
     window.dispatchEvent(new CustomEvent("maltose:open-settings"));
   };
+
+  React.useEffect(() => {
+    if (!user) return;
+    void refreshUnreadCount();
+    const onFocus = () => void refreshUnreadCount();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [user]);
 
   const login = () => {
     window.location.href = `/login?redirect=${encodeURIComponent("/me")}`;
@@ -206,6 +233,19 @@ export default function MePage({
             </div>
           </div>
           <div className="border-t border-border/35">
+            <Row
+              icon={Inbox}
+              label="消息中心"
+              note="回复与文章新评论通知"
+              href="/me/notifications"
+              badge={unread}
+            />
+            <Row
+              icon={BellRing}
+              label="通知设置"
+              note="邮件开关与重新订阅"
+              href="/me/notification-settings"
+            />
             <Row
               icon={MessageSquare}
               label="我的评论"

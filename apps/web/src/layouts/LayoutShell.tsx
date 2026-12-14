@@ -6,7 +6,9 @@ import NavigationProgress from "@/components/NavigationProgress";
 import ScrollProgress from "@/components/ScrollProgress";
 import SiteHeader from "@/components/SiteHeader";
 import AuthProvider from "@/components/AuthProvider";
-import AuthErrorToast from "@/components/AuthErrorToast";
+import AuthToasts from "@/components/AuthToasts";
+import NotificationStream from "@/components/NotificationStream";
+import ToastProvider from "@/components/ToastProvider";
 import ExternalLinkGuard from "@/components/ExternalLinkGuard";
 import HoverPreviewProvider from "@/components/HoverPreviewProvider";
 import LazyLive2DAvatar from "@/components/LazyLive2DAvatar";
@@ -80,83 +82,86 @@ export default function LayoutShell({
 
   return (
     <MotionConfig reducedMotion="user">
-      <NavigationProgress />
-      <ScrollProgress />
-      <AuthProvider initialUser={initialUser}>
-        <AuthErrorToast />
-        <ExternalLinkGuard />
-        <HoverPreviewProvider />
-        {/* MC 皮肤 3D 看板娘（ADR-0027）：可在设置里关闭，关闭时不加载 3D viewer。 */}
-        <LazyLive2DAvatar />
-        <ReadingTools pathname={pathname} />
-        <div
-          ref={railRootRef}
-          style={railInitialStyle}
-          className={`[--header-height:3.5rem] md:[--header-height:4rem] ${
-            sidebarStartsAfterIntro
-              ? // Homepage first page: the rail sits over the banner and is
-                // revealed by RailChromeBridge after the intro. Starting at 1
-                // made it flash visible for a frame during ClientRouter swaps.
-                "[--rail-opacity:0] [--rail-pe:none]"
-              : "[--rail-opacity:1] [--rail-pe:auto]"
-          }`}
-        >
-          <RailChromeBridge
-            active={sidebarStartsAfterIntro}
-            targetRef={railRootRef}
-          />
-          {/* Mobile WebApp chrome (ADR-0045): AppBar + Tabbar + Splash (<768px) */}
-          <MobileChrome
-            pathname={pathname}
-            siteName={generalSettings?.title || "Blog"}
-            siteDescription={generalSettings?.description || ""}
-          />
-          <SiteHeader
-            menu={menu}
-            generalSettings={generalSettings}
-            homepageIntroChrome={sidebarStartsAfterIntro}
-          />
-          <SidebarProvider>
-            <SidebarLeft
-              generalSettings={generalSettings}
-              siteConfig={siteConfig}
-              announcements={announcements}
+      <ToastProvider>
+        <NavigationProgress />
+        <ScrollProgress />
+        <AuthProvider initialUser={initialUser}>
+          <AuthToasts />
+          <NotificationStream />
+          <ExternalLinkGuard />
+          <HoverPreviewProvider />
+          {/* MC 皮肤 3D 看板娘（ADR-0027）：可在设置里关闭，关闭时不加载 3D viewer。 */}
+          <LazyLive2DAvatar />
+          <ReadingTools pathname={pathname} />
+          <div
+            ref={railRootRef}
+            style={railInitialStyle}
+            className={`[--header-height:3.5rem] md:[--header-height:4rem] ${
+              sidebarStartsAfterIntro
+                ? // Homepage first page: the rail sits over the banner and is
+                  // revealed by RailChromeBridge after the intro. Starting at 1
+                  // made it flash visible for a frame during ClientRouter swaps.
+                  "[--rail-opacity:0] [--rail-pe:none]"
+                : "[--rail-opacity:1] [--rail-pe:auto]"
+            }`}
+          >
+            <RailChromeBridge
+              active={sidebarStartsAfterIntro}
+              targetRef={railRootRef}
             />
-            <SidebarInset className="bg-transparent md:top-(--header-height) max-w-5xl mx-auto">
-              <header className="hidden h-14 shrink-0 items-center gap-2 border-b border-border/30 bg-background/50 px-4 md:flex">
-                <SidebarTrigger className="hidden size-8 rounded-xl hover:bg-primary/20 hover:text-primary transition-all duration-200 md:inline-flex" />
-                <Separator
-                  orientation="vertical"
-                  className="mr-2 h-4 bg-border/50"
-                />
-                <Breadcrumb>
-                  <BreadcrumbList>
-                    <BreadcrumbItem>
-                      <BreadcrumbPage className="text-foreground/80 font-semibold tracking-tight">
-                        {generalSettings?.title || "Blog"}
-                      </BreadcrumbPage>
-                    </BreadcrumbItem>
-                  </BreadcrumbList>
-                </Breadcrumb>
-              </header>
-              <div className="flex flex-1 flex-col max-w-5xl mx-auto w-full p-4 pt-[calc(3.5rem+env(safe-area-inset-top,0px)+1rem)] pb-[calc(4rem+env(safe-area-inset-bottom,0px)+1rem)] md:p-6 md:pt-6 md:pb-6">
-                {(pathname === "/" || pathname === "/index.html") &&
-                  announcements &&
-                  announcements.length > 0 && (
-                    <AnnouncementBar announcements={announcements} />
-                  )}
-                {children}
-              </div>
-            </SidebarInset>
-            <SidebarRight
+            {/* Mobile WebApp chrome (ADR-0045): AppBar + Tabbar + Splash (<768px) */}
+            <MobileChrome
+              pathname={pathname}
+              siteName={generalSettings?.title || "Blog"}
+              siteDescription={generalSettings?.description || ""}
+            />
+            <SiteHeader
               menu={menu}
               generalSettings={generalSettings}
-              sidebarData={sidebarData}
-              pathname={pathname}
+              homepageIntroChrome={sidebarStartsAfterIntro}
             />
-          </SidebarProvider>
-        </div>
-      </AuthProvider>
+            <SidebarProvider>
+              <SidebarLeft
+                generalSettings={generalSettings}
+                siteConfig={siteConfig}
+                announcements={announcements}
+              />
+              <SidebarInset className="bg-transparent md:top-(--header-height) max-w-5xl mx-auto">
+                <header className="hidden h-14 shrink-0 items-center gap-2 border-b border-border/30 bg-background/50 px-4 md:flex">
+                  <SidebarTrigger className="hidden size-8 rounded-xl hover:bg-primary/20 hover:text-primary transition-all duration-200 md:inline-flex" />
+                  <Separator
+                    orientation="vertical"
+                    className="mr-2 h-4 bg-border/50"
+                  />
+                  <Breadcrumb>
+                    <BreadcrumbList>
+                      <BreadcrumbItem>
+                        <BreadcrumbPage className="text-foreground/80 font-semibold tracking-tight">
+                          {generalSettings?.title || "Blog"}
+                        </BreadcrumbPage>
+                      </BreadcrumbItem>
+                    </BreadcrumbList>
+                  </Breadcrumb>
+                </header>
+                <div className="flex flex-1 flex-col max-w-5xl mx-auto w-full p-4 pt-[calc(3.5rem+env(safe-area-inset-top,0px)+1rem)] pb-[calc(4rem+env(safe-area-inset-bottom,0px)+1rem)] md:p-6 md:pt-6 md:pb-6">
+                  {(pathname === "/" || pathname === "/index.html") &&
+                    announcements &&
+                    announcements.length > 0 && (
+                      <AnnouncementBar announcements={announcements} />
+                    )}
+                  {children}
+                </div>
+              </SidebarInset>
+              <SidebarRight
+                menu={menu}
+                generalSettings={generalSettings}
+                sidebarData={sidebarData}
+                pathname={pathname}
+              />
+            </SidebarProvider>
+          </div>
+        </AuthProvider>
+      </ToastProvider>
     </MotionConfig>
   );
 }

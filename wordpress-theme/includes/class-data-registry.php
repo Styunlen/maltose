@@ -25,6 +25,7 @@ class MaltoseDataRegistry {
     const MEDIUM_TRANSIENT    = 'transient';
     const MEDIUM_FILE         = 'file';
     const MEDIUM_POST_TYPE    = 'post_type';
+    const MEDIUM_TABLE        = 'table';
 
     const CLEAN_CLEAN = 'clean';
     const CLEAN_ASK   = 'ask';
@@ -100,6 +101,24 @@ class MaltoseDataRegistry {
                 'label' => "设置项 (option: {$key})",
             ]);
         }
+
+        // 评论通知（ADR-0068）：自定义表，卸载向导按前缀整表删除。
+        foreach (['maltose_comment_subscriptions', 'maltose_notifications'] as $table) {
+            self::register([
+                'key' => $table,
+                'medium' => self::MEDIUM_TABLE,
+                'cleanup' => self::CLEAN_CLEAN,
+                'exportable' => false,
+                'label' => "评论通知数据表 (table: {prefix}{$table})",
+            ]);
+        }
+        self::register([
+            'key' => 'maltose_notification_schema',
+            'medium' => self::MEDIUM_OPTION,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => false,
+            'label' => '评论通知表结构版本 (option: maltose_notification_schema)',
+        ]);
 
         // OTP 日志文件：无界追加 + 含 PII，卸载时删除。
         self::register([
@@ -396,6 +415,10 @@ class MaltoseDataRegistry {
             case self::MEDIUM_POST_TYPE:
                 $counts = wp_count_posts($key);
                 return is_object($counts) ? (int) array_sum((array) $counts) : 0;
+            case self::MEDIUM_TABLE:
+                $table = $wpdb->prefix . $key;
+                $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
+                return $exists === $table ? (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table}") : 0;
             default:
                 return 0;
         }
@@ -454,6 +477,15 @@ class MaltoseDataRegistry {
                     }
                 }
                 return $n;
+            case self::MEDIUM_TABLE:
+                $table = $wpdb->prefix . $key;
+                $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
+                if ($exists !== $table) {
+                    return 0;
+                }
+                $rows = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table}");
+                $wpdb->query("DROP TABLE IF EXISTS {$table}");
+                return $rows;
             default:
                 return 0;
         }

@@ -1,10 +1,6 @@
 import * as React from "react";
 import { adminApi, type MaltoseSettings, type WpUser } from "./api";
-
-export type SettingsToast = {
-  kind: "success" | "error";
-  message: string;
-};
+import { toast } from "./toast";
 
 /**
  * Shared load/save state for the settings pages: GET on mount, PUT on save,
@@ -14,7 +10,6 @@ export function useSettingsForm() {
   const [form, setForm] = React.useState<MaltoseSettings | null>(null);
   const [users, setUsers] = React.useState<WpUser[]>([]);
   const [saving, setSaving] = React.useState(false);
-  const [toast, setToast] = React.useState<SettingsToast | null>(null);
 
   React.useEffect(() => {
     let disposed = false;
@@ -27,10 +22,7 @@ export function useSettingsForm() {
       })
       .catch((error) => {
         if (!disposed) {
-          setToast({
-            kind: "error",
-            message: error instanceof Error ? error.message : "设置加载失败",
-          });
+          toast.error(error instanceof Error ? error.message : "设置加载失败");
         }
       });
     return () => {
@@ -49,16 +41,13 @@ export function useSettingsForm() {
     try {
       const { options } = await adminApi.saveSettings(patch);
       setForm(options);
-      setToast({ kind: "success", message: "已保存" });
+      toast.success("已保存");
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "保存失败",
-      });
+      toast.error(error instanceof Error ? error.message : "保存失败");
     } finally {
       setSaving(false);
     }
   };
 
-  return { form, users, saving, toast, setToast, set, save };
+  return { form, users, saving, set, save };
 }

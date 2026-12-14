@@ -6,13 +6,13 @@ import {
   PageHeader,
   Switch,
   TextInput,
-  Toast,
 } from "../components";
 import { adminApi } from "../lib/api";
+import { toast } from "../lib/toast";
 import { useSettingsForm } from "../lib/useSettingsForm";
 
 export function GeneralPage() {
-  const { form, saving, toast, setToast, set, save } = useSettingsForm();
+  const { form, saving, set, save } = useSettingsForm();
   const [migrating, setMigrating] = React.useState(false);
   const [migrateResult, setMigrateResult] = React.useState<string | null>(null);
 
@@ -24,12 +24,9 @@ export function GeneralPage() {
         `已完成：检查 ${result.total} 篇文章（含页面），其中 ${result.updated} 篇补写了段落锚点` +
           (result.updated === 0 ? "——所有段落均已有标识，无需处理。" : "。"),
       );
-      setToast({ kind: "success", message: "段落锚定迁移完成" });
+      toast.success("段落锚定迁移完成");
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "迁移失败",
-      });
+      toast.error(error instanceof Error ? error.message : "迁移失败");
     } finally {
       setMigrating(false);
     }
@@ -114,13 +111,6 @@ export function GeneralPage() {
           <p className="mt-2 text-sm text-muted-foreground">{migrateResult}</p>
         )}
       </Card>
-      {toast && (
-        <Toast
-          kind={toast.kind}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
-      )}
     </>
   );
 }

@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Button, Card, PageHeader, Toast } from "../components";
+import { Button, Card, PageHeader } from "../components";
+import { toast } from "../lib/toast";
 import {
   adminApi,
   type DataItem,
@@ -57,10 +58,6 @@ export function UninstallPage() {
   const [mode, setMode] = React.useState<UninstallMode>("export_clean");
   const [busy, setBusy] = React.useState(false);
   const [result, setResult] = React.useState<string | null>(null);
-  const [toast, setToast] = React.useState<{
-    kind: "success" | "error";
-    message: string;
-  } | null>(null);
 
   React.useEffect(() => {
     adminApi
@@ -72,10 +69,7 @@ export function UninstallPage() {
         setSelected(new Set(rows.map((item) => item.key)));
       })
       .catch((error) =>
-        setToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : "预览加载失败",
-        }),
+        toast.error(error instanceof Error ? error.message : "预览加载失败"),
       );
   }, []);
 
@@ -101,7 +95,7 @@ export function UninstallPage() {
 
   const run = async () => {
     if (chosen.length === 0) {
-      setToast({ kind: "error", message: "请至少选择一项要处理的数据" });
+      toast.error("请至少选择一项要处理的数据");
       return;
     }
     const chosenMode = MODES.find((m) => m.value === mode);
@@ -133,12 +127,9 @@ export function UninstallPage() {
       setResult(
         `方式：${chosenMode?.label}；清理 ${count} 条记录${response.export ? "；备份已下载" : ""}。`,
       );
-      setToast({ kind: "success", message: "处理完成" });
+      toast.success("处理完成");
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "处理失败",
-      });
+      toast.error(error instanceof Error ? error.message : "处理失败");
     } finally {
       setBusy(false);
     }
@@ -282,14 +273,6 @@ export function UninstallPage() {
           <p className="mt-3 text-sm text-muted-foreground">{result}</p>
         )}
       </Card>
-
-      {toast && (
-        <Toast
-          kind={toast.kind}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
-      )}
     </>
   );
 }

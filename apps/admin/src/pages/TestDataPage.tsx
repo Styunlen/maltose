@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Button, Card, PageHeader, Toast } from "../components";
+import { Button, Card, PageHeader } from "../components";
+import { toast } from "../lib/toast";
 import {
   adminApi,
   type TestCommentCleanup,
@@ -31,20 +32,15 @@ export function TestDataPage() {
   const [lastResult, setLastResult] = React.useState<
     TestCommentResult | TestCommentCleanup | null
   >(null);
-  const [toast, setToast] = React.useState<{
-    kind: "success" | "error";
-    message: string;
-  } | null>(null);
 
   const load = React.useCallback(() => {
     adminApi
       .testCommentsStatus()
       .then(setStatus)
       .catch((error) =>
-        setToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : "测试数据状态加载失败",
-        }),
+        toast.error(
+          error instanceof Error ? error.message : "测试数据状态加载失败",
+        ),
       );
   }, []);
 
@@ -115,18 +111,16 @@ export function TestDataPage() {
       };
       setLastResult(summary);
       const total = created + nestedCount;
-      setToast({
-        kind: "success",
-        message: `${cleaned > 0 ? `已清理 ${cleaned} 条旧测试评论；` : ""}已生成测试页与 ${total} 条评论（顶层 ${created} / 嵌套 ${nestedCount} / 最大 ${maxDepth} 层）`,
-      });
+      toast.success(
+        `${cleaned > 0 ? `已清理 ${cleaned} 条旧测试评论；` : ""}已生成测试页与 ${total} 条评论（顶层 ${created} / 嵌套 ${nestedCount} / 最大 ${maxDepth} 层）`,
+      );
       load();
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: `${processed > 0 ? `已生成 ${processed} 条顶层评论；` : ""}${
+      toast.error(
+        `${processed > 0 ? `已生成 ${processed} 条顶层评论；` : ""}${
           error instanceof Error ? error.message : "生成测试数据失败"
         } 请清理后重试。`,
-      });
+      );
     } finally {
       setProgress(null);
       setBusy(false);
@@ -145,16 +139,12 @@ export function TestDataPage() {
     try {
       const result = await adminApi.testCommentsCleanup();
       setLastResult(result);
-      setToast({
-        kind: "success",
-        message: `已清理 ${result.comments} 条测试评论${result.page ? "，测试页已删除" : ""}`,
-      });
+      toast.success(
+        `已清理 ${result.comments} 条测试评论${result.page ? "，测试页已删除" : ""}`,
+      );
       load();
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "清理测试数据失败",
-      });
+      toast.error(error instanceof Error ? error.message : "清理测试数据失败");
     } finally {
       setBusy(false);
     }
@@ -276,14 +266,6 @@ export function TestDataPage() {
           </p>
         )}
       </Card>
-
-      {toast && (
-        <Toast
-          kind={toast.kind}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
-      )}
     </>
   );
 }

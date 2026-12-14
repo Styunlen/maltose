@@ -133,7 +133,12 @@ export default function NotificationBell() {
         )}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner sideOffset={8} align="end" collisionPadding={12}>
+        <Popover.Positioner
+          sideOffset={8}
+          align="end"
+          collisionPadding={12}
+          className="z-[90]"
+        >
           <Popover.Popup className="z-[80] w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border/70 bg-background shadow-xl outline-none">
             <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
               <div className="text-sm font-bold">通知</div>

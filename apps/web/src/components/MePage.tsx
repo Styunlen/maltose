@@ -312,7 +312,7 @@ export default function MePage({
               {siteName}
             </div>
             {slogan && (
-              <div className="mt-0.5 line-clamp-2 text-[0.7rem] leading-relaxed text-muted-foreground">
+              <div className="mt-0.5 break-words text-[0.7rem] leading-relaxed text-muted-foreground">
                 {slogan}
               </div>
             )}

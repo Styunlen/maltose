@@ -26,6 +26,7 @@ import {
 } from "@/components/animate-ui/radix/sidebar";
 import AnnouncementDialog from "@/components/AnnouncementDialog";
 import {
+  decodeHtmlEntities,
   formatAnnouncementDate,
   sortAnnouncements,
   stripHtml,
@@ -186,7 +187,9 @@ export default function SidebarLeft({
   const latest = ordered[0] ?? null;
   const siteName = generalSettings?.title || "Blog";
   const ownerName = owner?.name || siteName;
-  const ownerBio = owner?.description || generalSettings?.description || "";
+  const ownerBio = decodeHtmlEntities(
+    owner?.description || generalSettings?.description || "",
+  );
 
   return (
     <>

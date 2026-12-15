@@ -154,7 +154,10 @@ export default function NotificationBell() {
                 </button>
               </div>
             </div>
-            <div className="max-h-[min(24rem,60vh)] overflow-y-auto">
+            <div
+              data-lenis-prevent
+              className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain"
+            >
               {loading ? (
                 <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" /> 加载中…

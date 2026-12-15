@@ -2091,3 +2091,18 @@ html[data-reading-filter="darken"]::before {
   background: color-mix(in oklch, var(--primary) 12%, transparent);
   color: var(--primary);
 }
+
+/* Emoji picker grid lives in a portal popover; keep scroll chaining contained
+ * so wheel/touch at the list edges never scrolls the page behind it. */
+.reaction-emoji-picker .epr-body {
+  overscroll-behavior: contain;
+}
+
+/* Lenis disables iframe pointer events while a smooth page scroll runs
+ * (lenis.css: `.lenis.lenis-smooth iframe { pointer-events: none }`). Our
+ * smooth-scroll controller cancels that page momentum as soon as the pointer
+ * enters an iframe, because wheel events inside an iframe never reach the
+ * parent window — keep iframes hit-testable so the handoff can be detected. */
+html.lenis.lenis-smooth iframe {
+  pointer-events: auto;
+}

@@ -44,6 +44,22 @@ class MaltoseMigrations {
             'description' => '创建 maltose_comment_subscriptions 与 maltose_notifications 两张表（回复/文章订阅、站内消息、邮件队列、回收站），并为通知添加收件人去重键。',
             'callback'    => static fn() => MaltoseNotificationStore::install(),
         ]);
+
+        self::register([
+            'id'          => 'reactions',
+            'version'     => 1,
+            'label'       => '互动反应表',
+            'description' => '创建 maltose_reactions 表（文章/评论/说说的表情反应，含登录用户与访客 actor_key、权重与来源），供 P1 互动与实时功能使用。',
+            'callback'    => static fn() => MaltoseReactionStore::install(),
+        ]);
+
+        self::register([
+            'id'          => 'argon-upvotes',
+            'version'     => 1,
+            'label'       => '迁移 Argon 点赞数据',
+            'description' => '把 Argon 旧版评论/说说 upvotes meta 导入 maltose_reactions（actor_key=legacy:argon_upvotes，幂等，保留原 meta 不改动）。',
+            'callback'    => static fn() => MaltoseReactionStore::importLegacyUpvotes(),
+        ]);
     }
 
     public static function register(array $def): void {

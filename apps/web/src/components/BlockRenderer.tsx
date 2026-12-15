@@ -81,7 +81,15 @@ export default function BlockRenderer({
   // whose content is a raw HTML string (quote value / html content / table /
   // code / preformatted) anchor as a whole block. Nested CoreParagraph inside
   // a quote becomes independently anchorable once parentClientId is fixed.
-  const commentable = dataBlockId && COMMENTABLE_BLOCK_TYPES.has(block.type);
+  // Unsupported blocks (plugin blocks without a dedicated renderer, e.g.
+  // OrigamiNotebox / ArgonGithub) render raw HTML as a whole block. Treat them
+  // as commentable too so they get data-block-id, count, chip and panel
+  // targeting through the whole-block host path (never inline-tail).
+  const isUnsupported = Component === UnsupportedBlock;
+  const commentable = Boolean(
+    dataBlockId &&
+      (COMMENTABLE_BLOCK_TYPES.has(block.type) || isUnsupported),
+  );
   const count = commentable && commentsByBlock ? (commentsByBlock[dataBlockId] ?? 0) : 0;
 
   // Leaf text blocks with a clean React text flow (CoreParagraph) get the

@@ -227,7 +227,10 @@ export function CommentHistoryDialog({
           </div>
         )}
 
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <div
+          data-lenis-prevent
+          className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
+        >
           {loading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               加载中…

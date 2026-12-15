@@ -52,6 +52,9 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { ChevronDown, Pencil, Undo2 } from "lucide-react";
 import { scrollToElement, scrollToY } from "@/lib/scroll";
+import { subscribePostEvents } from "@/lib/post-events";
+import { applyReactionEvent } from "@/stores/reaction-store";
+import { t } from "@/lib/copy";
 import {
   clearCommentReturn,
   getCommentReturn,
@@ -141,6 +144,10 @@ export default function CommentSection({
     setScrollElement(node);
   }, []);
   const [showReturn, setShowReturn] = React.useState(false);
+  const [pendingNewComments, setPendingNewComments] = React.useState(0);
+  const atBottomRef = React.useRef(true);
+  const scrollAfterRefreshRef = React.useRef(false);
+  const ownCommentIdsRef = React.useRef<Set<number>>(new Set());
   const scrollAnimationRef = React.useRef<number | null>(null);
   const returningRef = React.useRef(false);
   const sectionRef = React.useRef<HTMLElement>(null);
@@ -717,9 +724,87 @@ export default function CommentSection({
   );
 
   const handleReturnVisibility = React.useCallback((show: boolean) => {
+    atBottomRef.current = !show;
     if (returningRef.current) return;
     setShowReturn(show);
   }, []);
+
+  // Realtime comment/reaction updates for the current article (shared SSE
+  // stream with notifications). New comments auto-insert at the bottom; when
+  // the reader is scrolled up they accumulate behind a "N 条新评论" pill.
+  React.useEffect(() => {
+    if (!postDatabaseId) return;
+    let pollTimer: number | null = null;
+
+    const stopPolling = () => {
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+
+    const refreshComments = (options?: { scroll?: boolean }) => {
+      if (options?.scroll) scrollAfterRefreshRef.current = true;
+      window.dispatchEvent(new CustomEvent("maltose:comment-posted"));
+    };
+
+    const startPolling = () => {
+      if (pollTimer !== null) return;
+      pollTimer = window.setInterval(() => {
+        if (document.visibilityState === "visible") refreshComments();
+      }, 30_000);
+    };
+
+    // Remember comments created in this tab so their own SSE event does not
+    // bump the "N new comments" pill / trigger a duplicate refresh.
+    const onLocalPost = (raw: Event) => {
+      const id = Number((raw as CustomEvent).detail?.commentId);
+      if (Number.isFinite(id) && id > 0) ownCommentIdsRef.current.add(id);
+    };
+    window.addEventListener("maltose:comment-posted", onLocalPost);
+
+    const unsubscribe = subscribePostEvents(postDatabaseId, (event) => {
+      if (event.event === "comment.created") {
+        const commentId = Number(event.data?.commentId);
+        if (commentId > 0 && ownCommentIdsRef.current.delete(commentId)) {
+          return;
+        }
+        if (!atBottomRef.current) {
+          setPendingNewComments((count) => count + 1);
+          return;
+        }
+        refreshComments({ scroll: true });
+        return;
+      }
+      if (
+        event.event === "comment.updated" ||
+        event.event === "comment.deleted"
+      ) {
+        refreshComments();
+        return;
+      }
+      if (event.event === "reaction.changed" && event.data) {
+        applyReactionEvent(event.data as Parameters<typeof applyReactionEvent>[0]);
+        return;
+      }
+      if (event.event === "stream.error") {
+        startPolling();
+        return;
+      }
+      if (event.event === "stream.open") {
+        // Reconnected after a drop: silently catch up. Scroll only if the
+        // reader was already pinned to the bottom.
+        stopPolling();
+        refreshComments({ scroll: atBottomRef.current });
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      stopPolling();
+      window.removeEventListener("maltose:comment-posted", onLocalPost);
+    };
+  }, [postDatabaseId]);
 
   const handleReturnLatest = React.useCallback(async () => {
     returningRef.current = true;
@@ -1018,13 +1103,20 @@ export default function CommentSection({
         childrenPageRef.current.clear();
         subtreeCompleteRef.current.clear();
         if (result.groupMeta) setLiveGroupMeta(result.groupMeta);
+        if (scrollAfterRefreshRef.current) {
+          scrollAfterRefreshRef.current = false;
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => animateScrollToBottom(280));
+          });
+        }
       } catch {
+        scrollAfterRefreshRef.current = false;
         // Keep the previous list; the next post/delete retries.
       }
     };
     window.addEventListener("maltose:comment-posted", onPosted);
     return () => window.removeEventListener("maltose:comment-posted", onPosted);
-  }, [postUri, renderMd]);
+  }, [postUri, renderMd, animateScrollToBottom]);
 
   // 请求进入编辑态。若已有其他评论处于编辑态（不同 id/scope），先弹确认
   // 丢弃草稿再切换，避免未保存的编辑被静默丢弃。
@@ -1552,6 +1644,21 @@ export default function CommentSection({
                 <StaticCommentList comments={sorted} label={groupTitle} />
               )}
             </div>
+            {pendingNewComments > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingNewComments(0);
+                  scrollAfterRefreshRef.current = true;
+                  window.dispatchEvent(new CustomEvent("maltose:comment-posted"));
+                }}
+                className="absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-primary px-3.5 py-1.5 text-[0.72rem] font-bold text-primary-foreground shadow-md"
+              >
+                {pendingNewComments === 1
+                  ? t("comments.newOne")
+                  : t("comments.newMany", { count: pendingNewComments })}
+              </button>
+            )}
             {showReturn && (
               <button
                 type="button"

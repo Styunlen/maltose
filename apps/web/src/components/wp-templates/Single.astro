@@ -26,6 +26,7 @@ import {
 } from "@api/api";
 import { renderCommentMd } from "@lib/markdown";
 import CommentSection from "../CommentSection";
+import ReactionBar from "../ReactionBar";
 import ParagraphComments from "../ParagraphComments";
 import ArticleImageLightbox from "../article/ArticleImageLightbox";
 import {
@@ -519,6 +520,16 @@ if (articleBundle) {
             </div>
           )
         }
+
+        {Number.isFinite(parsedDatabaseId) && (
+          <div class="post-reactions">
+            <ReactionBar
+              client:load
+              objectType="post"
+              objectId={parsedDatabaseId}
+            />
+          </div>
+        )}
 
         <section class="post-end" aria-label="作者与相关推荐">
           {
@@ -1120,6 +1131,12 @@ if (articleBundle) {
     margin-top: 0.15rem;
   }
 
+  .post-reactions {
+    display: flex;
+    align-items: center;
+    margin: 1rem 0 0;
+  }
+
   /* ── Post tags (文章标签，与首页 PostCard 的 card-tag 同款五色 mood) ── */
   .post-tags {
     display: flex;
@@ -1227,7 +1244,14 @@ if (articleBundle) {
     margin: 0.5rem 0 1.5rem;
     opacity: 0.5;
     letter-spacing: 0.8rem;
+  }
+  .divider:hover {
     animation: sparkle 2s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .divider:hover {
+      animation: none;
+    }
   }
 
   @keyframes sparkle {

@@ -60,6 +60,10 @@ require_once $theme_dir . '/includes/class-notification-token.php';
 require_once $theme_dir . '/includes/class-mail-template.php';
 require_once $theme_dir . '/includes/class-comment-notifications.php';
 require_once $theme_dir . '/includes/class-notification-rest.php';
+require_once $theme_dir . '/includes/class-internal-events.php';
+require_once $theme_dir . '/includes/class-comment-events.php';
+require_once $theme_dir . '/includes/class-reaction-store.php';
+require_once $theme_dir . '/includes/class-reactions.php';
 require_once $theme_dir . '/includes/class-announcements.php';
 require_once $theme_dir . '/includes/class-site-config.php';
 require_once $theme_dir . '/includes/class-comment-history.php';
@@ -96,6 +100,8 @@ add_action('init', [MaltoseMigrations::class, 'init']);
 add_action('init', [MaltoseTestData::class, 'init']);
 MaltoseCommentNotifications::init();
 MaltoseNotificationRest::init();
+MaltoseReactions::init();
+MaltoseCommentEvents::init();
 
 // 记录最近登录时间（password / Authentik / OTP 统一走 wp_login hook；
 // OTP 路径在 verifyEmailOtp 内已单独记录，此处覆盖其余登录方式）。

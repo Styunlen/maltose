@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { subscribePageScroll } from "@/lib/page-scroll-ticker";
 
 /** Scroll distance over which the side rails fade in past the banner. */
 export const RAIL_FADE_RANGE = 80;
@@ -40,11 +41,11 @@ export default function RailChromeBridge({
 
     let raf = 0;
     let lastP = -1;
-    const recompute = () => {
+    const recompute = (scrollY: number = window.scrollY) => {
       raf = 0;
       const fadeStart = window.innerHeight - RAIL_FADE_RANGE;
       const p = Math.min(
-        Math.max((window.scrollY - fadeStart) / RAIL_FADE_RANGE, 0),
+        Math.max((scrollY - fadeStart) / RAIL_FADE_RANGE, 0),
         1,
       );
       // Most of a long page sits at p=0 or p=1; don't rewrite the rail's CSS
@@ -54,7 +55,7 @@ export default function RailChromeBridge({
       setVars(p, p > 0.001 ? "auto" : "none");
     };
     const schedule = () => {
-      if (raf === 0) raf = window.requestAnimationFrame(recompute);
+      if (raf === 0) raf = window.requestAnimationFrame(() => recompute());
     };
     const onMediaChange = () => {
       if (!media.matches) setVars(1, "auto");
@@ -62,14 +63,14 @@ export default function RailChromeBridge({
     };
 
     schedule();
-    window.addEventListener("scroll", schedule, { passive: true });
+    const unsubscribeScroll = subscribePageScroll(recompute);
     window.addEventListener("resize", schedule);
     media.addEventListener("change", onMediaChange);
     document.addEventListener("astro:page-load", schedule);
 
     const cleanup = () => {
       if (raf !== 0) cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", schedule);
+      unsubscribeScroll();
       window.removeEventListener("resize", schedule);
       media.removeEventListener("change", onMediaChange);
       document.removeEventListener("astro:page-load", schedule);

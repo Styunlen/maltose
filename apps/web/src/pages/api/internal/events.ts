@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getSafeClientAddress } from "@/lib/client-address";
-import { publishMany } from "@/lib/event-bus";
+import { publishMany, publishPostEvent } from "@/lib/event-bus";
 
 export const prerender = false;
 
@@ -21,6 +21,13 @@ function verifySignature(timestamp: string, signature: string): boolean {
     return false;
   }
 }
+
+const POST_EVENTS = new Set([
+  "comment.created",
+  "comment.updated",
+  "comment.deleted",
+  "reaction.changed",
+]);
 
 export const POST: APIRoute = async (context) => {
   // WordPress calls the Astro process directly on loopback. Never expose this
@@ -45,11 +52,44 @@ export const POST: APIRoute = async (context) => {
       userId?: unknown;
       data?: unknown;
     }
-    const body = (await context.request.json().catch(() => null)) as {
+    interface EventBody {
       type?: unknown;
       recipients?: unknown;
-    } | null;
-    const type = typeof body?.type === "string" ? body.type : "notification";
+      postId?: unknown;
+      event?: unknown;
+      eventId?: unknown;
+      data?: unknown;
+    }
+    const body = (await context.request.json().catch(() => null)) as
+      | EventBody
+      | null;
+
+    if (body?.type === "post-event") {
+      const postId = Number(body.postId);
+      const event = typeof body.event === "string" ? body.event : "";
+      if (!Number.isInteger(postId) || postId <= 0 || !POST_EVENTS.has(event)) {
+        return new Response(JSON.stringify({ error: "invalid post event" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const eventId =
+        typeof body.eventId === "string" && body.eventId
+          ? body.eventId
+          : `${event}:${postId}:${Date.now()}`;
+      const data =
+        body.data && typeof body.data === "object" && !Array.isArray(body.data)
+          ? (body.data as Record<string, unknown>)
+          : {};
+      publishPostEvent(postId, { eventId, event, data });
+      return new Response(JSON.stringify({ ok: true, delivered: 1 }), {
+        status: 202,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const type =
+      typeof body?.type === "string" ? body.type : "notification";
     const raw: RawRecipient[] = Array.isArray(body?.recipients)
       ? (body.recipients as RawRecipient[])
       : [];

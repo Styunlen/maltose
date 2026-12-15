@@ -120,6 +120,15 @@ class MaltoseDataRegistry {
             'label' => '评论通知表结构版本 (option: maltose_notification_schema)',
         ]);
 
+        // 互动反应（P1）：自定义表，卸载向导按前缀整表删除。
+        self::register([
+            'key' => 'maltose_reactions',
+            'medium' => self::MEDIUM_TABLE,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => false,
+            'label' => '互动反应数据表 (table: {prefix}maltose_reactions)',
+        ]);
+
         // OTP 日志文件：无界追加 + 含 PII，卸载时删除。
         self::register([
             'key' => 'maltose-otp.log',

@@ -261,33 +261,9 @@ class MaltoseCommentNotifications {
         if (!$recipients) {
             return;
         }
-        $secret = (string) get_option('maltose_secret_key', '');
-        if ($secret === '') {
-            return;
-        }
-        // Loopback by default (pm2 listens on 127.0.0.1:8080 in production).
-        // Override with MALTOSE_ASTRO_EVENT_URL or the filter when Astro runs
-        // elsewhere (e.g. the dev server on 4321).
-        $default = defined('MALTOSE_ASTRO_EVENT_URL')
-            ? (string) MALTOSE_ASTRO_EVENT_URL
-            : 'http://127.0.0.1:8080/api/internal/events';
-        $url = (string) apply_filters('maltose_astro_event_url', $default);
-        if ($url === '') {
-            return;
-        }
-        $timestamp = (string) time();
-        wp_remote_post($url, [
-            'timeout' => 2,
-            'blocking' => false,
-            'headers' => [
-                'Content-Type' => 'application/json',
-                'X-Maltose-Timestamp' => $timestamp,
-                'X-Maltose-Signature' => hash('sha256', $secret . $timestamp),
-            ],
-            'body' => wp_json_encode([
-                'type' => 'notification',
-                'recipients' => $recipients,
-            ]),
+        MaltoseInternalEvents::post([
+            'type' => 'notification',
+            'recipients' => $recipients,
         ]);
     }
 

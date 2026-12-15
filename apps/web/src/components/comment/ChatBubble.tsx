@@ -30,6 +30,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@components/animate-ui/base-ui/dropdown-menu";
+import ReactionBar from "@/components/ReactionBar";
 import {
   Message,
   MessageAvatar,
@@ -458,6 +459,11 @@ export function ChatBubble({
                 }`}
               >
                 <span className="chat-bubble-actions">
+                  <ReactionBar
+                    objectType="comment"
+                    objectId={comment.databaseId}
+                    size="sm"
+                  />
                   <button
                     type="button"
                     className="chat-action-btn chat-reply-btn"

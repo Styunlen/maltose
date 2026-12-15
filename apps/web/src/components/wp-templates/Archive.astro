@@ -57,7 +57,14 @@ const posts = allPosts.slice(startIdx, startIdx + perPage);
   .archive-deco {
     font-size: 1.5rem;
     display: inline-block;
+  }
+  .archive-deco:hover {
     animation: float 3s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .archive-deco:hover {
+      animation: none;
+    }
   }
 
   @keyframes float {

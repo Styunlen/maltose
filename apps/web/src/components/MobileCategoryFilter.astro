@@ -1,0 +1,129 @@
+---
+import MobileCategorySheet from "@/components/MobileCategorySheet.tsx";
+import { t } from "@/lib/copy";
+
+interface Props {
+  categories?: { name: string; uri: string; count: number }[];
+  currentUri?: string;
+}
+
+const { categories = [], currentUri = "/" } = Astro.props;
+
+const visible = categories.filter((c) => c && c.count > 0 && c.uri);
+const isHome = currentUri === "/" || currentUri === "/index.html";
+
+const labels = {
+  directory: t("home.categoryDirectory"),
+  sheetTitle: t("home.categorySheetTitle"),
+  empty: t("home.categoryEmpty"),
+  close: t("common.close"),
+};
+---
+
+<div class="mobile-cat-filter md:hidden">
+  <nav class="mobile-cat-scroll" aria-label={t("home.categoryNavLabel")} data-lenis-prevent-horizontal>
+    <a
+      href="/"
+      class:list={["mobile-cat-chip", { active: isHome }]}
+      aria-current={isHome ? "page" : undefined}
+    >
+      {t("home.categoryAll")}
+    </a>
+    {visible.map((c) => {
+      const active = currentUri === c.uri;
+      return (
+        <a
+          href={c.uri}
+          class:list={["mobile-cat-chip", { active }]}
+          aria-current={active ? "page" : undefined}
+        >
+          {c.name}
+          <span class="mobile-cat-count">{c.count}</span>
+        </a>
+      );
+    })}
+  </nav>
+  <div class="mobile-cat-actions">
+    <MobileCategorySheet
+      client:load
+      categories={visible}
+      currentUri={currentUri}
+      labels={labels}
+    />
+  </div>
+</div>
+
+<style>
+  .mobile-cat-filter {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0 0 1rem;
+  }
+  .mobile-cat-scroll {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 0.15rem;
+  }
+  .mobile-cat-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .mobile-cat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--muted-foreground);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    text-decoration: none;
+    transition:
+      color 0.2s ease,
+      border-color 0.2s ease,
+      background 0.2s ease;
+  }
+  .mobile-cat-chip:hover,
+  .mobile-cat-chip:focus-visible {
+    color: var(--primary);
+    border-color: var(--primary);
+    outline: none;
+  }
+  .mobile-cat-chip:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--primary) 35%, transparent);
+  }
+  .mobile-cat-chip.active {
+    color: var(--primary-foreground);
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+  .mobile-cat-count {
+    font-size: 0.65rem;
+    font-weight: 700;
+    opacity: 0.7;
+  }
+  .mobile-cat-actions {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+  @media (min-width: 768px) {
+    .mobile-cat-filter {
+      display: none;
+    }
+  }
+</style>

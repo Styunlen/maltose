@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { toast } from "@/lib/toast";
+import { subscribeSSE, syncSSEAuth } from "@/lib/sse-client";
 import {
   refreshUnreadCount,
   setUnreadCount,
@@ -23,22 +24,21 @@ interface StreamPayload {
 /**
  * Site-wide realtime notification channel.
  *
- * Owns the single EventSource (`/api/events/stream`) plus the 30s summary
- * polling fallback. The stream is closed while the tab is hidden and reopened
- * on return; after every (re)connect the unread summary is fetched so events
- * missed while offline still land on the badge.
+ * Uses the shared SSE client (`/api/events/stream`, no explicit channel: the
+ * server adds `user:<id>` for authenticated requests) plus the 30s summary
+ * polling fallback while the stream is unavailable.
  */
 export default function NotificationStream() {
   const { user } = useAuth();
 
   React.useEffect(() => {
+    syncSSEAuth(user ? user.sub : null);
     if (!user) {
       setUnreadCount(0);
       return;
     }
 
     let stopped = false;
-    let source: EventSource | null = null;
     let pollTimer: number | null = null;
 
     const stopPolling = () => {
@@ -81,67 +81,32 @@ export default function NotificationStream() {
       });
     };
 
-    const onNotification = (event: MessageEvent<string>) => {
-      void refreshUnreadCount();
-      try {
-        const payload = JSON.parse(event.data) as StreamPayload;
-        if (payload?.id) openToast(payload);
-      } catch {
-        // Malformed event: the badge refresh above is enough.
-      }
-    };
-
-    const connect = () => {
-      if (stopped || source) return;
-      if (typeof EventSource === "undefined") {
-        startPolling();
+    const unsubscribe = subscribeSSE([], (event, data) => {
+      if (event === "notification") {
+        void refreshUnreadCount();
+        try {
+          const payload = data as StreamPayload;
+          if (payload?.id) openToast(payload);
+        } catch {
+          // Malformed event: the badge refresh above is enough.
+        }
         return;
       }
-      try {
-        source = new EventSource("/api/events/stream");
-      } catch {
-        startPolling();
-        return;
-      }
-      source.addEventListener("notification", onNotification as EventListener);
-      source.onopen = () => {
+      if (event === "open") {
         stopPolling();
         void refreshUnreadCount();
-      };
-      source.onerror = () => {
-        // EventSource retries on its own; polling covers the gap meanwhile.
-        startPolling();
-        if (source?.readyState === EventSource.CLOSED) {
-          source = null;
-          startPolling();
-        }
-      };
-    };
-
-    const disconnect = () => {
-      if (!source) return;
-      source.close();
-      source = null;
-    };
-
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        disconnect();
-        stopPolling();
         return;
       }
-      void refreshUnreadCount();
-      connect();
-    };
+      if (event === "error") {
+        startPolling();
+      }
+    });
 
     void refreshUnreadCount();
-    connect();
-    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       stopped = true;
-      document.removeEventListener("visibilitychange", onVisibility);
-      disconnect();
+      unsubscribe();
       stopPolling();
     };
   }, [user]);

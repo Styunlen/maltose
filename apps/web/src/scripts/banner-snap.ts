@@ -8,6 +8,7 @@ import {
 } from "../lib/banner-snap";
 import { kickLenisRaf } from "../lib/scroll";
 import type { VirtualScrollData } from "lenis";
+import { eventHitsNestedScroll } from "../lib/nested-scroll";
 
 /** Duration (s) of a full-screen completion — matches the site-wide Lenis feel. */
 const SNAP_DURATION = 1.2;
@@ -95,26 +96,15 @@ function bannerHeight(): number {
 }
 
 /**
- * Mirrors Lenis's own `data-lenis-prevent*` path check for wheel events, so
- * the snap controller never interferes with gestures aimed at inner
- * scrollables.
+ * Mirrors Lenis's own nested-scroll/prevent check for wheel events, so the
+ * snap controller never interferes with gestures aimed at inner scrollables.
  */
 function preventedByPath(
   event: Event,
   deltaX: number,
   deltaY: number,
 ): boolean {
-  const horizontal = Math.abs(deltaX) >= Math.abs(deltaY);
-  return event.composedPath().some((node) => {
-    if (!(node instanceof HTMLElement)) return false;
-    return (
-      node.hasAttribute("data-lenis-prevent") ||
-      node.hasAttribute("data-lenis-prevent-wheel") ||
-      (horizontal
-        ? node.hasAttribute("data-lenis-prevent-horizontal")
-        : node.hasAttribute("data-lenis-prevent-vertical"))
-    );
-  });
+  return eventHitsNestedScroll(event, deltaX, deltaY);
 }
 
 /** True when this wheel delta pushes further toward the active switch target. */

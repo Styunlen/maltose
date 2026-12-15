@@ -131,6 +131,14 @@ export interface DocumentPolicyPayload {
   cache: { ttl: number; policyVersion: number };
 }
 
+export interface ReactionLegacyPreview {
+  applied: boolean;
+  table_ready: boolean;
+  comments: { objects: number; total_weight: number };
+  moments: { objects: number; total_weight: number };
+  total_weight: number;
+}
+
 export const adminApi = {
   getSettings: () =>
     request<{ options: MaltoseSettings; users: WpUser[] }>("/settings"),
@@ -240,6 +248,15 @@ export const adminApi = {
     request<DocumentPolicyPayload>("/document-policy/purge-cache", {
       method: "POST",
     }),
+  reactionLegacyPreview: () =>
+    request<ReactionLegacyPreview>("/reactions/legacy-preview"),
+  reactionLegacyMigrate: () =>
+    request<{
+      applied: boolean;
+      already: boolean;
+      result: unknown;
+      preview: ReactionLegacyPreview;
+    }>("/reactions/legacy-migrate", { method: "POST" }),
 };
 
 export interface AnnouncementItem {

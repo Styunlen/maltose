@@ -38,6 +38,13 @@ class MaltoseReactionNotifications {
             return;
         }
 
+        $prefs = MaltoseNotificationPreferences::get($ownerUserId);
+        $inSite = (bool) ($prefs['reactionInSite'] ?? true);
+        $email = (bool) ($prefs['reactionEmail'] ?? false);
+        if (!$inSite && !$email) {
+            return;
+        }
+
         $excerpt = $emoji;
         $targetExcerpt = (string) $target['excerpt'];
         if ($targetExcerpt !== '') {
@@ -60,10 +67,11 @@ class MaltoseReactionNotifications {
             'title'             => $title,
             'excerpt'           => $excerpt,
             'url'               => (string) $target['url'],
-            'email_eligible'    => 0,
+            'email_eligible'    => $email ? 1 : 0,
+            'in_site'           => $inSite ? 1 : 0,
         ];
         $id = MaltoseNotificationStore::upsertReactionNotification($row);
-        if ($id <= 0) {
+        if ($id <= 0 || !$inSite) {
             return;
         }
         MaltoseInternalEvents::post([

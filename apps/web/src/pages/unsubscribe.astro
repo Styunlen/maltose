@@ -13,7 +13,12 @@ const loggedIn = Boolean(Astro.locals.user);
 const settingsUrl = loggedIn
   ? "/me/notification-settings"
   : "/login?redirect=%2Fme%2Fnotification-settings";
-const typeLabel = payload?.type === "reply" ? "回复邮件" : "文章新评论邮件";
+const typeLabel =
+  payload?.type === "reply"
+    ? "回复邮件"
+    : payload?.type === "reaction"
+      ? "互动反应邮件"
+      : "文章新评论邮件";
 const title = payload?.title || "这篇文章";
 ---
 

@@ -56,6 +56,7 @@ require_once $theme_dir . '/includes/class-content-filters.php';
 require_once $theme_dir . '/includes/class-document-policy.php';
 require_once $theme_dir . '/includes/class-document-slots.php';
 require_once $theme_dir . '/includes/class-notification-store.php';
+require_once $theme_dir . '/includes/class-notification-preferences.php';
 require_once $theme_dir . '/includes/class-notification-token.php';
 require_once $theme_dir . '/includes/class-mail-template.php';
 require_once $theme_dir . '/includes/class-comment-notifications.php';

@@ -54,6 +54,14 @@ class MaltoseMigrations {
         ]);
 
         self::register([
+            'id'          => 'comment-notifications',
+            'version'     => 3,
+            'label'       => '通知站内可见标记（reaction 偏好）',
+            'description' => '为 maltose_notifications 添加 in_site 列（默认 1），支持“关闭站内通知、仅保留 reaction 邮件”的行只进邮件队列而不出现在站内消息/角标。',
+            'callback'    => static fn() => MaltoseNotificationStore::install(),
+        ]);
+
+        self::register([
             'id'          => 'reactions',
             'version'     => 1,
             'label'       => '互动反应表',

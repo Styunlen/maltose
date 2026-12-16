@@ -46,6 +46,14 @@ class MaltoseMigrations {
         ]);
 
         self::register([
+            'id'          => 'comment-notifications',
+            'version'     => 2,
+            'label'       => '通知去重键支持 reaction',
+            'description' => '为 maltose_notifications 添加 dedup_key 并回填旧通知，把唯一键从 (subscriber_key, comment_id) 换成 (subscriber_key, dedup_key)，供 reaction 站内通知按操作者去重使用。',
+            'callback'    => static fn() => MaltoseNotificationStore::install(),
+        ]);
+
+        self::register([
             'id'          => 'reactions',
             'version'     => 1,
             'label'       => '互动反应表',

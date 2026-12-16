@@ -3,7 +3,7 @@ import { getProxyUrl } from "@lib/graphql-proxy";
 
 export interface NotificationItem {
   id: number;
-  type: "reply" | "post";
+  type: "reply" | "post" | "reaction";
   postId: number;
   commentId: number;
   title: string;

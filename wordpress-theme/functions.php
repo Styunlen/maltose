@@ -64,6 +64,7 @@ require_once $theme_dir . '/includes/class-internal-events.php';
 require_once $theme_dir . '/includes/class-comment-events.php';
 require_once $theme_dir . '/includes/class-reaction-store.php';
 require_once $theme_dir . '/includes/class-reactions.php';
+require_once $theme_dir . '/includes/class-reaction-notifications.php';
 require_once $theme_dir . '/includes/class-announcements.php';
 require_once $theme_dir . '/includes/class-site-config.php';
 require_once $theme_dir . '/includes/class-comment-history.php';

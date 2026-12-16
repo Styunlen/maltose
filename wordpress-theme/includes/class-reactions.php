@@ -119,6 +119,19 @@ class MaltoseReactions {
                 if (is_wp_error($result)) {
                     return ['summary' => null, 'postId' => null, 'error' => $result->get_error_message()];
                 }
+                if (!empty($result['added'])) {
+                    try {
+                        MaltoseReactionNotifications::notifyAdded(
+                            (string) ($input['objectType'] ?? ''),
+                            (int) ($input['objectId'] ?? 0),
+                            $actor,
+                            (string) ($input['reactionKey'] ?? '')
+                        );
+                    } catch (\Throwable $e) {
+                        // Notification hiccups must never fail the reaction itself.
+                        error_log('[maltose] reaction notification failed: ' . $e->getMessage());
+                    }
+                }
                 return [
                     'summary' => $result['summary'],
                     'postId'  => $result['postId'],

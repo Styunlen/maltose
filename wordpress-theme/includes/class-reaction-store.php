@@ -238,6 +238,7 @@ class MaltoseReactionStore {
             )
         );
 
+        $added = $existingId === null;
         if ($existingId !== null) {
             $wpdb->delete($table, ['id' => (int) $existingId], ['%d']);
         } else {
@@ -271,6 +272,7 @@ class MaltoseReactionStore {
         return [
             'summary' => $summary,
             'postId'  => $object['postId'],
+            'added'   => $added,
         ];
     }
 

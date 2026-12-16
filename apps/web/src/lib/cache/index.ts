@@ -1,8 +1,8 @@
-import { open, type RootDatabase } from "lmdb";
 import type { CacheDriver, CacheStore } from "./types";
 import { MemoryStore } from "./memory-store";
 import { RedisStore } from "./redis-store";
 import { LmdbStore } from "./lmdb-store";
+import { getSharedLmdbRoot } from "./lmdb-root";
 import { logger } from "@/lib/logger";
 
 export type { CacheDriver, CacheEntry, CacheStore } from "./types";
@@ -53,16 +53,12 @@ export function createCacheStoreSync(
   }
 }
 
-let lmdbRoot: RootDatabase | null = null;
-
 function initLmdbSync(cfg: CacheStoreConfig) {
   try {
-    if (!lmdbRoot) {
-      lmdbRoot = open({
-        path: cfg.path ?? ".cache/graphql",
-        mapSize: cfg.mapSize ?? 64 * 1024 * 1024,
-      });
-    }
+    const lmdbRoot = getSharedLmdbRoot({
+      path: cfg.path ?? ".cache/graphql",
+      mapSize: cfg.mapSize ?? 64 * 1024 * 1024,
+    });
     return { store: new LmdbStore(lmdbRoot), driver: "lmdb" as const };
   } catch (err) {
     return failOpen("lmdb", cfg, err);

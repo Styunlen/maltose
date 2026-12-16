@@ -11,10 +11,12 @@ import {
   MessageSquare,
   RotateCcw,
   Settings2,
+  SmilePlus,
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { refreshUnreadCount, setUnreadCount } from "@/lib/notification-state";
+import { notificationActionLabel } from "@/lib/notification-copy";
 import type { NotificationItem } from "@/lib/notifications";
 
 type Status = "all" | "unread" | "trash";
@@ -40,8 +42,7 @@ function timeLabel(value: string): string {
 }
 
 function actionLabel(item: NotificationItem): string {
-  if (item.type === "reply") return "回复了你的评论";
-  return "评论了这篇文章";
+  return notificationActionLabel(item, "page");
 }
 
 export default function NotificationsPage() {
@@ -342,7 +343,11 @@ export default function NotificationsPage() {
           <ul>
             {items.map((item) => {
               const Icon =
-                item.type === "reply" ? CornerDownRight : MessageSquare;
+                item.type === "reply"
+                  ? CornerDownRight
+                  : item.type === "reaction"
+                    ? SmilePlus
+                    : MessageSquare;
               const busy = busyId === item.id;
               return (
                 <li

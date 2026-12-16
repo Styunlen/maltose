@@ -9,12 +9,14 @@ import {
   setUnreadCount,
   notificationToastsSuppressed,
 } from "@/lib/notification-state";
+import { notificationToastTitle } from "@/lib/notification-copy";
 
 const POLL_INTERVAL = 30_000;
 
 interface StreamPayload {
   id: number;
-  type: "reply" | "post";
+  type: "reply" | "post" | "reaction";
+  commentId?: number;
   title: string;
   excerpt: string;
   url: string;
@@ -57,12 +59,8 @@ export default function NotificationStream() {
 
     const openToast = (payload: StreamPayload) => {
       if (notificationToastsSuppressed()) return;
-      const actor = payload.actorName || "有人";
       toast({
-        title:
-          payload.type === "reply"
-            ? `${actor} 回复了你`
-            : `${actor} 评论了文章`,
+        title: notificationToastTitle(payload.actorName, payload),
         description: payload.excerpt || payload.title,
         type: "info",
         timeout: 8000,

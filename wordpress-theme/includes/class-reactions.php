@@ -44,6 +44,40 @@ class MaltoseReactions {
         return null;
     }
 
+    /**
+     * Batch-attach custom emoji metadata to summary reaction rows.
+     *
+     * @param array<int,array<string,mixed>> $summaries
+     * @return array<int,array<string,mixed>>
+     */
+    public static function attachCustomEmoji(array $summaries): array {
+        $keys = [];
+        foreach ($summaries as $summary) {
+            foreach (($summary['reactions'] ?? []) as $row) {
+                $key = is_array($row) ? (string) ($row['key'] ?? '') : '';
+                if (str_starts_with($key, 'custom:')) {
+                    $keys[] = $key;
+                }
+            }
+        }
+        $meta = [];
+        if ($keys && class_exists('MaltoseReactionPacks')) {
+            $meta = MaltoseReactionPacks::metadataForReactionKeys(array_values(array_unique($keys)));
+        }
+        foreach ($summaries as &$summary) {
+            if (!isset($summary['reactions']) || !is_array($summary['reactions'])) {
+                continue;
+            }
+            foreach ($summary['reactions'] as &$row) {
+                $key = is_array($row) ? (string) ($row['key'] ?? '') : '';
+                $row['customEmoji'] = str_starts_with($key, 'custom:') ? ($meta[$key] ?? null) : null;
+            }
+            unset($row);
+        }
+        unset($summary);
+        return $summaries;
+    }
+
     public static function registerGraphQL(): void {
         if (!function_exists('register_graphql_object_type')) {
             return;
@@ -55,6 +89,13 @@ class MaltoseReactions {
                 'key'     => ['type' => 'String'],
                 'count'   => ['type' => 'Int'],
                 'reacted' => ['type' => 'Boolean'],
+                'customEmoji' => [
+                    'type'    => 'MaltoseReactionCustomEmoji',
+                    'resolve' => static function ($reaction) {
+                        $meta = is_array($reaction) ? ($reaction['customEmoji'] ?? null) : null;
+                        return is_array($meta) ? $meta : null;
+                    },
+                ],
             ],
         ]);
 
@@ -85,7 +126,7 @@ class MaltoseReactions {
                     return [];
                 }
                 $ids = array_map('intval', (array) ($args['ids'] ?? []));
-                return MaltoseReactionStore::summarize($type, $ids, self::currentActor());
+                return self::attachCustomEmoji(MaltoseReactionStore::summarize($type, $ids, self::currentActor()));
             },
         ]);
 
@@ -132,8 +173,9 @@ class MaltoseReactions {
                         error_log('[maltose] reaction notification failed: ' . $e->getMessage());
                     }
                 }
+                $enriched = self::attachCustomEmoji([$result['summary']]);
                 return [
-                    'summary' => $result['summary'],
+                    'summary' => $enriched[0] ?? $result['summary'],
                     'postId'  => $result['postId'],
                     'error'   => null,
                 ];

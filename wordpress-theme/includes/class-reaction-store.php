@@ -239,6 +239,12 @@ class MaltoseReactionStore {
         );
 
         $added = $existingId === null;
+        if ($added && str_starts_with($key, 'custom:')) {
+            if (!class_exists('MaltoseReactionPacks')
+                || !MaltoseReactionPacks::isUsableForNewReaction($key)) {
+                return new WP_Error('invalid_reaction', '表情不存在或已停用', ['status' => 400]);
+            }
+        }
         if ($existingId !== null) {
             $wpdb->delete($table, ['id' => (int) $existingId], ['%d']);
         } else {
@@ -520,13 +526,16 @@ class MaltoseReactionStore {
             return new WP_Error('invalid_reaction', '反应类型过长', ['status' => 400]);
         }
         if (str_starts_with($key, 'custom:')) {
-            return new WP_Error('invalid_reaction', '暂不支持自定义表情反应', ['status' => 400]);
-        }
-        if (!str_starts_with($key, 'unicode:')) {
-            return new WP_Error('invalid_reaction', '无效的反应类型', ['status' => 400]);
-        }
-        $emoji = substr($key, strlen('unicode:'));
-        if (trim($emoji) === '') {
+            $emojiKey = substr($key, strlen('custom:'));
+            if (!preg_match('/^[a-z0-9_-]{1,64}\z/', $emojiKey)) {
+                return new WP_Error('invalid_reaction', '无效的反应类型', ['status' => 400]);
+            }
+        } elseif (str_starts_with($key, 'unicode:')) {
+            $emoji = substr($key, strlen('unicode:'));
+            if (trim($emoji) === '') {
+                return new WP_Error('invalid_reaction', '无效的反应类型', ['status' => 400]);
+            }
+        } else {
             return new WP_Error('invalid_reaction', '无效的反应类型', ['status' => 400]);
         }
         if (preg_match('/[\x00-\x1F\x7F]/', $key) || str_contains($key, '<') || str_contains($key, '>')) {

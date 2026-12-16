@@ -527,10 +527,20 @@ function isPublicMutation(query: string): boolean {
             objectId,
             total: Number(toggle.summary?.total ?? 0),
             reactions: Array.isArray(toggle.summary?.reactions)
-              ? toggle.summary.reactions.map((row: { key?: unknown; count?: unknown }) => ({
-                  key: row.key,
-                  count: row.count,
-                }))
+              ? toggle.summary.reactions.map(
+                  (row: {
+                    key?: unknown;
+                    count?: unknown;
+                    customEmoji?: unknown;
+                  }) => ({
+                    key: row.key,
+                    count: row.count,
+                    customEmoji:
+                      row.customEmoji && typeof row.customEmoji === "object"
+                        ? row.customEmoji
+                        : null,
+                  }),
+                )
               : [],
           },
         });

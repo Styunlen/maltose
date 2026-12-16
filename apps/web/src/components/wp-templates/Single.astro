@@ -1,5 +1,7 @@
 ---
 import WordPressBlocks from "@components/WordPressBlocks";
+import { isUnsupportedBlockType } from "@components/BlockRenderer";
+import { collectSyntheticBlockAnchors } from "@/lib/block-segments";
 import { gql } from "@apollo/client/core";
 const {
   node,
@@ -188,8 +190,15 @@ const shortcodesHtml = documentSlots?.shortcodesHtml ?? {};
 const hasPages = pageBlocks.length > 1;
 const totalPages = pageBlocks.length;
 
-// Orphan detection: all block clientIds across all pages (ADR-0036 P3).
-blockClientIds = collectClientIds(pageBlocks.flat());
+// Orphan detection: all block clientIds across all pages (ADR-0036 P3),
+// including synthetic anchors generated for raw plugin-block HTML segments.
+blockClientIds = [
+  ...collectClientIds(pageBlocks.flat()),
+  ...collectSyntheticBlockAnchors(pageBlocks.flat(), {
+    isUnsupported: isUnsupportedBlockType,
+    shortcodesHtml,
+  }),
+];
 
 // ── Original-resolution media for the image lightbox ──────────────────────
 // Collect attachment ids from article blocks + comments (including replies and

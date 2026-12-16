@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import type { SupportedBlock, BlockRendererProps } from "@lib/blocks/types";
 import { COMMENTABLE_BLOCK_TYPES, INLINE_TAIL_BLOCK_TYPES } from "@maltose/blocks";
+import { canRenderUnsupportedInnerBlocks } from "@/lib/block-segments";
 import WordPressBlocks from "./WordPressBlocks";
 
 // Core block components
@@ -43,6 +44,11 @@ Object.entries(wpBlocks).forEach(([key, Component]: [string, any]) => {
     blockRendererMap[displayName] = Component;
   }
 });
+
+/** True when no dedicated React renderer exists for the block type. */
+export function isUnsupportedBlockType(type: string): boolean {
+  return !blockRendererMap[type];
+}
 
 export default function BlockRenderer({
   block,
@@ -88,6 +94,10 @@ export default function BlockRenderer({
   // as commentable too so they get data-block-id, count, chip and panel
   // targeting through the whole-block host path (never inline-tail).
   const isUnsupported = Component === UnsupportedBlock;
+  const useInnerBlocks =
+    isUnsupported &&
+    Boolean(block.innerBlocks?.length) &&
+    canRenderUnsupportedInnerBlocks(block);
   const commentable = Boolean(
     enableBlockComments &&
       dataBlockId &&
@@ -220,6 +230,13 @@ export default function BlockRenderer({
     endAdornment: useInlineTail ? commentAffordance : undefined,
     rootProps,
     fallbackHtml: shortcodeHtml,
+    ...(isUnsupported
+      ? {
+          commentsByBlock,
+          enableBlockComments,
+          renderInnerBlocks: useInnerBlocks,
+        }
+      : {}),
   };
 
   if (noWrapper && commentable) {

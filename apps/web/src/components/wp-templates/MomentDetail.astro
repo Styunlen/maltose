@@ -1,5 +1,7 @@
 ---
 import WordPressBlocks from "@components/WordPressBlocks";
+import { isUnsupportedBlockType } from "@components/BlockRenderer";
+import { collectSyntheticBlockAnchors } from "@/lib/block-segments";
 import { gql } from "@apollo/client/core";
 import { formatPostDate } from "@maltose/core/time";
 import {
@@ -127,8 +129,14 @@ if (!rawBlocks) {
 }
 
 const rootBlocks = buildBlockTree(normalizeEditorBlocks(rawBlocks || []));
-const blockClientIds = collectClientIds(rootBlocks);
 const shortcodesHtml = documentSlots?.shortcodesHtml ?? {};
+const blockClientIds = [
+  ...collectClientIds(rootBlocks),
+  ...collectSyntheticBlockAnchors(rootBlocks, {
+    isUnsupported: isUnsupportedBlockType,
+    shortcodesHtml,
+  }),
+];
 const commentMediaSources = (renderedComments as any[]).flatMap((c) => [
   { content: c.rawContent },
   c,

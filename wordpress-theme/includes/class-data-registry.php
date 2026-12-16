@@ -95,6 +95,13 @@ class MaltoseDataRegistry {
             'exportable' => true,
             'label' => '互动邮件通知偏好 (user_meta: maltose_notify_reaction_email)',
         ]);
+        self::register([
+            'key' => 'maltose_reaction_favorites',
+            'medium' => self::MEDIUM_USER_META,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '互动表情收藏 (user_meta: maltose_reaction_favorites)',
+        ]);
 
         // 段落评论锚定（ADR-0036 P3）：comment_meta，随评论级联删除。
         self::register([
@@ -141,6 +148,22 @@ class MaltoseDataRegistry {
             'cleanup' => self::CLEAN_CLEAN,
             'exportable' => false,
             'label' => '互动反应数据表 (table: {prefix}maltose_reactions)',
+        ]);
+        foreach (['maltose_reaction_packs', 'maltose_reaction_emojis'] as $table) {
+            self::register([
+                'key' => $table,
+                'medium' => self::MEDIUM_TABLE,
+                'cleanup' => self::CLEAN_CLEAN,
+                'exportable' => false,
+                'label' => "自定义表情数据表 (table: {prefix}{$table})",
+            ]);
+        }
+        self::register([
+            'key' => 'maltose_reaction_packs_schema',
+            'medium' => self::MEDIUM_OPTION,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => false,
+            'label' => '自定义表情表结构版本 (option: maltose_reaction_packs_schema)',
         ]);
 
         // OTP 日志文件：无界追加 + 含 PII，卸载时删除。

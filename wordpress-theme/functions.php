@@ -64,6 +64,7 @@ require_once $theme_dir . '/includes/class-notification-rest.php';
 require_once $theme_dir . '/includes/class-internal-events.php';
 require_once $theme_dir . '/includes/class-comment-events.php';
 require_once $theme_dir . '/includes/class-reaction-store.php';
+require_once $theme_dir . '/includes/class-reaction-packs.php';
 require_once $theme_dir . '/includes/class-reactions.php';
 require_once $theme_dir . '/includes/class-reaction-notifications.php';
 require_once $theme_dir . '/includes/class-moments.php';
@@ -103,6 +104,7 @@ add_action('init', [MaltoseMigrations::class, 'init']);
 add_action('init', [MaltoseTestData::class, 'init']);
 MaltoseCommentNotifications::init();
 MaltoseNotificationRest::init();
+MaltoseReactionPacks::init();
 MaltoseReactions::init();
 MaltoseCommentEvents::init();
 

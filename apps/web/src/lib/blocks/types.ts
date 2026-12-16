@@ -10,4 +10,6 @@ export interface BlockRendererProps extends BlockRendererCommonProps {
   endAdornment?: ReactNode;
   /** Render block-comment hosts/chips (default true). */
   enableBlockComments?: boolean;
+  /** Unsupported blocks only: render safe real innerBlocks instead of raw HTML. */
+  renderInnerBlocks?: boolean;
 }

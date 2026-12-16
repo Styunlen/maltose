@@ -30,10 +30,15 @@ class MaltoseReactionNotifications {
         if ($ownerUserId <= 0 || $ownerUserId === (int) $reactor['userId']) {
             return;
         }
-        if (!str_starts_with($reactionKey, 'unicode:')) {
+        if (str_starts_with($reactionKey, 'unicode:')) {
+            $emoji = trim(substr($reactionKey, strlen('unicode:')));
+        } elseif (str_starts_with($reactionKey, 'custom:')) {
+            $emoji = class_exists('MaltoseReactionPacks')
+                ? MaltoseReactionPacks::notificationLabel($reactionKey)
+                : '';
+        } else {
             return;
         }
-        $emoji = trim(substr($reactionKey, strlen('unicode:')));
         if ($emoji === '') {
             return;
         }

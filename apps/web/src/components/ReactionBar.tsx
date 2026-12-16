@@ -9,9 +9,10 @@ import { t } from "@/lib/copy";
 import { toast } from "@/lib/toast";
 import {
   emojiToReactionKey,
-  reactionKeyToEmoji,
   type ReactionObjectType,
 } from "@/lib/reactions";
+import { resolveReactionVisual } from "@/lib/reaction-packs";
+import { recordRecentReaction } from "@/lib/reaction-history";
 import {
   ensureReactionSummary,
   getReactionEntry,
@@ -69,9 +70,13 @@ export default function ReactionBar({
 
   const toggle = (reactionKey: string) => {
     closePopups();
-    void toggleReaction(objectType, objectId, reactionKey).catch(() => {
-      toast.error(t("reactions.toggleFailed"));
-    });
+    void toggleReaction(objectType, objectId, reactionKey)
+      .then(() => {
+        recordRecentReaction(reactionKey);
+      })
+      .catch(() => {
+        toast.error(t("reactions.toggleFailed"));
+      });
   };
 
   const handleQuickOpenChange = React.useCallback(
@@ -141,16 +146,32 @@ export default function ReactionBar({
           const reacted =
             reaction.reacted === true ||
             (summary?.reacted.includes(reaction.key) ?? false);
+          const visual = resolveReactionVisual(
+            reaction.key,
+            reaction.customEmoji,
+          );
+          const label = visual.name || visual.text;
           return (
             <button
               key={reaction.key}
               type="button"
               className={pillClass(reacted)}
-              title={reactionKeyToEmoji(reaction.key)}
+              title={label}
+              aria-label={label}
               aria-pressed={reacted}
               onClick={() => toggle(reaction.key)}
             >
-              <span aria-hidden="true">{reactionKeyToEmoji(reaction.key)}</span>
+              {visual.kind === "custom" && visual.url ? (
+                <img
+                  className="reaction-emoji-img"
+                  src={visual.url}
+                  alt={visual.name}
+                  loading="lazy"
+                  draggable={false}
+                />
+              ) : (
+                <span aria-hidden="true">{visual.text}</span>
+              )}
               <span className="tabular-nums">{reaction.count}</span>
             </button>
           );
@@ -182,9 +203,7 @@ export default function ReactionBar({
               className="z-[95]"
             >
               <Popover.Popup className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border/70 bg-popover p-1 shadow-xl outline-none">
-                <EmojiPicker
-                  onPick={(emoji) => toggle(emojiToReactionKey(emoji))}
-                />
+                <EmojiPicker onPick={(reactionKey) => toggle(reactionKey)} />
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>

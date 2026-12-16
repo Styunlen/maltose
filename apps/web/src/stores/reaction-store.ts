@@ -216,7 +216,11 @@ export function applyReactionEvent(data: {
   objectType?: string;
   objectId?: number;
   total?: number;
-  reactions?: Array<{ key?: string; count?: number }>;
+  reactions?: Array<{
+    key?: string;
+    count?: number;
+    customEmoji?: import("@/lib/reactions").CustomEmojiMeta | null;
+  }>;
 }): void {
   const type = data?.objectType;
   const id = Number(data?.objectId);
@@ -240,6 +244,11 @@ export function applyReactionEvent(data: {
       key: row.key,
       count,
       reacted: localReacted.has(row.key),
+      customEmoji:
+        row.customEmoji && typeof row.customEmoji === "object"
+          ? row.customEmoji
+          : current.summary.reactions.find((item) => item.key === row.key)
+              ?.customEmoji ?? null,
     });
   }
   const present = new Set(reactions.map((row) => row.key));

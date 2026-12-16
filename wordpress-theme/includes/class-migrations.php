@@ -62,6 +62,14 @@ class MaltoseMigrations {
         ]);
 
         self::register([
+            'id'          => 'reaction-packs',
+            'version'     => 1,
+            'label'       => '自定义表情包数据表',
+            'description' => '创建 maltose_reaction_packs / maltose_reaction_emojis 两张表，并把历史遗留的 custom:<raw> 反应/收藏 key 按新规则幂等归一迁移。',
+            'callback'    => static fn() => MaltoseReactionPacks::install(),
+        ]);
+
+        self::register([
             'id'          => 'moments',
             'version'     => 1,
             'label'       => '旧说说归并为 moment CPT',

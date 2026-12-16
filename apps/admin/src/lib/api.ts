@@ -257,7 +257,74 @@ export const adminApi = {
       result: unknown;
       preview: ReactionLegacyPreview;
     }>("/reactions/legacy-migrate", { method: "POST" }),
+  listReactionPacks: () =>
+    request<{ packs: ReactionEmojiPack[] }>("/reaction-packs"),
+  createReactionPack: (payload: ReactionPackPayload) =>
+    request<{ pack: ReactionEmojiPack }>("/reaction-packs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateReactionPack: (id: number, payload: Partial<ReactionPackPayload>) =>
+    request<{ pack: ReactionEmojiPack }>(`/reaction-packs/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteReactionPack: (id: number) =>
+    request<{ ok: boolean }>(`/reaction-packs/${id}`, { method: "DELETE" }),
+  createReactionEmoji: (packId: number, payload: ReactionEmojiPayload) =>
+    request<{ emoji: ReactionPackEmoji }>(`/reaction-packs/${packId}/emojis`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateReactionEmoji: (
+    id: number,
+    payload: Partial<ReactionEmojiPayload>,
+  ) =>
+    request<{ emoji: ReactionPackEmoji }>(`/reaction-emojis/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteReactionEmoji: (id: number) =>
+    request<{ ok: boolean }>(`/reaction-emojis/${id}`, { method: "DELETE" }),
 };
+
+export interface ReactionPackEmoji {
+  id: number;
+  packId: number;
+  packName: string;
+  key: string;
+  emojiKey: string;
+  name: string;
+  keywords: string;
+  attachmentId: number;
+  url: string;
+  enabled: boolean;
+  sortOrder: number;
+}
+
+export interface ReactionEmojiPack {
+  id: number;
+  name: string;
+  enabled: boolean;
+  sortOrder: number;
+  emojis: ReactionPackEmoji[];
+}
+
+export interface ReactionPackPayload {
+  name?: string;
+  enabled?: boolean;
+  sortOrder?: number;
+}
+
+export interface ReactionEmojiPayload {
+  name?: string;
+  keywords?: string;
+  attachmentId?: number;
+  customId?: string;
+  enabled?: boolean;
+  sortOrder?: number;
+  packId?: number;
+}
 
 export interface AnnouncementItem {
   id: number;

@@ -52,6 +52,7 @@ export default function BlockRenderer({
   commentsByBlock,
   onCommentClick,
   shortcodesHtml,
+  enableBlockComments = true,
 }: BlockRendererProps & { shortcodesHtml?: Record<string, string> }) {
   if (inVisibleBlockTypes.includes(block.type)) {
     return <></>;
@@ -70,6 +71,7 @@ export default function BlockRenderer({
         commentsByBlock={commentsByBlock}
         onCommentClick={onCommentClick}
         shortcodesHtml={shortcodesHtml}
+        enableBlockComments={enableBlockComments}
       />
     );
   }
@@ -87,7 +89,8 @@ export default function BlockRenderer({
   // targeting through the whole-block host path (never inline-tail).
   const isUnsupported = Component === UnsupportedBlock;
   const commentable = Boolean(
-    dataBlockId &&
+    enableBlockComments &&
+      dataBlockId &&
       (COMMENTABLE_BLOCK_TYPES.has(block.type) || isUnsupported),
   );
   const count = commentable && commentsByBlock ? (commentsByBlock[dataBlockId] ?? 0) : 0;

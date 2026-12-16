@@ -153,7 +153,7 @@ class MaltoseCommentNotifications {
             MaltoseNotificationStore::upsertSubscription($authorId, MaltoseNotificationStore::userEmail($authorId), $postId);
         }
 
-        $title = (string) get_the_title($post);
+        $title = MaltoseMoments::titleForPost($post);
         $excerpt = self::excerpt((string) $comment->comment_content);
         $url = (string) get_permalink($post) . '#chat-comment-' . $commentId;
         $replyKey = '';
@@ -322,7 +322,7 @@ class MaltoseCommentNotifications {
             }
 
             $first = $rows[0];
-            $title = (string) ($first['title'] ?: get_the_title($postId));
+            $title = (string) ($first['title'] ?: MaltoseMoments::titleForPost($postId));
             $count = count($rows);
             $items = [];
             // A hot post can queue hundreds of rows; show the latest five and
@@ -553,7 +553,7 @@ class MaltoseCommentNotifications {
             }
             $out[] = [
                 'postId' => $postId,
-                'postTitle' => (string) get_the_title($post),
+                'postTitle' => MaltoseMoments::titleForPost($post),
                 'postUrl' => (string) get_permalink($post),
                 'emailReply' => (int) $row['email_reply'] === 1,
                 'emailPost' => (int) $row['email_post'] === 1,
@@ -688,7 +688,7 @@ class MaltoseCommentNotifications {
                 return [
                     'subscription' => $sub ? [
                         'postId' => $postId,
-                        'postTitle' => (string) get_the_title($post),
+                        'postTitle' => MaltoseMoments::titleForPost($post),
                         'postUrl' => (string) get_permalink($post),
                         'emailReply' => (int) $sub['email_reply'] === 1,
                         'emailPost' => (int) $sub['email_post'] === 1,

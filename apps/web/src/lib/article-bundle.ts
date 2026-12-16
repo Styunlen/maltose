@@ -99,6 +99,7 @@ export async function getArticleBundle(uri: string): Promise<any> {
         __typename
         ... on Post { ${fields} ${POST_ONLY_FIELDS} }
         ... on Page { ${fields} }
+        ... on Moment { ${fields} }
       }
       relatedPosts: mostViewedPosts(first: 12) {
         databaseId

@@ -75,7 +75,7 @@ class MaltoseCommentGroup {
             ],
         ]);
 
-        foreach (['Post', 'Page'] as $type) {
+        foreach (['Post', 'Page', 'Moment'] as $type) {
             register_graphql_field($type, 'commentGroupMeta', [
                 'type'        => 'MaltoseCommentGroupMeta',
                 'description' => __('文章群聊成员与消息统计。', 'maltose'),
@@ -150,7 +150,7 @@ class MaltoseCommentGroup {
             },
         ]);
 
-        foreach (['Post', 'Page'] as $type) {
+        foreach (['Post', 'Page', 'Moment'] as $type) {
             register_graphql_field($type, 'commentReplyCounts', [
                 'type'        => ['list_of' => 'MaltoseCommentReplyCount'],
                 'description' => __('各评论的直接子回复数，按父评论 ID 分组。', 'maltose'),

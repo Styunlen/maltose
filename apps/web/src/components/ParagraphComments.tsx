@@ -562,6 +562,18 @@ export default function ParagraphComments({
           }
           blockCommentCounts { clientId count }
         }
+        ... on Moment {
+          comments(first: 100, where: { order: ASC, maltoseBlockClientId: $clientId }) {
+            nodes {
+              id databaseId parentId parentDatabaseId content replyCount subtreeCount
+              author { node { name email url avatar { url size } ... on User { databaseId } } }
+              date dateGmt agentPublic agent commentGeo { country province }
+              blockReference { clientId snippet }
+              parent { node { ... on Comment { databaseId content author { node { name } } } } }
+            }
+          }
+          blockCommentCounts { clientId count }
+        }
       }
     }`;
     fetch("/api/graphql-proxy", {

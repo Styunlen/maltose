@@ -8,4 +8,6 @@ export interface BlockRendererProps extends BlockRendererCommonProps {
   children?: ReactNode;
   onCommentClick?: (clientId: string) => void;
   endAdornment?: ReactNode;
+  /** Render block-comment hosts/chips (default true). */
+  enableBlockComments?: boolean;
 }

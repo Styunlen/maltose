@@ -576,7 +576,7 @@ class MaltoseReactionStore {
                 $post = get_post($id);
                 if (!$post
                     || $post->post_status !== 'publish'
-                    || !in_array((string) $post->post_type, ['moment', 'shuoshuo'], true)) {
+                    || !in_array((string) $post->post_type, ['moment'], true)) {
                     return new WP_Error('invalid_object', '目标不存在或不可互动', ['status' => 404]);
                 }
                 return ['postId' => (int) $post->ID];

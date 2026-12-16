@@ -1,0 +1,54 @@
+---
+export const prerender = false;
+import MainLayout from "@/layouts/MainLayout.astro";
+import Single from "@/components/wp-templates/Single.astro";
+import MomentDetail from "@/components/wp-templates/MomentDetail.astro";
+import {
+  loadPostDetailPage,
+  applyPostDetailCacheHeaders,
+} from "@/lib/post-detail-route";
+import { momentDisplayTitle } from "@/lib/moments";
+
+const uri = Astro.url.pathname ?? `/moments/post-${Astro.params.id}.html`;
+const { node, articleBundle, fetchError, fetchErrorMessage, documentSlots } =
+  await loadPostDetailPage(Astro, uri, "moment-id");
+
+const Template = node?.__typename === "Moment" ? MomentDetail : Single;
+await applyPostDetailCacheHeaders(Astro, node, fetchError);
+---
+
+{
+  fetchError ? (
+    <MainLayout title="服务异常">
+      <div style="max-width: 600px; margin: 3rem auto; text-align: center; padding: 2rem;">
+        <h1 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.75rem;">⚠️ 服务暂时不可用</h1>
+        <p style="font-size: 0.9rem; color: var(--muted-foreground); margin-bottom: 1.5rem; line-height: 1.6;">
+          数据获取失败，请稍后重试。如问题持续，请联系管理员。
+        </p>
+        {fetchErrorMessage && (
+          <details style="text-align: left; font-size: 0.78rem; color: var(--muted-foreground); background: var(--muted); padding: 0.75rem 1rem; border-radius: var(--radius); max-height: 200px; overflow-y: auto;">
+            <summary style="cursor: pointer; font-weight: 600; margin-bottom: 0.3rem;">查看详细错误</summary>
+            <pre style="white-space: pre-wrap; word-break: break-word; margin: 0; background: transparent; padding: 0;">{fetchErrorMessage}</pre>
+          </details>
+        )}
+      </div>
+    </MainLayout>
+  ) : node == null ? (
+    <MainLayout title="not found">
+      <h1>404 - not found</h1>
+      <p>the requested content could not be found.</p>
+    </MainLayout>
+  ) : (
+    <MainLayout
+      title={momentDisplayTitle(node.title) || "说说"}
+      description="说说动态"
+      documentSlots={documentSlots}
+    >
+      <Template
+        node={node}
+        articleBundle={articleBundle}
+        documentSlots={documentSlots}
+      />
+    </MainLayout>
+  )
+}

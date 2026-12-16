@@ -50,6 +50,19 @@ const CLIENT_PAGE_DATA_QUERY = `
         blockCommentCounts { clientId count }
         commentReplyCounts { commentId count subtreeCount }
       }
+      ... on Moment {
+        comments(first: $first, where: { order: DESC }) {
+          nodes { ${COMMENT_NODE_FIELDS} }
+        }
+        commentGroupMeta {
+          memberCount
+          messageCount
+          members { databaseId name avatarUrl messageCount lastActiveAt }
+          viewerHasCommented
+        }
+        blockCommentCounts { clientId count }
+        commentReplyCounts { commentId count subtreeCount }
+      }
     }
   }
 `;

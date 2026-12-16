@@ -499,6 +499,10 @@ export async function megaQuery(
                 title
                 uri
               }
+              ... on Moment {
+                title
+                uri
+              }
             }
           }
         }
@@ -847,6 +851,54 @@ export async function getNodeByURI(
                   clientId
                   snippet
                 }
+                editedAt
+                historyVisibility
+                historyPublic
+              }
+            }
+          }
+          ... on Moment {
+            id
+            databaseId
+            title
+            uri
+            date
+            modified
+            content
+            commentCount
+            commentStatus
+            comments(first: 100, where: { order: DESC }) {
+              pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
+              nodes {
+                id
+                databaseId
+                parentId
+                parentDatabaseId
+                parent {
+                  node {
+                    ... on Comment {
+                      databaseId
+                      content
+                      author { node { name } }
+                    }
+                  }
+                }
+                content
+                author {
+                  node {
+                    name
+                    email
+                    url
+                    avatar { url size }
+                    ... on User { databaseId }
+                  }
+                }
+                date
+                dateGmt
+                agentPublic
+                agent
+                commentGeo { country province }
+                blockReference { clientId snippet }
                 editedAt
                 historyVisibility
                 historyPublic
@@ -1366,6 +1418,10 @@ export async function siteSearchQuery(search: string, first = 50) {
                 title
                 uri
               }
+              ... on Moment {
+                title
+                uri
+              }
             }
           }
         }
@@ -1510,6 +1566,16 @@ export async function commentUiMetaQuery(uri: string) {
             }
           }
         }
+        ... on Moment {
+          comments(first: 100) {
+            nodes {
+              databaseId
+              editedAt
+              historyVisibility
+              historyPublic
+            }
+          }
+        }
       }
       siteConfig {
         commentHistoryPublic
@@ -1545,6 +1611,20 @@ export async function commentGroupMetaQuery(uri: string) {
           }
         }
         ... on Page {
+          commentGroupMeta {
+            memberCount
+            messageCount
+            members {
+              databaseId
+              name
+              avatarUrl
+              messageCount
+              lastActiveAt
+            }
+            viewerHasCommented
+          }
+        }
+        ... on Moment {
           commentGroupMeta {
             memberCount
             messageCount
@@ -1652,6 +1732,29 @@ export async function commentUiBundleQuery(uri: string) {
             subtreeCount
           }
         }
+        ... on Moment {
+          commentGroupMeta {
+            memberCount
+            messageCount
+            members {
+              databaseId
+              name
+              avatarUrl
+              messageCount
+              lastActiveAt
+            }
+            viewerHasCommented
+          }
+          blockCommentCounts {
+            clientId
+            count
+          }
+          commentReplyCounts {
+            commentId
+            count
+            subtreeCount
+          }
+        }
       }
       siteConfig {
         commentHistoryPublic
@@ -1691,6 +1794,12 @@ export async function blockCommentCountsQuery(uri: string) {
             count
           }
         }
+        ... on Moment {
+          blockCommentCounts {
+            clientId
+            count
+          }
+        }
       }
     }
   `;
@@ -1723,6 +1832,12 @@ export async function commentReplyCountsQuery(uri: string) {
             count
           }
         }
+        ... on Moment {
+          commentReplyCounts {
+            commentId
+            count
+          }
+        }
       }
     }
   `;
@@ -1750,6 +1865,12 @@ export async function commentSubtreeCountsQuery(uri: string) {
           }
         }
         ... on Page {
+          commentReplyCounts {
+            commentId
+            subtreeCount
+          }
+        }
+        ... on Moment {
           commentReplyCounts {
             commentId
             subtreeCount

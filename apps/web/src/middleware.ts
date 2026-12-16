@@ -153,6 +153,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // starting a second LayoutBundle here would duplicate a WP request.
     const usesPageBundle =
       (pathname.startsWith("/archives/post-") && pathname.endsWith(".html")) ||
+      (pathname.startsWith("/moments/post-") && pathname.endsWith(".html")) ||
       pathname === "/" ||
       pathname === "/index.html" ||
       pathname.startsWith("/page/");

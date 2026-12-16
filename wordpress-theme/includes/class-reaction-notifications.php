@@ -111,7 +111,7 @@ class MaltoseReactionNotifications {
                 'ownerUserId' => (int) $post->post_author,
                 'postId'      => (int) $post->ID,
                 'commentId'   => 0,
-                'title'       => (string) get_the_title($post),
+                'title'       => MaltoseMoments::titleForPost($post),
                 'excerpt'     => '',
                 'url'         => (string) get_permalink($post),
             ];
@@ -145,7 +145,7 @@ class MaltoseReactionNotifications {
                 'ownerUserId' => $ownerUserId,
                 'postId'      => $postId,
                 'commentId'   => (int) $comment->comment_ID,
-                'title'       => (string) get_the_title($post),
+                'title'       => MaltoseMoments::titleForPost($post),
                 'excerpt'     => self::excerpt((string) $comment->comment_content),
                 'url'         => (string) get_permalink($post) . '#chat-comment-' . (int) $comment->comment_ID,
             ];
@@ -154,10 +154,10 @@ class MaltoseReactionNotifications {
             $post = get_post($objectId);
             if (!$post
                 || $post->post_status !== 'publish'
-                || !in_array((string) $post->post_type, ['moment', 'shuoshuo'], true)) {
+                || !in_array((string) $post->post_type, ['moment'], true)) {
                 return null;
             }
-            $title = (string) get_the_title($post);
+            $title = MaltoseMoments::titleForPost($post);
             return [
                 'ownerUserId' => (int) $post->post_author,
                 'postId'      => (int) $post->ID,

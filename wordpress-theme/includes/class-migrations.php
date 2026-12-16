@@ -62,6 +62,14 @@ class MaltoseMigrations {
         ]);
 
         self::register([
+            'id'          => 'moments',
+            'version'     => 1,
+            'label'       => '旧说说归并为 moment CPT',
+            'description' => '将 post_type=shuoshuo 的旧内容批量改为 post_type=moment（保留 ID/评论/post meta，旧点赞引用不受影响），并刷新 /moments/post-<ID>.html 固定链接重写规则。',
+            'callback'    => static fn() => MaltoseMoments::migrateLegacy(),
+        ]);
+
+        self::register([
             'id'          => 'reactions',
             'version'     => 1,
             'label'       => '互动反应表',

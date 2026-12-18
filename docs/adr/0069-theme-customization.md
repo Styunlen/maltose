@@ -1,6 +1,6 @@
 # ADR-0069: Theme customization (head HTML, footer, modular left sidebar, Customizer preview)
 
-- Status: Accepted (implemented on `feat/theme-customization`, pending release)
+- Status: Accepted (implemented; release 1.4.0)
 - Date: 2026-12-18
 - Related: ADR-0036 (DataRegistry), ADR-0043 (left rail / announcements),
   ADR-0044 (React admin), ADR-0067 (document slots / signed internal

@@ -56,12 +56,21 @@ require_once $theme_dir . '/includes/class-content-filters.php';
 require_once $theme_dir . '/includes/class-document-policy.php';
 require_once $theme_dir . '/includes/class-document-slots.php';
 require_once $theme_dir . '/includes/class-notification-store.php';
+require_once $theme_dir . '/includes/class-notification-preferences.php';
 require_once $theme_dir . '/includes/class-notification-token.php';
 require_once $theme_dir . '/includes/class-mail-template.php';
 require_once $theme_dir . '/includes/class-comment-notifications.php';
 require_once $theme_dir . '/includes/class-notification-rest.php';
+require_once $theme_dir . '/includes/class-internal-events.php';
+require_once $theme_dir . '/includes/class-comment-events.php';
+require_once $theme_dir . '/includes/class-reaction-store.php';
+require_once $theme_dir . '/includes/class-reaction-packs.php';
+require_once $theme_dir . '/includes/class-reactions.php';
+require_once $theme_dir . '/includes/class-reaction-notifications.php';
+require_once $theme_dir . '/includes/class-moments.php';
 require_once $theme_dir . '/includes/class-announcements.php';
 require_once $theme_dir . '/includes/class-site-config.php';
+require_once $theme_dir . '/includes/class-customization.php';
 require_once $theme_dir . '/includes/class-comment-history.php';
 require_once $theme_dir . '/includes/class-rest-controller.php';
 require_once $theme_dir . '/includes/class-admin-app.php';
@@ -88,6 +97,7 @@ add_action('graphql_register_types', [MaltoseBlockReference::class, 'register'])
 add_action('graphql_register_types', [MaltoseBlockReference::class, 'registerRebind']);
 add_action('graphql_register_types', [MaltoseAnnouncements::class, 'register']);
 add_action('graphql_register_types', [MaltoseSiteConfig::class, 'register']);
+MaltoseCustomization::init();
 add_action('graphql_register_types', [MaltoseCommentHistory::class, 'register']);
 add_action('init', [MaltoseCommentHistory::class, 'init']);
 add_action('graphql_register_types', [MaltoseCommentGroup::class, 'register']);
@@ -96,6 +106,9 @@ add_action('init', [MaltoseMigrations::class, 'init']);
 add_action('init', [MaltoseTestData::class, 'init']);
 MaltoseCommentNotifications::init();
 MaltoseNotificationRest::init();
+MaltoseReactionPacks::init();
+MaltoseReactions::init();
+MaltoseCommentEvents::init();
 
 // 记录最近登录时间（password / Authentik / OTP 统一走 wp_login hook；
 // OTP 路径在 verifyEmailOtp 内已单独记录，此处覆盖其余登录方式）。
@@ -115,6 +128,7 @@ add_action('rest_api_init', [MaltoseRestController::class, 'registerRoutes']);
 // block CSS WordPress hoists into the head at the end of a front-end request.
 add_action('template_redirect', [MaltoseDocumentSlots::class, 'maybeServeDocument']);
 add_action('init', [MaltoseDataRegistry::class, 'init']);
+add_action('init', [MaltoseMoments::class, 'init']);
 add_action('init', [MaltoseAnnouncements::class, 'init']);
 add_action('admin_init', [MaltoseSiteConfig::class, 'init']);
 // OTP 账号改密后重分类为正常用户（ADR-0036 P2）：移除标记，卸载时不再列为候选删除。

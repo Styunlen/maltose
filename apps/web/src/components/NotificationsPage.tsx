@@ -11,11 +11,20 @@ import {
   MessageSquare,
   RotateCcw,
   Settings2,
+  SmilePlus,
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { refreshUnreadCount, setUnreadCount } from "@/lib/notification-state";
+import { notificationActionLabel } from "@/lib/notification-copy";
 import type { NotificationItem } from "@/lib/notifications";
+import {
+  emptyNotificationTrash,
+  fetchNotifications,
+  markNotifications,
+  restoreNotifications,
+  trashNotifications,
+} from "@/api/web/notifications";
 
 type Status = "all" | "unread" | "trash";
 
@@ -40,8 +49,7 @@ function timeLabel(value: string): string {
 }
 
 function actionLabel(item: NotificationItem): string {
-  if (item.type === "reply") return "回复了你的评论";
-  return "评论了这篇文章";
+  return notificationActionLabel(item, "page");
 }
 
 export default function NotificationsPage() {
@@ -67,16 +75,11 @@ export default function NotificationsPage() {
       else setLoading(true);
       setError("");
       try {
-        const params = new URLSearchParams({ status: nextStatus, first: "20" });
-        if (after > 0) params.set("after", String(after));
-        const res = await fetch(`/api/notifications?${params.toString()}`, {
-          cache: "no-store",
+        const data = await fetchNotifications({
+          status: nextStatus,
+          first: 20,
+          after: after > 0 ? after : undefined,
         });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data?.error || "读取通知失败");
-          return;
-        }
         const nodes: NotificationItem[] = Array.isArray(data?.nodes)
           ? data.nodes
           : [];
@@ -85,8 +88,10 @@ export default function NotificationsPage() {
         setLocalUnread(Number(data?.unreadCount || 0));
         setUnreadCount(Number(data?.unreadCount || 0));
         setTrashCount(Number(data?.trashCount || 0));
-      } catch {
-        setError("网络异常，请稍后重试");
+      } catch (err) {
+        setError(
+          err instanceof Error && err.message ? err.message : "读取通知失败",
+        );
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -101,21 +106,11 @@ export default function NotificationsPage() {
     void load(status);
   }, [status, load]);
 
-  const post = async (path: string, body: unknown) => {
-    const res = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error("操作失败");
-    return res.json();
-  };
-
   const toggleRead = async (item: NotificationItem) => {
     const read = !item.isRead;
     setBusyId(item.id);
     try {
-      await post("/api/notifications/mark", { ids: [item.id], read });
+      await markNotifications({ ids: [item.id], read });
       setItems((list) =>
         list.map((entry) =>
           entry.id === item.id ? { ...entry, isRead: read } : entry,
@@ -136,7 +131,7 @@ export default function NotificationsPage() {
   const moveToTrash = async (item: NotificationItem) => {
     setBusyId(item.id);
     try {
-      await post("/api/notifications/trash", { ids: [item.id] });
+      await trashNotifications([item.id]);
       setItems((list) => list.filter((entry) => entry.id !== item.id));
       setTrashCount((count) => count + 1);
       if (!item.isRead) syncUnread(Math.max(0, unreadCount - 1));
@@ -150,7 +145,7 @@ export default function NotificationsPage() {
   const restore = async (item: NotificationItem) => {
     setBusyId(item.id);
     try {
-      await post("/api/notifications/restore", { ids: [item.id] });
+      await restoreNotifications([item.id]);
       setItems((list) => list.filter((entry) => entry.id !== item.id));
       setTrashCount((count) => Math.max(0, count - 1));
       if (!item.isRead) syncUnread(unreadCount + 1);
@@ -165,7 +160,7 @@ export default function NotificationsPage() {
     if (status === "trash" || item.isRead || !item.url) return;
     event.preventDefault();
     try {
-      await post("/api/notifications/mark", { ids: [item.id], read: true });
+      await markNotifications({ ids: [item.id], read: true });
       setItems((list) =>
         list.map((entry) =>
           entry.id === item.id ? { ...entry, isRead: true } : entry,
@@ -181,7 +176,7 @@ export default function NotificationsPage() {
 
   const markAllRead = async () => {
     try {
-      await post("/api/notifications/mark", { all: true });
+      await markNotifications({ all: true });
       setItems((list) => list.map((entry) => ({ ...entry, isRead: true })));
       if (status === "unread") setItems([]);
       syncUnread(0);
@@ -193,7 +188,7 @@ export default function NotificationsPage() {
 
   const emptyTrash = async () => {
     try {
-      await post("/api/notifications/empty", {});
+      await emptyNotificationTrash();
       setItems([]);
       setHasMore(false);
       setTrashCount(0);
@@ -342,7 +337,11 @@ export default function NotificationsPage() {
           <ul>
             {items.map((item) => {
               const Icon =
-                item.type === "reply" ? CornerDownRight : MessageSquare;
+                item.type === "reply"
+                  ? CornerDownRight
+                  : item.type === "reaction"
+                    ? SmilePlus
+                    : MessageSquare;
               const busy = busyId === item.id;
               return (
                 <li

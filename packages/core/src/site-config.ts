@@ -16,9 +16,21 @@ export interface SiteOwner {
   url?: string | null;
 }
 
+export interface LeftSidebarModule {
+  id: string;
+  type: string;
+  enabled?: boolean;
+  title?: string;
+  html?: string;
+}
+
 export interface SiteConfig {
   socialLinks?: SocialLink[] | null;
   owner?: SiteOwner | null;
+  customHeadHtml?: string | null;
+  footerCopyright?: string | null;
+  footerHtml?: string | null;
+  leftSidebarModules?: LeftSidebarModule[] | null;
 }
 
 export interface Announcement {

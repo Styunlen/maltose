@@ -1,6 +1,8 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { CommentReactionSummaryProvider } from "@/components/comment/comment-reaction-context";
+import type { ReactionSummary } from "@/api/shared/reactions";
 import { commentDateValue } from "@maltose/core/time";
 import {
   useCommentEditing,
@@ -22,13 +24,19 @@ import {
   COMMENT_CHILDREN_QUERY,
   mergeCommentLists,
   normalizeCommentNodes,
-  requestCommentGraphQL,
 } from "@/components/comment/comment-fetch";
+import {
+  deleteComment,
+  rebindComment,
+  requestCommentGraphQL,
+} from "@/api/web/comments";
 import { loadCommentSubtree } from "@/components/comment/comment-subtree";
 import {
   hydratePageComments,
   refreshPageComments,
 } from "@/stores/page-data-store";
+import { subscribePostEvents } from "@/lib/post-events";
+import { applyReactionEvent } from "@/stores/reaction-store";
 import {
   VirtualCommentList,
   type VirtualCommentListHandle,
@@ -75,6 +83,8 @@ interface ParagraphCommentsProps {
   siteOwnerUserIds?: number[];
   blockClientIds?: string[];
   historyPublicDefault?: boolean;
+  /** Public SSR reaction summaries for initially rendered comments. */
+  initialReactionSummaries?: Record<number, ReactionSummary> | null;
 }
 
 /**
@@ -99,6 +109,7 @@ export default function ParagraphComments({
   siteOwnerUserIds,
   blockClientIds = [],
   historyPublicDefault = false,
+  initialReactionSummaries,
 }: ParagraphCommentsProps) {
   const [activeBlockId, setActiveBlockId] = React.useState<string | null>(null);
   const [comments, setComments] = React.useState<any[]>(initialComments);
@@ -282,12 +293,61 @@ export default function ParagraphComments({
     const onBlockRefresh = () => setBlockQueryToken((token) => token + 1);
     window.addEventListener("maltose:comment-posted", onRefresh);
     window.addEventListener("maltose:comment-posted", onBlockRefresh);
+    window.addEventListener("maltose:block-comments-refresh", onRefresh);
+    window.addEventListener("maltose:block-comments-refresh", onBlockRefresh);
     return () => {
       cancelled = true;
       window.removeEventListener("maltose:comment-posted", onRefresh);
       window.removeEventListener("maltose:comment-posted", onBlockRefresh);
+      window.removeEventListener("maltose:block-comments-refresh", onRefresh);
+      window.removeEventListener("maltose:block-comments-refresh", onBlockRefresh);
     };
   }, [postUri]);
+
+  React.useEffect(() => {
+    if (!postDatabaseId) return;
+    let pollTimer: number | null = null;
+    const stopPolling = () => {
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+    const startPolling = () => {
+      if (pollTimer !== null) return;
+      pollTimer = window.setInterval(() => {
+        if (document.visibilityState === "visible") {
+          window.dispatchEvent(new CustomEvent("maltose:block-comments-refresh"));
+        }
+      }, 30_000);
+    };
+    const unsubscribe = subscribePostEvents(postDatabaseId, (event) => {
+      if (
+        event.event === "comment.created" ||
+        event.event === "comment.updated" ||
+        event.event === "comment.deleted"
+      ) {
+        window.dispatchEvent(new CustomEvent("maltose:block-comments-refresh"));
+        return;
+      }
+      if (event.event === "reaction.changed" && event.data) {
+        applyReactionEvent(event.data as Parameters<typeof applyReactionEvent>[0]);
+        return;
+      }
+      if (event.event === "stream.error") {
+        startPolling();
+        return;
+      }
+      if (event.event === "stream.open") {
+        stopPolling();
+        window.dispatchEvent(new CustomEvent("maltose:block-comments-refresh"));
+      }
+    });
+    return () => {
+      unsubscribe();
+      stopPolling();
+    };
+  }, [postDatabaseId]);
 
   React.useEffect(() => {
     const onTriggerClick = (e: MouseEvent) => {
@@ -383,16 +443,11 @@ export default function ParagraphComments({
         .trim()
         .slice(0, 80);
       e.preventDefault();
-      fetch("/api/comments/rebind", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          commentDatabaseId: rebinding.databaseId,
-          clientId,
-          snippet,
-        }),
+      void rebindComment({
+        commentDatabaseId: rebinding.databaseId,
+        clientId,
+        snippet,
       })
-        .then((r) => r.json())
         .then((d) => {
           if (d.success) {
             setRebinding(null);
@@ -511,20 +566,28 @@ export default function ParagraphComments({
           }
           blockCommentCounts { clientId count }
         }
+        ... on Moment {
+          comments(first: 100, where: { order: ASC, maltoseBlockClientId: $clientId }) {
+            nodes {
+              id databaseId parentId parentDatabaseId content replyCount subtreeCount
+              author { node { name email url avatar { url size } ... on User { databaseId } } }
+              date dateGmt agentPublic agent commentGeo { country province }
+              blockReference { clientId snippet }
+              parent { node { ... on Comment { databaseId content author { node { name } } } } }
+            }
+          }
+          blockCommentCounts { clientId count }
+        }
       }
     }`;
-    fetch("/api/graphql-proxy", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query,
-        variables: { uri: postUri, clientId: activeBlockId },
-      }),
-    })
-      .then((r) => r.json())
+    requestCommentGraphQL(
+      query,
+      { uri: postUri, clientId: activeBlockId },
+      { silent: true },
+    )
       .then((d) => {
         if (cancelled) return;
-        const connection = d?.data?.nodeByUri;
+        const connection = d?.nodeByUri;
         const nodes = connection?.comments?.nodes;
         if (!Array.isArray(nodes)) {
           setRemoteBlockComments(null);
@@ -782,6 +845,7 @@ export default function ParagraphComments({
   }, [scope, editingId, cancelRebind]);
 
   return (
+    <CommentReactionSummaryProvider value={initialReactionSummaries ?? null}>
     <CommentTooltipProvider>
       <div data-paragraph-comments-root>
         {activeBlockId && (
@@ -878,22 +942,22 @@ export default function ParagraphComments({
           cancelLabel="取消"
           onConfirm={async () => {
             if (!deleteTarget) return;
-            const res = await fetch("/api/comments/delete", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ commentId: deleteTarget }),
-            });
-            if (res.ok) {
+            try {
+              await deleteComment(deleteTarget);
               setComments((prev) =>
                 prev.filter((c: any) => c.id !== deleteTarget),
               );
               window.dispatchEvent(new CustomEvent("maltose:comment-posted"));
+            } catch (err) {
+              console.error("Comment delete failed:", err);
+            } finally {
+              setDeleteTarget(null);
             }
-            setDeleteTarget(null);
           }}
         />
       </div>
     </CommentTooltipProvider>
+    </CommentReactionSummaryProvider>
   );
 }
 

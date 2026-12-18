@@ -73,6 +73,7 @@ export function ChatMessage({
       onOpenRoot={ui.onOpenRoot}
       isOwn={isOwn}
       isOwner={isOwner}
+      loggedIn={ui.currentUserId != null}
       isOrphan={
         !!comment.blockReference?.clientId &&
         !(ui.blockClientIds ?? []).includes(comment.blockReference.clientId)

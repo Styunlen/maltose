@@ -60,7 +60,7 @@ describe("api client cache wiring (ADR-0029)", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     // Reset LruLink's in-process cache so each test starts clean.
-    const { __internalLruCache } = await import("./api");
+    const { __internalLruCache } = await import("./index");
     __internalLruCache.deleteByPrefix("");
   });
 
@@ -70,12 +70,12 @@ describe("api client cache wiring (ADR-0029)", () => {
   });
 
   it("client default fetchPolicy is no-cache (config guard)", async () => {
-    const { client } = await import("./api");
+    const { client } = await import("./index");
     expect(client.defaultOptions?.query?.fetchPolicy).toBe("no-cache");
   });
 
   it("all queries are SWR — STRONG_CONSISTENCY is empty (no read waits on WP)", async () => {
-    const { client, lruLink } = await import("./api");
+    const { client, lruLink } = await import("./index");
     const strong = (lruLink as any).strong as Set<string>;
     // ADR-0036 2026-09: article reads serve stale + background-refresh instead
     // of blocking; freshness after writes is via mutation-path invalidation.
@@ -93,7 +93,7 @@ describe("api client cache wiring (ADR-0029)", () => {
   });
 
   it("every getQuery call reaches LruLink (no InMemoryCache short-circuit)", async () => {
-    const { client, lruLink, getQuery } = await import("./api");
+    const { client, lruLink, getQuery } = await import("./index");
 
     // Count how many times LruLink sees the operation.
     const lruCalls: string[] = [];
@@ -120,7 +120,7 @@ describe("api client cache wiring (ADR-0029)", () => {
   });
 
   it("LruLink TTL still governs after the client default change", async () => {
-    const { client, getQuery } = await import("./api");
+    const { client, getQuery } = await import("./index");
     // Same op queried twice with no intervening TTL change → LruLink cache
     // serves the second, so no extra network call. This asserts the
     // no-cache default did NOT accidentally disable LruLink's own caching.
@@ -131,7 +131,7 @@ describe("api client cache wiring (ADR-0029)", () => {
   });
 
   it("different variables produce separate cache entries", async () => {
-    const { getQuery } = await import("./api");
+    const { getQuery } = await import("./index");
     const varsA = { databaseId: "cG9zdDoxNzg0", asPreview: false };
     const varsB = { databaseId: "cG9zdDoxNzg1", asPreview: false };
     await getQuery(editorBlocksQuery, varsA);
@@ -141,7 +141,7 @@ describe("api client cache wiring (ADR-0029)", () => {
   });
 
   it("site-wide search flows through the shared LruLink cache", async () => {
-    const { siteSearchQuery } = await import("./api");
+    const { siteSearchQuery } = await import("./index");
     await siteSearchQuery("mint", 10);
     await siteSearchQuery("mint", 10);
     await siteSearchQuery("mint", 20);

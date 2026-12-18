@@ -4,6 +4,7 @@ import * as React from "react";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import type { MarkdownEditorHandle } from "@/components/MarkdownEditor";
 import { MessageSquare } from "lucide-react";
+import { createComment } from "@/api/web/comments";
 
 /* ─── Comment Composer (shared) ───
  * Unified "new/reply comment" interaction for both the footer CommentSection
@@ -132,29 +133,34 @@ export function CommentComposer({
     setSubmitting(true);
     setError("");
     try {
-      const res = await fetch("/api/comments/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          postDatabaseId,
-          content,
-          parent: parent || undefined,
-          blockReference: blockReference || undefined,
-          userAgent: navigator.userAgent,
-        }),
+      const data = await createComment({
+        postDatabaseId,
+        content,
+        parent: parent || undefined,
+        blockReference: blockReference || undefined,
+        userAgent: navigator.userAgent,
       });
-      const data = await res.json();
-      if (!res.ok || data?.error) {
-        setError(data?.error || "提交失败，请稍后重试");
+      if (data?.error) {
+        setError(data.error || "提交失败，请稍后重试");
         return;
       }
       editorRef.current?.setMarkdown("");
       setEditorEmpty(true);
       // Both CommentSection and ParagraphComments listen for this to refresh.
-      window.dispatchEvent(new CustomEvent("maltose:comment-posted"));
+      // The detail lets comments SSE dedupe the author's own comment event.
+      const createdId = Number(data?.comment?.databaseId ?? 0);
+      window.dispatchEvent(
+        new CustomEvent("maltose:comment-posted", {
+          detail: createdId > 0 ? { commentId: createdId } : undefined,
+        }),
+      );
       onPosted?.();
-    } catch {
-      setError("网络异常，请稍后重试");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "提交失败，请稍后重试",
+      );
     } finally {
       setSubmitting(false);
     }

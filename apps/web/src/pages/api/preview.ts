@@ -3,7 +3,7 @@
 // ApolloClient + LruLink 缓存（TTL 300s）复用 nodeByUri 查询；字数、阅读时长、
 // 摘要均在服务端计算。不会变成任意 URL 的探测器。
 import type { APIRoute } from "astro";
-import { previewByUriQuery, maltoseSettingsQuery } from "@api/api";
+import { previewByUriQuery, maltoseSettingsQuery } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 
 const APP_URL = process.env.APP_URL;

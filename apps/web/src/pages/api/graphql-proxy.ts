@@ -3,7 +3,15 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { RateLimiterMemory, RateLimiterRedis } from "rate-limiter-flexible";
 import { connectRedisIfConfigured } from "@lib/auth/redis";
-import { resolveClientIp } from "@lib/client-address";
+import { getRequestWpToken } from "@/lib/auth/request-token";
+import { resolveClientIp } from "@/lib/client-address";
+import { publishPostEvent } from "@/lib/event-bus";
+import {
+  generateVisitorToken,
+  visitorActorFromToken,
+  VISITOR_COOKIE,
+  VISITOR_COOKIE_OPTIONS,
+} from "@/lib/visitor-id";
 import RateLimiterLmdb from "@/lib/rate-limit/lmdb-limiter";
 import { logger } from "@/lib/logger";
 
@@ -129,6 +137,102 @@ async function consumeOtpSend(ip: string): Promise<boolean> {
   }
 }
 
+const REACTION_ACTOR_RATE_LIMIT_OPTS = {
+  points: 60,
+  duration: 60,
+  keyPrefix: "reaction_actor",
+};
+const REACTION_IP_RATE_LIMIT_OPTS = {
+  points: 120,
+  duration: 60,
+  keyPrefix: "reaction_ip",
+};
+
+let reactionActorLimiterPromise: Promise<AnyLimiter> | null = null;
+let reactionIpLimiterPromise: Promise<AnyLimiter> | null = null;
+
+function getReactionActorLimiter(): Promise<AnyLimiter> {
+  if (!reactionActorLimiterPromise) {
+    reactionActorLimiterPromise = createLimiter(REACTION_ACTOR_RATE_LIMIT_OPTS).catch(
+      (err) => {
+        logger.error(
+          { err, module: "rate-limit" },
+          "reaction actor limiter unavailable — using in-memory fallback",
+        );
+        return new RateLimiterMemory(REACTION_ACTOR_RATE_LIMIT_OPTS);
+      },
+    );
+  }
+  return reactionActorLimiterPromise;
+}
+
+function getReactionIpLimiter(): Promise<AnyLimiter> {
+  if (!reactionIpLimiterPromise) {
+    reactionIpLimiterPromise = createLimiter(REACTION_IP_RATE_LIMIT_OPTS).catch(
+      (err) => {
+        logger.error(
+          { err, module: "rate-limit" },
+          "reaction IP limiter unavailable — using in-memory fallback",
+        );
+        return new RateLimiterMemory(REACTION_IP_RATE_LIMIT_OPTS);
+      },
+    );
+  }
+  return reactionIpLimiterPromise;
+}
+
+async function consumeOneLimit(
+  promise: Promise<AnyLimiter>,
+  key: string,
+): Promise<boolean> {
+  try {
+    const limiter = await promise;
+    await limiter.consume(key);
+    return true;
+  } catch (err) {
+    if (err instanceof Error) {
+      // Backend failure: fail open on the limiter rather than blocking likes.
+      logger.error({ err, module: "graphql-proxy", key }, "reaction limiter failed");
+      return true;
+    }
+    return false;
+  }
+}
+
+async function mergeVisitorReactions(
+  visitorActor: string,
+  token: string,
+): Promise<boolean> {
+  try {
+    const res = await fetch(WP_GRAPHQL_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        ...buildSignatureHeaders(),
+      },
+      body: JSON.stringify({
+        query: `
+          mutation MergeVisitorReactions($actor: String!) {
+            mergeVisitorReactions(input: { visitorActor: $actor }) {
+              merged
+              error
+            }
+          }
+        `,
+        variables: { actor: visitorActor },
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    const error =
+      data?.errors?.[0]?.message || data?.data?.mergeVisitorReactions?.error;
+    return !error;
+  } catch (err) {
+    logger.warn({ err, module: "graphql-proxy" }, "visitor reaction merge failed");
+    return false;
+  }
+}
+
 function getSecret(): string {
   const secret = process.env.WP_GRAPHQL_SECRET_KEY;
   if (!secret || secret === "change-me") {
@@ -235,11 +339,13 @@ export const POST: APIRoute = async (context) => {
 // Mutations require an authenticated wp_token (ADR-0030).
 // Exemptions — these run *before* a token exists:
 //   recordPostView (visitor view counting),
+//   toggleReaction (guest reactions use a visitor actor),
 //   login / refreshToken (credential flows),
 //   sendEmailOtp / verifyEmailOtp (passwordless pre-auth).
 function isPublicMutation(query: string): boolean {
   return (
     isRecordPostView(query) ||
+    /\btoggleReaction\s*\(/.test(query) ||
     /\b(?:login|refreshToken|sendEmailOtp|verifyEmailOtp)\s*\(/.test(query)
   );
 }
@@ -250,6 +356,67 @@ function isPublicMutation(query: string): boolean {
         JSON.stringify({ error: "请先登录后再操作" }),
         { status: 401, headers: { "Content-Type": "application/json" } },
       );
+    }
+
+    // Reactions: resolve the actor server-side (never from the request body),
+    // inject the trusted actor header for guests, and merge a visitor's
+    // history into the account once a logged-in user touches reactions.
+    const isToggleReaction = /\btoggleReaction\s*\(/.test(query);
+    const isReactionOp = /\b(?:reactionSummaries|toggleReaction)\s*\(/.test(query);
+    const wpToken =
+      context.locals.wpToken || getRequestWpToken(request, context.cookies);
+    const wpUserId =
+      typeof context.locals.wpUserId === "number" && context.locals.wpUserId > 0
+        ? context.locals.wpUserId
+        : 0;
+    let visitorToken: string | undefined = context.cookies.get(VISITOR_COOKIE)?.value;
+    let visitorActor = visitorToken ? visitorActorFromToken(visitorToken) : null;
+    let reactionActorKey: string | null = null;
+    let reactionActorHeader: string | null = null;
+
+    if (isReactionOp) {
+      if (wpUserId > 0 && visitorActor && wpToken) {
+        const merged = await mergeVisitorReactions(visitorActor, wpToken);
+        if (merged) {
+          context.cookies.delete(VISITOR_COOKIE, { path: "/" });
+          visitorToken = undefined;
+          visitorActor = null;
+        }
+      }
+      if (wpUserId > 0) {
+        reactionActorKey = `u:${wpUserId}`;
+      } else if (visitorActor) {
+        reactionActorKey = visitorActor;
+        reactionActorHeader = visitorActor;
+      } else if (isToggleReaction) {
+        const token = generateVisitorToken();
+        context.cookies.set(VISITOR_COOKIE, token, VISITOR_COOKIE_OPTIONS);
+        visitorToken = token;
+        visitorActor = visitorActorFromToken(token);
+        reactionActorKey = visitorActor;
+        reactionActorHeader = visitorActor;
+      }
+    }
+
+    if (isToggleReaction) {
+      const ip = clientAddress || "unknown";
+      const actorOk = await consumeOneLimit(
+        getReactionActorLimiter(),
+        reactionActorKey || ip,
+      );
+      const ipOk = await consumeOneLimit(getReactionIpLimiter(), ip);
+      if (!actorOk || !ipOk) {
+        return new Response(
+          JSON.stringify({ error: "操作过于频繁，请稍后再试" }),
+          {
+            status: 429,
+            headers: {
+              "Content-Type": "application/json",
+              "Retry-After": String(REACTION_ACTOR_RATE_LIMIT_OPTS.duration),
+            },
+          },
+        );
+      }
     }
 
     // Per-IP throttle on OTP sends (public endpoint; prevents mail-bombing).
@@ -300,6 +467,11 @@ function isPublicMutation(query: string): boolean {
     const authHeader = request.headers.get("Authorization");
     if (authHeader) {
       forwardHeaders["Authorization"] = authHeader;
+    } else if (wpToken && wpUserId > 0 && isReactionOp) {
+      forwardHeaders["Authorization"] = `Bearer ${wpToken}`;
+    }
+    if (reactionActorHeader) {
+      forwardHeaders["X-Maltose-Actor"] = reactionActorHeader;
     }
     // Forward the browser User-Agent so WordPress can record it as the
     // comment agent (agentPublic field). create.ts reads the real browser UA
@@ -329,6 +501,51 @@ function isPublicMutation(query: string): boolean {
     });
 
     const data = await wpResponse.json();
+    if (isToggleReaction && !data?.errors?.length) {
+      const toggle = data?.data?.toggleReaction;
+      const input =
+        variables && typeof variables === "object" && "input" in variables
+          ? (variables as { input?: Record<string, unknown> }).input
+          : (variables as Record<string, unknown> | undefined);
+      const objectType =
+        typeof input?.objectType === "string" ? String(input.objectType) : "";
+      const objectId = Number(input?.objectId ?? 0);
+      if (
+        toggle &&
+        !toggle.error &&
+        Number(toggle.postId) > 0 &&
+        objectType &&
+        objectId > 0
+      ) {
+        publishPostEvent(Number(toggle.postId), {
+          eventId: `reaction:${objectType}:${objectId}:${Date.now()}:${Math.random()
+            .toString(36)
+            .slice(2, 8)}`,
+          event: "reaction.changed",
+          data: {
+            objectType,
+            objectId,
+            total: Number(toggle.summary?.total ?? 0),
+            reactions: Array.isArray(toggle.summary?.reactions)
+              ? toggle.summary.reactions.map(
+                  (row: {
+                    key?: unknown;
+                    count?: unknown;
+                    customEmoji?: unknown;
+                  }) => ({
+                    key: row.key,
+                    count: row.count,
+                    customEmoji:
+                      row.customEmoji && typeof row.customEmoji === "object"
+                        ? row.customEmoji
+                        : null,
+                  }),
+                )
+              : [],
+          },
+        });
+      }
+    }
     const durationMs = performance.now() - startedAt;
     const op = graphqlOperationName(query);
     const responseBody = JSON.stringify(data);

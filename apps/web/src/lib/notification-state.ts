@@ -5,6 +5,7 @@
  * both the header bell and the mobile bell read the unread count from here so
  * a single summary request feeds every surface.
  */
+import { fetchNotificationSummary } from "@/api/web/notifications";
 
 let unreadCount = 0;
 const unreadListeners = new Set<() => void>();
@@ -29,17 +30,15 @@ export function subscribeUnreadCount(listener: () => void): () => void {
 
 let inFlight: Promise<number> | null = null;
 
-/** Fetch `/api/notifications/summary` once; concurrent callers share it. */
+/** Fetch the unread summary once; concurrent callers share it. */
 export function refreshUnreadCount(): Promise<number> {
   if (typeof window === "undefined") return Promise.resolve(0);
   if (inFlight) return inFlight;
-  inFlight = fetch("/api/notifications/summary", { cache: "no-store" })
-    .then(async (res) => {
-      if (!res.ok) return unreadCount;
-      const data = await res.json().catch(() => null);
-      const next = Number(data?.unreadCount ?? 0);
-      setUnreadCount(next);
-      return next;
+  inFlight = fetchNotificationSummary()
+    .then((next) => {
+      const value = Number(next ?? 0);
+      setUnreadCount(value);
+      return value;
     })
     .catch(() => unreadCount)
     .finally(() => {

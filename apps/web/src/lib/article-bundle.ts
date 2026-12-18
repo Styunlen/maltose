@@ -1,7 +1,7 @@
 import { gql } from "@apollo/client/core";
 import { blockFragments } from "@maltose/blocks";
 import { SITE_NAME } from "@/lib/site-meta";
-import { client } from "@/api/api";
+import { client } from "@/api/ssr";
 import { COMMENT_NODE_FIELDS } from "@/components/comment/comment-fetch";
 
 /**
@@ -23,6 +23,10 @@ export const LAYOUT_FIELDS = `
     }
     socialLinks { label url iconType icon }
     owner { name description avatar { url } url }
+    customHeadHtml
+    footerCopyright
+    footerHtml
+    leftSidebarModules { id type enabled title html }
     commentHistoryPublic
     commentGroupTitle
     commentGroupJoinCopy
@@ -99,6 +103,7 @@ export async function getArticleBundle(uri: string): Promise<any> {
         __typename
         ... on Post { ${fields} ${POST_ONLY_FIELDS} }
         ... on Page { ${fields} }
+        ... on Moment { ${fields} }
       }
       relatedPosts: mostViewedPosts(first: 12) {
         databaseId

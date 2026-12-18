@@ -9,10 +9,21 @@ import {
   Mail,
   MessageSquareReply,
   MailX,
+  SmilePlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
-import type { NotificationSubscription } from "@/lib/notifications";
+import { BrowserClientError } from "@/api/web/client";
+import {
+  fetchNotificationPreferences,
+  fetchNotificationSettings,
+  saveNotificationPreferences,
+  saveNotificationSubscription,
+} from "@/api/web/notifications";
+import type {
+  NotificationPreferences,
+  NotificationSubscription,
+} from "@/lib/notifications";
 
 function Toggle({
   checked,
@@ -53,21 +64,28 @@ export default function NotificationSettings() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
   const [saving, setSaving] = React.useState<number | null>(null);
+  const [prefs, setPrefs] = React.useState<NotificationPreferences>({
+    reactionInSite: true,
+    reactionEmail: false,
+  });
+  const [prefsLoading, setPrefsLoading] = React.useState(true);
+  const [prefsError, setPrefsError] = React.useState("");
+  const [savingPref, setSavingPref] =
+    React.useState<keyof NotificationPreferences | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
-    fetch("/api/notifications/settings", { cache: "no-store" })
-      .then(async (res) => {
-        const data = await res.json();
+    fetchNotificationSettings()
+      .then((data) => {
         if (cancelled) return;
-        if (!res.ok) {
-          setError(data?.error || "读取订阅失败");
-          return;
-        }
         setItems(Array.isArray(data?.subscriptions) ? data.subscriptions : []);
       })
-      .catch(() => {
-        if (!cancelled) setError("网络异常，请稍后重试");
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error && err.message ? err.message : "读取订阅失败",
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -76,6 +94,55 @@ export default function NotificationSettings() {
       cancelled = true;
     };
   }, []);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    fetchNotificationPreferences()
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.preferences) setPrefs(data.preferences);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPrefsError(
+            err instanceof Error && err.message
+              ? err.message
+              : "读取互动通知偏好失败",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPrefsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const updatePreference = async (
+    field: keyof NotificationPreferences,
+    value: boolean,
+  ) => {
+    setPrefsError("");
+    setSavingPref(field);
+    const previous = prefs;
+    setPrefs((current) => ({ ...current, [field]: value }));
+    try {
+      const data = await saveNotificationPreferences({ [field]: value });
+      if (!data?.preferences) {
+        throw new Error(data?.error || "保存失败");
+      }
+      setPrefs(data.preferences);
+      toast.success("互动通知设置已保存");
+    } catch (err) {
+      setPrefs(previous);
+      if (!(err instanceof BrowserClientError)) {
+        toast.error("保存失败", err instanceof Error ? err.message : undefined);
+      }
+    } finally {
+      setSavingPref(null);
+    }
+  };
 
   const update = async (
     item: NotificationSubscription,
@@ -89,18 +156,16 @@ export default function NotificationSettings() {
       ),
     );
     try {
-      const res = await fetch("/api/notifications/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ postId: item.postId, ...fields }),
+      const data = await saveNotificationSubscription({
+        postId: item.postId,
+        ...fields,
       });
-      const data = await res.json();
-      if (!res.ok || !data?.subscription) {
+      if (!data?.subscription) {
         throw new Error(data?.error || "保存失败");
       }
       setItems((list) =>
         list.map((entry) =>
-          entry.postId === item.postId ? data.subscription : entry,
+          entry.postId === item.postId ? data.subscription! : entry,
         ),
       );
       toast.success("邮件通知设置已保存");
@@ -108,7 +173,9 @@ export default function NotificationSettings() {
       setItems((list) =>
         list.map((entry) => (entry.postId === item.postId ? previous : entry)),
       );
-      toast.error("保存失败", err instanceof Error ? err.message : undefined);
+      if (!(err instanceof BrowserClientError)) {
+        toast.error("保存失败", err instanceof Error ? err.message : undefined);
+      }
     } finally {
       setSaving(null);
     }
@@ -144,6 +211,69 @@ export default function NotificationSettings() {
             随时可以在这里或邮件底部重新打开。
           </div>
         </div>
+      </div>
+
+      <div className="mb-4 rounded-2xl border border-border/50 bg-card/60 p-4">
+        <div className="mb-3 flex items-start gap-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+            <SmilePlus className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold">互动通知</div>
+            <div className="mt-0.5 text-xs leading-6 text-muted-foreground">
+              有人给文章、评论或说说添加 reaction 时通知你。
+            </div>
+          </div>
+        </div>
+        {prefsLoading ? (
+          <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" /> 加载中…
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 p-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <BellRing className="size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">站内通知</div>
+                  <div className="text-[0.65rem] text-muted-foreground">
+                    有人给我的内容添加反应时发送站内消息
+                  </div>
+                </div>
+              </div>
+              <Toggle
+                checked={prefs.reactionInSite}
+                disabled={savingPref !== null}
+                label="互动站内通知"
+                onChange={() =>
+                  void updatePreference("reactionInSite", !prefs.reactionInSite)
+                }
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 p-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <Mail className="size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">邮件通知</div>
+                  <div className="text-[0.65rem] text-muted-foreground">
+                    5 分钟内的多条互动会合并成一封邮件，可随时退订
+                  </div>
+                </div>
+              </div>
+              <Toggle
+                checked={prefs.reactionEmail}
+                disabled={savingPref !== null}
+                label="互动邮件通知"
+                onChange={() =>
+                  void updatePreference("reactionEmail", !prefs.reactionEmail)
+                }
+              />
+            </div>
+          </div>
+        )}
+        {prefsError && (
+          <div className="mt-2 text-xs text-destructive">{prefsError}</div>
+        )}
       </div>
 
       {error && (

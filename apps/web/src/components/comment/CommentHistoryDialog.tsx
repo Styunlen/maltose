@@ -5,6 +5,11 @@ import { createPortal } from "react-dom";
 import { History, Trash2, X } from "lucide-react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { resolveHistoryEntries, type FlatComment } from "@maltose/core/comment";
+import {
+  deleteCommentHistoryEntry,
+  fetchCommentHistory,
+  setCommentHistoryVisibility,
+} from "@/api/web/comments";
 
 interface HistoryEntry {
   id: string;
@@ -67,23 +72,16 @@ export function CommentHistoryDialog({
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(
-        `/api/comments/history?commentId=${comment.databaseId}`,
-        { cache: "no-store" },
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data?.error || "加载编辑历史失败");
-        setEntries([]);
-        return;
-      }
+      const data = await fetchCommentHistory(comment.databaseId);
       setEntries(Array.isArray(data.entries) ? data.entries : []);
       if (typeof data.visibility === "string") {
-        setCurrentVisibility(data.visibility);
+        setCurrentVisibility(data.visibility as Visibility);
       }
       setEffectivePublic(Boolean(data.public));
-    } catch {
-      setError("加载编辑历史失败");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message ? err.message : "加载编辑历史失败",
+      );
       setEntries([]);
     } finally {
       setLoading(false);
@@ -110,25 +108,22 @@ export function CommentHistoryDialog({
   const changeVisibility = async (next: Visibility) => {
     setSaving(true);
     try {
-      const res = await fetch("/api/comments/history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "visibility",
-          commentId: comment.databaseId,
-          visibility: next,
-        }),
+      const data = await setCommentHistoryVisibility({
+        commentId: comment.databaseId,
+        visibility: next,
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
+      if (!data.success) {
         setError(data?.error || "更新可见性失败");
         return;
       }
-      setCurrentVisibility(data.visibility);
+      const visibility = data.visibility as Visibility;
+      setCurrentVisibility(visibility);
       setEffectivePublic(Boolean(data.public));
-      onVisibilityChange(data.visibility, Boolean(data.public));
-    } catch {
-      setError("更新可见性失败");
+      onVisibilityChange(visibility, Boolean(data.public));
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message ? err.message : "更新可见性失败",
+      );
     } finally {
       setSaving(false);
     }
@@ -138,23 +133,19 @@ export function CommentHistoryDialog({
     if (!pendingDelete) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/comments/history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "delete",
-          commentId: comment.databaseId,
-          entryId: pendingDelete.id,
-        }),
+      const data = await deleteCommentHistoryEntry({
+        commentId: comment.databaseId,
+        entryId: pendingDelete.id,
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
+      if (!data.success) {
         setError(data?.error || "删除编辑记录失败");
         return;
       }
       await load();
-    } catch {
-      setError("删除编辑记录失败");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message ? err.message : "删除编辑记录失败",
+      );
     } finally {
       setSaving(false);
       setPendingDelete(null);
@@ -227,7 +218,10 @@ export function CommentHistoryDialog({
           </div>
         )}
 
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <div
+          data-lenis-prevent
+          className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
+        >
           {loading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               加载中…

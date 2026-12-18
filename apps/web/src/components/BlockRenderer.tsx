@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import type { SupportedBlock, BlockRendererProps } from "@lib/blocks/types";
 import { COMMENTABLE_BLOCK_TYPES, INLINE_TAIL_BLOCK_TYPES } from "@maltose/blocks";
+import { canRenderUnsupportedInnerBlocks } from "@/lib/block-segments";
 import WordPressBlocks from "./WordPressBlocks";
 
 // Core block components
@@ -44,6 +45,11 @@ Object.entries(wpBlocks).forEach(([key, Component]: [string, any]) => {
   }
 });
 
+/** True when no dedicated React renderer exists for the block type. */
+export function isUnsupportedBlockType(type: string): boolean {
+  return !blockRendererMap[type];
+}
+
 export default function BlockRenderer({
   block,
   className,
@@ -52,6 +58,7 @@ export default function BlockRenderer({
   commentsByBlock,
   onCommentClick,
   shortcodesHtml,
+  enableBlockComments = true,
 }: BlockRendererProps & { shortcodesHtml?: Record<string, string> }) {
   if (inVisibleBlockTypes.includes(block.type)) {
     return <></>;
@@ -70,6 +77,7 @@ export default function BlockRenderer({
         commentsByBlock={commentsByBlock}
         onCommentClick={onCommentClick}
         shortcodesHtml={shortcodesHtml}
+        enableBlockComments={enableBlockComments}
       />
     );
   }
@@ -81,7 +89,20 @@ export default function BlockRenderer({
   // whose content is a raw HTML string (quote value / html content / table /
   // code / preformatted) anchor as a whole block. Nested CoreParagraph inside
   // a quote becomes independently anchorable once parentClientId is fixed.
-  const commentable = dataBlockId && COMMENTABLE_BLOCK_TYPES.has(block.type);
+  // Unsupported blocks (plugin blocks without a dedicated renderer, e.g.
+  // OrigamiNotebox / ArgonGithub) render raw HTML as a whole block. Treat them
+  // as commentable too so they get data-block-id, count, chip and panel
+  // targeting through the whole-block host path (never inline-tail).
+  const isUnsupported = Component === UnsupportedBlock;
+  const useInnerBlocks =
+    isUnsupported &&
+    Boolean(block.innerBlocks?.length) &&
+    canRenderUnsupportedInnerBlocks(block);
+  const commentable = Boolean(
+    enableBlockComments &&
+      dataBlockId &&
+      (COMMENTABLE_BLOCK_TYPES.has(block.type) || isUnsupported),
+  );
   const count = commentable && commentsByBlock ? (commentsByBlock[dataBlockId] ?? 0) : 0;
 
   // Leaf text blocks with a clean React text flow (CoreParagraph) get the
@@ -209,6 +230,13 @@ export default function BlockRenderer({
     endAdornment: useInlineTail ? commentAffordance : undefined,
     rootProps,
     fallbackHtml: shortcodeHtml,
+    ...(isUnsupported
+      ? {
+          commentsByBlock,
+          enableBlockComments,
+          renderInnerBlocks: useInnerBlocks,
+        }
+      : {}),
   };
 
   if (noWrapper && commentable) {

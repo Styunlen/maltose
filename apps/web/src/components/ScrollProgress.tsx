@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { subscribePageScroll } from "@/lib/page-scroll-ticker";
 
 const VISIBLE_THRESHOLD = 200;
-const FRAME_MS = 1000 / 30;
+const FRAME_INTERVAL_MS = 1000 / 30;
 
 /**
  * Thin reading-progress bar. Deliberately not motion's `useScroll` + `useSpring`:
@@ -17,55 +18,64 @@ export default function ScrollProgress() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    let raf = 0;
-    let last = 0;
+    let maxScroll = -1;
+    let lastProgress = -1;
 
-    const measure = () => {
-      const max =
-        document.documentElement.scrollHeight - window.innerHeight;
+    const measure = (scrollY: number = window.scrollY) => {
+      if (maxScroll < 0) {
+        maxScroll = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight,
+        );
+      }
       const progress =
-        max > 0
-          ? Math.min(1, Math.max(0, window.scrollY / max))
-          : 0;
-      if (barRef.current) {
+        maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
+      if (barRef.current && Math.abs(progress - lastProgress) > 0.0005) {
+        lastProgress = progress;
         barRef.current.style.transform = `scaleX(${progress})`;
       }
-      const nextVisible = window.scrollY > VISIBLE_THRESHOLD;
+      const nextVisible = scrollY > VISIBLE_THRESHOLD;
       if (nextVisible !== visibleRef.current) {
         visibleRef.current = nextVisible;
         setVisible(nextVisible);
       }
     };
 
-    const schedule = () => {
-      if (raf) return;
-      raf = window.requestAnimationFrame((now) => {
-        raf = 0;
-        if (now - last < FRAME_MS) {
-          // One trailing frame captures the final position when the scroll
-          // stops between two 30fps ticks.
-          raf = window.requestAnimationFrame((next) => {
-            raf = 0;
-            last = next;
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" && document.body
+        ? new ResizeObserver(() => {
+            maxScroll = -1;
             measure();
-          });
-          return;
-        }
-        last = now;
-        measure();
-      });
+          })
+        : null;
+    if (resizeObserver && document.body) resizeObserver.observe(document.body);
+
+    const onResize = () => {
+      maxScroll = -1;
+      measure();
+    };
+    const onPageLoad = () => {
+      resizeObserver?.disconnect();
+      if (resizeObserver && document.body) {
+        resizeObserver.observe(document.body);
+      }
+      maxScroll = -1;
+      measure();
     };
 
-    schedule();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
+    measure();
+    const unsubscribeScroll = subscribePageScroll(measure, {
+      minIntervalMs: FRAME_INTERVAL_MS,
+    });
+    window.addEventListener("resize", onResize);
+    document.addEventListener("astro:page-load", onPageLoad);
     return () => {
-      if (raf) window.cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
+      unsubscribeScroll();
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("astro:page-load", onPageLoad);
     };
   }, []);
-
   return (
     <div
       aria-hidden

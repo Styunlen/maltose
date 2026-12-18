@@ -48,6 +48,19 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
           />
         ))}
       </div>
+      <div class="brand-carousel brand-carousel--blur" data-brand-carousel-blur aria-hidden="true">
+        {bannerImages.map((source, index) => (
+          <img
+            class:list={["brand-carousel-img", index === 0 && "is-active"]}
+            src={source}
+            alt=""
+            loading={index === 0 ? "eager" : "lazy"}
+            fetchpriority="low"
+            decoding="async"
+            referrerpolicy="no-referrer"
+          />
+        ))}
+      </div>
     )
   }
   {bannerImages.length > 0 && <div class="brand-banner-veil" />}
@@ -118,8 +131,8 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
     if (!(backdrop instanceof HTMLElement)) return;
 
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sharpCarousel = backdrop.querySelector("[data-brand-carousel]");
     let frame = 0;
-    let lastBlur = -1;
     let lastState = "";
 
     const update = () => {
@@ -128,13 +141,14 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
         Math.max(window.scrollY / Math.max(window.innerHeight, 1), 0),
         1,
       );
+      // The backdrop holds two static image layers: sharp on top and a
+      // pre-blurred copy behind. Scroll only animates opacity (compositor)
+      // instead of re-rasterizing a full-screen CSS blur every frame.
       backdrop.style.opacity = String(1 - progress);
-      // Full-screen filter re-rasterization is costly; five blur steps look
-      // identical to a continuous curve but update at most five times.
-      const blur = media.matches ? 0 : Math.round(progress * 5) * 4;
-      if (blur !== lastBlur) {
-        lastBlur = blur;
-        backdrop.style.filter = blur > 0 ? `blur(${blur}px)` : "none";
+      if (sharpCarousel) {
+        sharpCarousel.style.opacity = media.matches
+          ? "1"
+          : String(1 - progress);
       }
       const state = progress >= 1 ? "hidden" : "visible";
       if (state !== lastState) {
@@ -168,21 +182,33 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
   (() => {
     // Banner carousel is desktop-only (ADR-0045); skip on phones.
     if (window.matchMedia("(max-width: 767px)").matches) return;
-    const carousel = document.querySelector("[data-brand-carousel]");
-    const slides =
-      carousel instanceof HTMLElement
-        ? Array.from(carousel.querySelectorAll(".brand-carousel-img"))
+    const sharpLayer = document.querySelector("[data-brand-carousel]");
+    const blurLayer = document.querySelector("[data-brand-carousel-blur]");
+    const sharpSlides =
+      sharpLayer instanceof HTMLElement
+        ? Array.from(sharpLayer.querySelectorAll(".brand-carousel-img"))
         : [];
-    if (slides.length > 1) {
+    const blurSlides =
+      blurLayer instanceof HTMLElement
+        ? Array.from(blurLayer.querySelectorAll(".brand-carousel-img"))
+        : [];
+    const allSlides = [...sharpSlides, ...blurSlides];
+    if (sharpSlides.length > 1) {
       const media = window.matchMedia("(prefers-reduced-motion: reduce)");
       let index = 0;
-      slides.forEach((slide) =>
+      allSlides.forEach((slide) =>
         slide.addEventListener(
           "error",
           () => slide.classList.add("is-broken"),
           { once: true },
         ),
       );
+      const setActive = (next, previous) => {
+        sharpSlides[previous]?.classList.remove("is-active");
+        blurSlides[previous]?.classList.remove("is-active");
+        sharpSlides[next]?.classList.add("is-active");
+        blurSlides[next]?.classList.add("is-active");
+      };
       const advance = () => {
         if (media.matches || document.hidden) return;
         const backdrop = document.querySelector("[data-brand-backdrop]");
@@ -191,12 +217,11 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
           backdrop.dataset.state === "hidden"
         )
           return;
-        for (let step = 1; step <= slides.length; step += 1) {
-          const next = (index + step) % slides.length;
-          if (slides[next].classList.contains("is-broken")) continue;
-          slides[index].classList.remove("is-active");
+        for (let step = 1; step <= sharpSlides.length; step += 1) {
+          const next = (index + step) % sharpSlides.length;
+          if (sharpSlides[next].classList.contains("is-broken")) continue;
+          setActive(next, index);
           index = next;
-          slides[index].classList.add("is-active");
           return;
         }
       };
@@ -279,6 +304,20 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
     inset: 0;
     z-index: -2;
     pointer-events: none;
+  }
+
+  /* Static pre-blurred copy sits behind the sharp layer; scroll only fades
+   * the sharp layer's opacity, so no full-screen filter is re-rasterized. */
+  .brand-carousel--blur {
+    z-index: -3;
+    filter: blur(20px);
+    transform: scale(1.08);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .brand-carousel--blur {
+      display: none;
+    }
   }
 
   .brand-carousel-img {
@@ -526,8 +565,14 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
     bottom: 1.25rem;
     translate: -50% 0;
     color: color-mix(in oklch, var(--foreground) 52%, transparent);
+  }
+  .brand-scroll-cue:hover {
     animation: brand-cue-bounce 2s ease-in-out infinite;
-    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .brand-scroll-cue:hover {
+      animation: none;
+    }
   }
 
   .brand-scroll-cue svg {

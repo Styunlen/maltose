@@ -24,6 +24,7 @@ export function TestDataPage() {
   const [nested, setNested] = React.useState(true);
   const [depth, setDepth] = React.useState(5);
   const [cleanFirst, setCleanFirst] = React.useState(false);
+  const [deletePage, setDeletePage] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [progress, setProgress] = React.useState<{
     done: number;
@@ -52,7 +53,7 @@ export function TestDataPage() {
     const estimatedNested = nested ? estimateNested(count, depth) : 0;
     const estimatedTotal = count + estimatedNested;
     const cleanLine = cleanFirst
-      ? "\n\n将先删除所有现有测试评论与测试页，再重新生成（干净替换）。"
+      ? "\n\n将先删除所有现有测试评论（保留 /分页测试 页面）再重新生成（干净替换）。"
       : (status?.commentCount ?? 0) > 0
         ? `\n\n当前已有 ${status?.commentCount} 条测试评论，本次将追加。`
         : "";
@@ -69,7 +70,9 @@ export function TestDataPage() {
     try {
       let cleaned = 0;
       if (cleanFirst) {
-        const cleanupResult = await adminApi.testCommentsCleanup();
+        const cleanupResult = await adminApi.testCommentsCleanup({
+          deletePage: false,
+        });
         cleaned = cleanupResult.comments;
       }
       let offset = 0;
@@ -128,19 +131,18 @@ export function TestDataPage() {
   };
 
   const cleanup = async () => {
-    if (
-      !window.confirm(
-        "将删除所有带 maltose_pagination_test 标记的测试评论，以及 /分页测试 页面。\n\n此操作不可撤销，继续？",
-      )
-    ) {
+    const warning = deletePage
+      ? "将删除所有带 maltose_pagination_test 标记的测试评论，以及 /分页测试 页面。\n\n此操作不可撤销，继续？"
+      : "将删除所有带 maltose_pagination_test 标记的测试评论，并保留 /分页测试 页面。\n\n此操作不可撤销，继续？";
+    if (!window.confirm(warning)) {
       return;
     }
     setBusy(true);
     try {
-      const result = await adminApi.testCommentsCleanup();
+      const result = await adminApi.testCommentsCleanup({ deletePage });
       setLastResult(result);
       toast.success(
-        `已清理 ${result.comments} 条测试评论${result.page ? "，测试页已删除" : ""}`,
+        `已清理 ${result.comments} 条测试评论${result.page ? "，测试页已删除" : "，测试页已保留"}`,
       );
       load();
     } catch (error) {
@@ -254,11 +256,21 @@ export function TestDataPage() {
       <Card>
         <div className="mb-1 text-sm font-semibold">清理测试数据</div>
         <p className="mb-3 text-xs text-muted-foreground">
-          只删除带测试标记的评论和测试页，不影响真实评论。
+          只删除带测试标记的评论，不影响真实评论；默认保留 /分页测试 页面，方便继续回归测试。
         </p>
-        <Button variant="danger" onClick={cleanup} disabled={busy}>
-          {busy ? "处理中…" : "清理测试数据"}
-        </Button>
+        <label className="mb-3 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={deletePage}
+            onChange={(event) => setDeletePage(event.target.checked)}
+          />
+          同时删除 /分页测试 页面
+        </label>
+        <div>
+          <Button variant="danger" onClick={cleanup} disabled={busy}>
+            {busy ? "处理中…" : "清理测试数据"}
+          </Button>
+        </div>
         {lastResult && (
           <p className="mt-3 break-all text-xs text-muted-foreground">
             最近一次结果：

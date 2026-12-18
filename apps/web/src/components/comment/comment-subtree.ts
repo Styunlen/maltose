@@ -1,7 +1,5 @@
-import {
-  COMMENT_NODE_FIELDS,
-  requestCommentGraphQL,
-} from "./comment-fetch";
+import { COMMENT_NODE_FIELDS } from "./comment-fetch";
+import { requestCommentGraphQL } from "@/api/web/comments";
 import type { FlatComment } from "@maltose/core/comment";
 
 /**
@@ -22,6 +20,12 @@ const SUBTREE_CHILDREN_QUERY = `
         }
       }
       ... on Page {
+        comments(first: 100, after: $after, where: { parentIn: $parents, order: ASC }) {
+          pageInfo { hasNextPage endCursor }
+          nodes { ${COMMENT_NODE_FIELDS} }
+        }
+      }
+      ... on Moment {
         comments(first: 100, after: $after, where: { parentIn: $parents, order: ASC }) {
           pageInfo { hasNextPage endCursor }
           nodes { ${COMMENT_NODE_FIELDS} }

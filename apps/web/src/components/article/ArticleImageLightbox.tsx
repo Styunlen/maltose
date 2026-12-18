@@ -12,7 +12,7 @@ import type {
   Slide,
   ContainerRect,
 } from "yet-another-react-lightbox";
-import { fetchArticleMediaOriginals } from "@/lib/article-media-originals-client";
+import { fetchArticleMediaOriginals } from "@/api/web/media";
 
 /* ─────────────────────────────────────────────────────────────────────────
  * Component contract (mounted by Single.astro later with client:load)

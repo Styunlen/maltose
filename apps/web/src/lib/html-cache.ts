@@ -1,6 +1,6 @@
 import { gql } from "@apollo/client/core";
 import type { AstroGlobal } from "astro";
-import { client } from "@/api/api";
+import { client } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 
 /**

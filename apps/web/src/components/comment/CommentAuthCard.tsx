@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import ProfileForm from "@/components/ProfileForm";
+import { sendEmailOtp, verifyEmailOtp } from "@/api/web/auth";
 
 /* ─── 未登录加入卡（群聊 OTP 加入）───────────────────────────────────────
  * 评论区底部「未登录」三态里的 OTP 加入卡：当场用邮箱验证码加入群聊，不跳页。
@@ -82,16 +83,7 @@ export default function CommentAuthCard({
     }
     setSending(true);
     try {
-      const res = await fetch("/api/auth/otp-send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "验证码发送失败");
-        return;
-      }
+      const data = await sendEmailOtp(email);
       setStep("code");
       setInfo(
         `验证码已发送，请查收邮件（${Math.round((data.expiresIn || 600) / 60)} 分钟内有效）`,
@@ -107,8 +99,10 @@ export default function CommentAuthCard({
           return c - 1;
         });
       }, 1000);
-    } catch {
-      setError("网络异常，请稍后重试");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message ? err.message : "验证码发送失败",
+      );
     } finally {
       setSending(false);
     }
@@ -119,23 +113,14 @@ export default function CommentAuthCard({
     setInfo("");
     setVerifying(true);
     try {
-      const res = await fetch("/api/auth/otp-verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "验证失败");
-        return;
-      }
+      const data = await verifyEmailOtp(email, code);
       if (data.needsProfile) {
         setStep("profile");
       } else {
         goToComments();
       }
-    } catch {
-      setError("网络异常，请稍后重试");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "验证失败");
     } finally {
       setVerifying(false);
     }

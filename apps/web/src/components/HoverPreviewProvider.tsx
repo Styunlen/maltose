@@ -6,6 +6,7 @@
 // 移开或请求失败则什么都不出现。卡片可点击，从链接滑入卡片不会收起。
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { fetchPreview, fetchPreviewConfig } from "@/api/web/preview";
 
 interface PreviewConfig {
   enabled: boolean;
@@ -186,8 +187,7 @@ export default function HoverPreviewProvider() {
     if (typeof window === "undefined") return;
     if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     let cancelled = false;
-    fetch("/api/preview-config")
-      .then((r) => (r.ok ? r.json() : null))
+    fetchPreviewConfig()
       .then((cfg) => {
         if (cancelled || !cfg || typeof cfg !== "object") return;
         setConfig({ ...DEFAULT_CONFIG, ...cfg });
@@ -265,10 +265,9 @@ export default function HoverPreviewProvider() {
     const loadPreview = async (href: string, seq: number) => {
       try {
         const url = new URL(href, window.location.href);
-        const params = new URLSearchParams({ uri: url.pathname + url.search });
-        const res = await fetch(`/api/preview?${params.toString()}`);
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = (await fetchPreview(
+          url.pathname + url.search,
+        )) as unknown as PreviewData;
         if (seq !== seqRef.current) return;
         const rect = linkRectRef.current;
         if (!rect) return;

@@ -2,6 +2,12 @@
 
 import * as React from "react";
 import { useEffect, useState } from "react";
+import {
+  authLoginUrl,
+  loginWithPassword,
+  sendEmailOtp,
+  verifyEmailOtp,
+} from "@/api/web/auth";
 
 type LoginMode = "otp" | "password";
 
@@ -74,16 +80,7 @@ export default function LoginForm({
     }
     setSending(true);
     try {
-      const res = await fetch("/api/auth/otp-send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "验证码发送失败");
-        return;
-      }
+      const data = await sendEmailOtp(email);
       setStep("code");
       // 倒计时 = 重发冷却（后端 RESEND_MIN_INTERVAL=60s），而非验证码有效期。
       setInfo(
@@ -99,8 +96,10 @@ export default function LoginForm({
           return c - 1;
         });
       }, 1000);
-    } catch {
-      setError("网络异常，请稍后重试");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message ? err.message : "验证码发送失败",
+      );
     } finally {
       setSending(false);
     }
@@ -111,16 +110,7 @@ export default function LoginForm({
     setInfo("");
     setVerifying(true);
     try {
-      const res = await fetch("/api/auth/otp-verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "验证失败");
-        return;
-      }
+      const data = await verifyEmailOtp(email, code);
       // inline 内嵌时不跳页，把 needsProfile 交给调用方处理。
       if (variant === "inline" && onSuccess) {
         onSuccess(data.needsProfile);
@@ -133,8 +123,8 @@ export default function LoginForm({
           ? `/user/profile?redirect=${encodeURIComponent(redirect)}`
           : redirect,
       );
-    } catch {
-      setError("网络异常，请稍后重试");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "验证失败");
     } finally {
       setVerifying(false);
     }
@@ -149,19 +139,10 @@ export default function LoginForm({
     }
     setLoggingIn(true);
     try {
-      const res = await fetch("/api/auth/password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "登录失败");
-        return;
-      }
+      await loginWithPassword(username, password);
       finish(redirect);
-    } catch {
-      setError("网络异常，请稍后重试");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "登录失败");
     } finally {
       setLoggingIn(false);
     }
@@ -489,8 +470,7 @@ export default function LoginForm({
         <button
           type="button"
           onClick={() => {
-            const target = encodeURIComponent(redirect);
-            window.location.href = `/api/auth/login?redirect=${target}`;
+            window.location.href = authLoginUrl(redirect);
           }}
           style={{
             width: "100%",

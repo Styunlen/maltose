@@ -55,6 +55,31 @@ class MaltoseRestController {
             'permission_callback' => [self::class, 'canManage'],
             'callback'            => [self::class, 'updateSettings'],
         ]);
+        register_rest_route(self::NAMESPACE, '/customization', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'getCustomization'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/customization', [
+            'methods'             => WP_REST_Server::EDITABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'updateCustomization'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/customization/preview', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'saveCustomizationPreview'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/customization/preview', [
+            'methods'             => WP_REST_Server::DELETABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'deleteCustomizationPreview'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/customization-preview', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => '__return_true',
+            'callback'            => [self::class, 'getCustomizationPreview'],
+        ]);
         register_rest_route(self::NAMESPACE, '/announcements', [
             'methods'             => WP_REST_Server::READABLE,
             'permission_callback' => [self::class, 'canManage'],
@@ -124,6 +149,51 @@ class MaltoseRestController {
             'methods'             => WP_REST_Server::CREATABLE,
             'permission_callback' => [self::class, 'canManage'],
             'callback'            => [self::class, 'migrationsRun'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/reactions/legacy-preview', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'reactionsLegacyPreview'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/reactions/legacy-migrate', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'reactionsLegacyMigrate'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/reaction-packs', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'reactionPacksList'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/reaction-packs', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'reactionPackCreate'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/reaction-packs/(?P<id>\d+)', [
+            'methods'             => WP_REST_Server::EDITABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'reactionPackUpdate'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/reaction-packs/(?P<id>\d+)', [
+            'methods'             => WP_REST_Server::DELETABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'reactionPackDelete'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/reaction-packs/(?P<id>\d+)/emojis', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'reactionEmojiCreate'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/reaction-emojis/(?P<id>\d+)', [
+            'methods'             => WP_REST_Server::EDITABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'reactionEmojiUpdate'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/reaction-emojis/(?P<id>\d+)', [
+            'methods'             => WP_REST_Server::DELETABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'reactionEmojiDelete'],
         ]);
         register_rest_route(self::NAMESPACE, '/test-comments', [
             'methods'             => WP_REST_Server::READABLE,
@@ -352,6 +422,64 @@ class MaltoseRestController {
         }
 
         return self::getSettings();
+    }
+
+    // ── Theme customization (Head / Footer / Left sidebar) ───────────────
+
+    public static function getCustomization(): WP_REST_Response {
+        return rest_ensure_response(MaltoseCustomization::adminPayload());
+    }
+
+    public static function updateCustomization(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $body = $request->get_json_params();
+        if (!is_array($body)) {
+            return new WP_Error('invalid_body', '请求体必须是 JSON 对象', ['status' => 400]);
+        }
+        $result = MaltoseCustomization::updateAdminOptions($body);
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return rest_ensure_response($result);
+    }
+
+    public static function saveCustomizationPreview(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $body = $request->get_json_params();
+        if (!is_array($body)) {
+            return new WP_Error('invalid_body', '请求体必须是 JSON 对象', ['status' => 400]);
+        }
+        $token = is_string($body['token'] ?? null) ? $body['token'] : '';
+        $values = isset($body['values']) && is_array($body['values']) ? $body['values'] : [];
+        $payload = MaltoseCustomization::savePreviewDraft($token, $values);
+        if ($payload === null) {
+            return new WP_Error('invalid_preview_token', '预览 token 无效。', ['status' => 400]);
+        }
+        return rest_ensure_response(['ok' => true, 'payload' => $payload]);
+    }
+
+    public static function deleteCustomizationPreview(WP_REST_Request $request): WP_REST_Response {
+        $body = $request->get_json_params();
+        $token = is_array($body) && is_string($body['token'] ?? null) ? $body['token'] : '';
+        if ($token === '') {
+            $queryToken = $request->get_param('token');
+            $token = is_string($queryToken) ? $queryToken : '';
+        }
+        MaltoseCustomization::deletePreviewDraft($token);
+        return rest_ensure_response(['ok' => true]);
+    }
+
+    public static function getCustomizationPreview(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        if (!MaltoseCustomization::verifySignedRequest()) {
+            return new WP_Error('forbidden', '签名校验失败。', ['status' => 403]);
+        }
+        $rawToken = $request->get_param('token');
+        $payload = MaltoseCustomization::getPreviewDraft(is_string($rawToken) ? $rawToken : '');
+        if ($payload === null) {
+            return new WP_Error('preview_not_found', '预览草稿不存在或已过期。', ['status' => 404]);
+        }
+        $response = rest_ensure_response($payload);
+        $response->header('Cache-Control', 'private, no-store');
+        $response->header('X-Robots-Tag', 'noindex');
+        return $response;
     }
 
     // ── Announcements (CPT maltose_announcement) ─────────────────────────
@@ -635,6 +763,101 @@ class MaltoseRestController {
         return rest_ensure_response(MaltoseMigrations::run($key));
     }
 
+    // ── 互动反应（P1）：旧 Argon upvotes 预览 / 迁移 ────────────────────────
+
+    public static function reactionsLegacyPreview(): WP_REST_Response {
+        return rest_ensure_response(MaltoseReactionStore::legacyPreview());
+    }
+
+    public static function reactionsLegacyMigrate(): WP_REST_Response|WP_Error {
+        if (!MaltoseReactionStore::tablesExist()) {
+            MaltoseReactionStore::install();
+            if (!MaltoseReactionStore::tablesExist()) {
+                return new WP_Error('reactions_table_failed', '创建互动反应表失败', ['status' => 500]);
+            }
+        }
+        $result = MaltoseMigrations::run('argon-upvotes@1');
+        if (!empty($result['already'])) {
+            // Keep the migration record intact but re-sync weights idempotently
+            // so the admin "重新同步" action reflects the current legacy meta.
+            try {
+                MaltoseReactionStore::importLegacyUpvotes();
+            } catch (\Throwable $e) {
+                return new WP_Error('reactions_import_failed', $e->getMessage(), ['status' => 500]);
+            }
+        }
+        $preview = MaltoseReactionStore::legacyPreview();
+        return rest_ensure_response([
+            'applied' => true,
+            'already' => !empty($result['already']),
+            'result'  => $result,
+            'preview' => $preview,
+        ]);
+    }
+
+    // ── 自定义表情包（Reaction Packs）─────────────────────────────────────
+
+    /** @return array<string,mixed> */
+    private static function requestBody(WP_REST_Request $request): array {
+        $body = $request->get_json_params();
+        if (!is_array($body)) {
+            $body = (array) $request->get_params();
+        }
+        return $body;
+    }
+
+    public static function reactionPacksList(): WP_REST_Response {
+        return rest_ensure_response(['packs' => MaltoseReactionPacks::listPacks(true)]);
+    }
+
+    public static function reactionPackCreate(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $result = MaltoseReactionPacks::createPack(self::requestBody($request));
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return rest_ensure_response(['pack' => $result]);
+    }
+
+    public static function reactionPackUpdate(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $result = MaltoseReactionPacks::updatePack((int) $request['id'], self::requestBody($request));
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return rest_ensure_response(['pack' => $result]);
+    }
+
+    public static function reactionPackDelete(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $result = MaltoseReactionPacks::deletePack((int) $request['id']);
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return rest_ensure_response(['ok' => true]);
+    }
+
+    public static function reactionEmojiCreate(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $result = MaltoseReactionPacks::createEmoji((int) $request['id'], self::requestBody($request));
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return rest_ensure_response(['emoji' => $result]);
+    }
+
+    public static function reactionEmojiUpdate(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $result = MaltoseReactionPacks::updateEmoji((int) $request['id'], self::requestBody($request));
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return rest_ensure_response(['emoji' => $result]);
+    }
+
+    public static function reactionEmojiDelete(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $result = MaltoseReactionPacks::deleteEmoji((int) $request['id']);
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return rest_ensure_response(['ok' => true]);
+    }
+
     // ── 测试数据（/分页测试，ADR-0051） ─────────────────────────────────────
 
     public static function testCommentsStatus(): WP_REST_Response {
@@ -674,7 +897,9 @@ class MaltoseRestController {
         ));
     }
 
-    public static function testCommentsCleanup(): WP_REST_Response {
-        return rest_ensure_response(MaltoseTestData::cleanup());
+    public static function testCommentsCleanup(WP_REST_Request $request): WP_REST_Response {
+        $body = $request->get_json_params();
+        $deletePage = is_array($body) && !empty($body['deletePage']);
+        return rest_ensure_response(MaltoseTestData::cleanup($deletePage));
     }
 }

@@ -1,7 +1,7 @@
 // 悬浮预览卡配置接口：将主题「阅读增强」选项（经 RootQuery.maltoseSettings）
 // 桥接给前端 HoverPreviewProvider。与 preview.ts 解耦，前端只在挂载时拉取一次。
 import type { APIRoute } from "astro";
-import { maltoseSettingsQuery } from "@api/api";
+import { maltoseSettingsQuery } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 
 export const GET: APIRoute = async () => {

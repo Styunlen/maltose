@@ -153,7 +153,7 @@ class MaltoseCommentNotifications {
             MaltoseNotificationStore::upsertSubscription($authorId, MaltoseNotificationStore::userEmail($authorId), $postId);
         }
 
-        $title = (string) get_the_title($post);
+        $title = MaltoseMoments::titleForPost($post);
         $excerpt = self::excerpt((string) $comment->comment_content);
         $url = (string) get_permalink($post) . '#chat-comment-' . $commentId;
         $replyKey = '';
@@ -261,33 +261,9 @@ class MaltoseCommentNotifications {
         if (!$recipients) {
             return;
         }
-        $secret = (string) get_option('maltose_secret_key', '');
-        if ($secret === '') {
-            return;
-        }
-        // Loopback by default (pm2 listens on 127.0.0.1:8080 in production).
-        // Override with MALTOSE_ASTRO_EVENT_URL or the filter when Astro runs
-        // elsewhere (e.g. the dev server on 4321).
-        $default = defined('MALTOSE_ASTRO_EVENT_URL')
-            ? (string) MALTOSE_ASTRO_EVENT_URL
-            : 'http://127.0.0.1:8080/api/internal/events';
-        $url = (string) apply_filters('maltose_astro_event_url', $default);
-        if ($url === '') {
-            return;
-        }
-        $timestamp = (string) time();
-        wp_remote_post($url, [
-            'timeout' => 2,
-            'blocking' => false,
-            'headers' => [
-                'Content-Type' => 'application/json',
-                'X-Maltose-Timestamp' => $timestamp,
-                'X-Maltose-Signature' => hash('sha256', $secret . $timestamp),
-            ],
-            'body' => wp_json_encode([
-                'type' => 'notification',
-                'recipients' => $recipients,
-            ]),
+        MaltoseInternalEvents::post([
+            'type' => 'notification',
+            'recipients' => $recipients,
         ]);
     }
 
@@ -315,22 +291,38 @@ class MaltoseCommentNotifications {
                 continue;
             }
             $ids = array_map(static fn(array $row): int => (int) $row['id'], $rows);
-            $subscription = MaltoseNotificationStore::getSubscription($subscriberKey, $postId);
-            if (!$subscription) {
-                MaltoseNotificationStore::markEmailSent($ids);
-                continue;
-            }
-            $enabled = $type === 'reply'
-                ? (int) $subscription['email_reply'] === 1
-                : (int) $subscription['email_post'] === 1;
-            $to = MaltoseNotificationStore::emailForSubscription($subscription);
-            if (!$enabled || !is_email($to)) {
-                MaltoseNotificationStore::markEmailSent($ids);
-                continue;
+            if ($type === 'reaction') {
+                if (!preg_match('/\Au:(\d+)\z/', $subscriberKey, $match)) {
+                    MaltoseNotificationStore::markEmailSent($ids);
+                    continue;
+                }
+                $recipientId = (int) $match[1];
+                $recipient = get_userdata($recipientId);
+                $to = $recipient
+                    ? MaltoseNotificationStore::normalizeEmail((string) $recipient->user_email)
+                    : '';
+                if (!MaltoseNotificationPreferences::reactionEmail($recipientId) || !is_email($to)) {
+                    MaltoseNotificationStore::markEmailSent($ids);
+                    continue;
+                }
+            } else {
+                $subscription = MaltoseNotificationStore::getSubscription($subscriberKey, $postId);
+                if (!$subscription) {
+                    MaltoseNotificationStore::markEmailSent($ids);
+                    continue;
+                }
+                $enabled = $type === 'reply'
+                    ? (int) $subscription['email_reply'] === 1
+                    : (int) $subscription['email_post'] === 1;
+                $to = MaltoseNotificationStore::emailForSubscription($subscription);
+                if (!$enabled || !is_email($to)) {
+                    MaltoseNotificationStore::markEmailSent($ids);
+                    continue;
+                }
             }
 
             $first = $rows[0];
-            $title = (string) ($first['title'] ?: get_the_title($postId));
+            $title = (string) ($first['title'] ?: MaltoseMoments::titleForPost($postId));
             $count = count($rows);
             $items = [];
             // A hot post can queue hundreds of rows; show the latest five and
@@ -342,19 +334,25 @@ class MaltoseCommentNotifications {
                     'url' => (string) $row['url'],
                 ];
             }
+            $isReaction = $type === 'reaction';
             $unsubscribe = MaltoseNotificationToken::unsubscribeUrl($subscriberKey, $postId, $type, $title);
             $actionUrl = (string) ($first['url'] ?: get_permalink($postId));
+            $intro = $isReaction
+                ? '你在《' . $title . '》的内容收到了新的反应：'
+                : ($type === 'reply'
+                    ? '你在《' . $title . '》参与的评论有了新回复：'
+                    : '《' . $title . '》有新的评论：');
             $html = MaltoseMailTemplate::render([
                 'title' => $title,
-                'intro' => ($type === 'reply'
-                    ? '你在《' . $title . '》参与的评论有了新回复：'
-                    : '《' . $title . '》有新的评论：')
+                'intro' => $intro
                     . ($count > 5 ? '（显示最新 5 条，共 ' . $count . ' 条）' : ''),
                 'items' => $items,
-                'action' => ['label' => '查看评论', 'url' => $actionUrl],
+                'action' => ['label' => $isReaction ? '查看互动' : '查看评论', 'url' => $actionUrl],
                 'unsubscribe' => $unsubscribe,
                 'settings' => MaltoseNotificationToken::settingsUrl(),
-                'footer' => '你收到这封邮件是因为你参与了这篇文章的评论。',
+                'footer' => $isReaction
+                    ? '你收到这封邮件是因为你开启了互动反应邮件通知。'
+                    : '你收到这封邮件是因为你参与了这篇文章的评论。',
             ]);
             $subject = self::subject($type, $title, $count);
             if (MaltoseMailTemplate::send($to, $subject, $html)) {
@@ -372,6 +370,12 @@ class MaltoseCommentNotifications {
 
     private static function subject(string $type, string $title, int $count): string {
         $site = wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES);
+        if ($type === 'reaction') {
+            $body = $count > 1
+                ? '《' . $title . '》有 ' . $count . ' 个新互动'
+                : '《' . $title . '》有新的互动';
+            return '[' . $site . '] ' . $body;
+        }
         if ($type === 'reply') {
             $body = $count > 1
                 ? '《' . $title . '》有 ' . $count . ' 条新回复'
@@ -387,6 +391,14 @@ class MaltoseCommentNotifications {
     // ── GraphQL ────────────────────────────────────────────────────────────
 
     public static function registerGraphQL(): void {
+        register_graphql_object_type('MaltoseNotificationPreferences', [
+            'description' => __('当前用户的互动通知偏好。', 'maltose'),
+            'fields'      => [
+                'reactionInSite' => ['type' => 'Boolean'],
+                'reactionEmail'  => ['type' => 'Boolean'],
+            ],
+        ]);
+
         register_graphql_object_type('MaltoseNotification', [
             'description' => __('站内评论通知。', 'maltose'),
             'fields' => [
@@ -471,6 +483,18 @@ class MaltoseCommentNotifications {
             },
         ]);
 
+        register_graphql_field('User', 'maltoseNotificationPreferences', [
+            'type'        => 'MaltoseNotificationPreferences',
+            'description' => __('当前用户的互动通知偏好（仅 viewer 本人）。', 'maltose'),
+            'resolve'     => static function ($user) {
+                $userId = self::currentUserIdFor($user);
+                if ($userId <= 0) {
+                    return null;
+                }
+                return MaltoseNotificationPreferences::get($userId);
+            },
+        ]);
+
         register_graphql_field('User', 'maltoseNotificationSubscriptions', [
             'type' => ['list_of' => 'MaltoseNotificationSubscription'],
             'description' => __('当前用户的评论邮件订阅（按文章）。', 'maltose'),
@@ -529,7 +553,7 @@ class MaltoseCommentNotifications {
             }
             $out[] = [
                 'postId' => $postId,
-                'postTitle' => (string) get_the_title($post),
+                'postTitle' => MaltoseMoments::titleForPost($post),
                 'postUrl' => (string) get_permalink($post),
                 'emailReply' => (int) $row['email_reply'] === 1,
                 'emailPost' => (int) $row['email_post'] === 1,
@@ -664,7 +688,7 @@ class MaltoseCommentNotifications {
                 return [
                     'subscription' => $sub ? [
                         'postId' => $postId,
-                        'postTitle' => (string) get_the_title($post),
+                        'postTitle' => MaltoseMoments::titleForPost($post),
                         'postUrl' => (string) get_permalink($post),
                         'emailReply' => (int) $sub['email_reply'] === 1,
                         'emailPost' => (int) $sub['email_post'] === 1,
@@ -672,6 +696,32 @@ class MaltoseCommentNotifications {
                     ] : null,
                     'error' => null,
                 ];
+            },
+        ]);
+
+        register_graphql_mutation('updateMaltoseNotificationPreferences', [
+            'inputFields' => [
+                'reactionInSite' => ['type' => 'Boolean'],
+                'reactionEmail' => ['type' => 'Boolean'],
+            ],
+            'outputFields' => [
+                'preferences' => ['type' => 'MaltoseNotificationPreferences'],
+                'error' => ['type' => 'String'],
+            ],
+            'mutateAndGetPayload' => static function (array $input): array {
+                $userId = get_current_user_id();
+                if ($userId <= 0) {
+                    return ['preferences' => null, 'error' => '请先登录'];
+                }
+                $fields = [];
+                if (array_key_exists('reactionInSite', $input)) {
+                    $fields['reactionInSite'] = (bool) $input['reactionInSite'];
+                }
+                if (array_key_exists('reactionEmail', $input)) {
+                    $fields['reactionEmail'] = (bool) $input['reactionEmail'];
+                }
+                $prefs = MaltoseNotificationPreferences::update($userId, $fields);
+                return ['preferences' => $prefs, 'error' => null];
             },
         ]);
     }

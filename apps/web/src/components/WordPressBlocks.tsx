@@ -10,6 +10,8 @@ interface WordPressBlocksProps {
   onCommentClick?: (clientId: string) => void;
   /** clientId → shortcode-rendered HTML for standalone shortcode blocks. */
   shortcodesHtml?: Record<string, string>;
+  /** Render block-comment hosts/chips (default true). */
+  enableBlockComments?: boolean;
 }
 
 export default function WordPressBlocks({
@@ -19,6 +21,7 @@ export default function WordPressBlocks({
   commentsByBlock,
   onCommentClick,
   shortcodesHtml,
+  enableBlockComments = true,
 }: WordPressBlocksProps) {
   // console.log("Rendering WordPressBlocks with blocks:", blocks);
   if (!blocks || blocks.length === 0) {
@@ -38,6 +41,7 @@ export default function WordPressBlocks({
         commentsByBlock={commentsByBlock}
         onCommentClick={onCommentClick}
         shortcodesHtml={shortcodesHtml}
+        enableBlockComments={enableBlockComments}
       />
     );
   });

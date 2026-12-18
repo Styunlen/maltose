@@ -301,7 +301,10 @@ class MaltoseBlockReference {
      * graphql_input_fields 签名：($fields, $type_name, $config, $type_registry)。
      */
     public static function addBlockClientIdInput(array $fields, string $typeName, array $config, $typeRegistry): array {
-        if (!in_array($typeName, ['PostToCommentConnectionWhereArgs', 'PageToCommentConnectionWhereArgs'], true)) {
+        if (
+            !in_array($typeName, ['PostToCommentConnectionWhereArgs', 'PageToCommentConnectionWhereArgs'], true)
+            && !str_ends_with($typeName, 'ToCommentConnectionWhereArgs')
+        ) {
             return $fields;
         }
         $fields['maltoseBlockClientId'] = [
@@ -348,7 +351,7 @@ class MaltoseBlockReference {
             ],
         ]);
 
-        foreach (['Post', 'Page'] as $type) {
+        foreach (['Post', 'Page', 'Moment'] as $type) {
             register_graphql_field($type, 'blockCommentCounts', [
                 'type'        => ['list_of' => 'MaltoseBlockCommentCount'],
                 'description' => __('各段落（clientId）的已批准评论计数，按 clientId 分组。', 'maltose'),

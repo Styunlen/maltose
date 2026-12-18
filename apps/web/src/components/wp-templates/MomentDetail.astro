@@ -1,0 +1,310 @@
+---
+import WordPressBlocks from "@components/WordPressBlocks";
+import { isUnsupportedBlockType } from "@components/BlockRenderer";
+import { collectSyntheticBlockAnchors } from "@/lib/block-segments";
+import { gql } from "@apollo/client/core";
+import { formatPostDate } from "@maltose/core/time";
+import {
+  blockFragments,
+  buildBlockTree,
+  collectClientIds,
+  normalizeEditorBlocks,
+} from "@maltose/blocks";
+import {
+  getQuery,
+  commentUiBundleQuery,
+  getPublicReactionSummaries,
+} from "@/api/ssr";
+import { renderCommentMd } from "@lib/markdown";
+import { collectCommentReactionIds } from "@/lib/comment-reaction-ids";
+import { momentDisplayTitle } from "@/lib/moments";
+import { collectArticleMediaIds } from "@/lib/article-media-originals";
+import CommentSection from "../CommentSection";
+import ReactionBar from "../ReactionBar";
+import ParagraphComments from "../ParagraphComments";
+import ArticleImageLightbox from "../article/ArticleImageLightbox";
+
+const { node, articleBundle, documentSlots = null } = Astro.props;
+const parsedDatabaseId = Number(node.databaseId);
+const uri = node.uri;
+
+const siteOwnerUserIds = (
+  process.env.BLOG_OWNER_USER_IDS ||
+  process.env.BLOG_OWNER_USER_ID ||
+  "1"
+)
+  .split(",")
+  .map((s: string) => Number(s.trim()))
+  .filter((n: number) => !Number.isNaN(n) && n > 0);
+
+const renderedComments = (node.comments?.nodes ?? []).map((c: any) => ({
+  ...c,
+  rawContent: c.content || "",
+  content: renderCommentMd(c.content || ""),
+  parent: c.parent?.node
+    ? {
+        node: {
+          ...c.parent.node,
+          content: renderCommentMd(c.parent.node.content || ""),
+        },
+      }
+    : c.parent,
+  children: (c.children || []).map((child: any) => ({
+    ...child,
+    rawContent: child.content || "",
+    content: renderCommentMd(child.content || ""),
+  })),
+}));
+
+const commentReactionIds = collectCommentReactionIds(renderedComments);
+const [initialReactionSummaries, initialCommentReactionSummaries] =
+  await Promise.all([
+    Number.isFinite(parsedDatabaseId) && parsedDatabaseId > 0
+      ? getPublicReactionSummaries("moment", [parsedDatabaseId])
+      : Promise.resolve({}),
+    commentReactionIds.length > 0
+      ? getPublicReactionSummaries("comment", commentReactionIds)
+      : Promise.resolve({}),
+  ]);
+
+const commentBundle = articleBundle
+  ? {
+      nodeByUri: {
+        commentGroupMeta: node.commentGroupMeta ?? null,
+        blockCommentCounts: node.blockCommentCounts ?? null,
+        commentReplyCounts: node.commentReplyCounts ?? null,
+      },
+      siteConfig: articleBundle.siteConfig ?? null,
+    }
+  : await commentUiBundleQuery(uri);
+const historyPublicDefault = Boolean(
+  commentBundle?.siteConfig?.commentHistoryPublic,
+);
+const commentGroupMeta = commentBundle?.nodeByUri?.commentGroupMeta ?? null;
+const commentGroupConfig = commentBundle?.siteConfig ?? null;
+const blockCommentCounts = commentBundle?.nodeByUri?.blockCommentCounts ?? null;
+const commentReplyCounts = commentBundle?.nodeByUri?.commentReplyCounts ?? null;
+
+const replyCountMap = new Map<number, number>();
+for (const row of commentReplyCounts ?? []) {
+  if (row?.commentId != null) {
+    replyCountMap.set(Number(row.commentId), Number(row.count) || 0);
+  }
+}
+const subtreeCountMap = new Map<number, number>();
+for (const row of commentReplyCounts ?? []) {
+  if (row?.commentId != null) {
+    subtreeCountMap.set(Number(row.commentId), Number(row.subtreeCount) || 0);
+  }
+}
+for (const comment of renderedComments as any[]) {
+  comment.replyCount = replyCountMap.get(comment.databaseId) ?? 0;
+  comment.subtreeCount = subtreeCountMap.get(comment.databaseId) ?? 0;
+}
+
+const commentsByBlock: Record<string, number> = {};
+if (blockCommentCounts?.length) {
+  for (const entry of blockCommentCounts) {
+    if (entry?.clientId) {
+      commentsByBlock[entry.clientId] = Number(entry.count) || 0;
+    }
+  }
+} else {
+  for (const c of node.comments?.nodes ?? []) {
+    const ref = c.blockReference;
+    if (ref?.clientId) {
+      commentsByBlock[ref.clientId] = (commentsByBlock[ref.clientId] ?? 0) + 1;
+    }
+  }
+}
+
+let rawBlocks = node.editorBlocks ?? null;
+if (!rawBlocks) {
+  const { entries: fragmentEntries, keys: fragmentKeys } = blockFragments();
+  const queryString = `
+    ${fragmentEntries}
+    query GetMomentBlocks($databaseId: ID!, $asPreview: Boolean!) {
+      moment(id: $databaseId, asPreview: $asPreview) {
+        editorBlocks {
+          name
+          clientId
+          parentClientId
+          renderedHtml
+          type
+          cssClassNames
+          ${fragmentKeys}
+        }
+      }
+    }
+  `;
+  const queryResult = (await getQuery(gql(queryString), {
+    databaseId: node.id,
+    asPreview: false,
+  })) as any;
+  rawBlocks = queryResult?.moment?.editorBlocks || [];
+}
+
+const rootBlocks = buildBlockTree(normalizeEditorBlocks(rawBlocks || []));
+const shortcodesHtml = documentSlots?.shortcodesHtml ?? {};
+const blockClientIds = [
+  ...collectClientIds(rootBlocks),
+  ...collectSyntheticBlockAnchors(rootBlocks, {
+    isUnsupported: isUnsupportedBlockType,
+    shortcodesHtml,
+  }),
+];
+const commentMediaSources = (renderedComments as any[]).flatMap((c) => [
+  { content: c.rawContent },
+  c,
+  ...(c.children ?? []).flatMap((child: any) => [
+    { content: child.rawContent },
+    child,
+  ]),
+]);
+const mediaIds = collectArticleMediaIds(rootBlocks, commentMediaSources);
+const displayTitle = momentDisplayTitle(node.title);
+const dateLabel = formatPostDate(node.date, true);
+const modifiedLabel =
+  node.modified && node.modified !== node.date
+    ? formatPostDate(node.modified, true)
+    : "";
+---
+
+<article class="moment-detail">
+  <header class="moment-head">
+    <a class="moment-back" href="/moments">← 全部说说</a>
+    <div class="moment-meta">
+      <span class="moment-kind">说说</span>
+      <time datetime={node.date}>{dateLabel}</time>
+      {modifiedLabel && <span class="moment-edited">更新于 {modifiedLabel}</span>}
+    </div>
+    {displayTitle && <h1 class="moment-title font-display">{displayTitle}</h1>}
+    {Number.isFinite(parsedDatabaseId) && (
+      <div class="moment-reactions">
+        <ReactionBar
+          client:load
+          objectType="moment"
+          objectId={parsedDatabaseId}
+          loggedIn={Astro.locals.wpUserId != null}
+          size="sm"
+          initialSummary={initialReactionSummaries[parsedDatabaseId] ?? null}
+        />
+      </div>
+    )}
+  </header>
+
+  <div class="moment-content">
+    <WordPressBlocks
+      client:load
+      blocks={rootBlocks || []}
+      commentsByBlock={commentsByBlock}
+      shortcodesHtml={shortcodesHtml}
+      enableBlockComments={true}
+    />
+  </div>
+
+  <ParagraphComments
+    client:load
+    comments={renderedComments}
+    postDatabaseId={node.databaseId}
+    postUri={node.uri}
+    currentUserId={Astro.locals.wpUserId}
+    user={Astro.locals.user}
+    commentStatus={node.commentStatus ?? "closed"}
+    groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+    groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
+    groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
+    siteOwnerUserIds={siteOwnerUserIds}
+    blockClientIds={blockClientIds}
+    historyPublicDefault={historyPublicDefault}
+    commentReplyCounts={replyCountMap}
+    commentSubtreeCounts={subtreeCountMap}
+    initialReactionSummaries={initialCommentReactionSummaries}
+  />
+
+  <CommentSection
+    client:load
+    comments={renderedComments}
+    commentCount={node.commentCount ?? 0}
+    commentStatus={node.commentStatus ?? "closed"}
+    postUri={node.uri}
+    postDatabaseId={node.databaseId}
+    user={Astro.locals.user}
+    currentUserId={Astro.locals.wpUserId}
+    siteOwnerUserIds={siteOwnerUserIds}
+    blockClientIds={blockClientIds}
+    historyPublicDefault={historyPublicDefault}
+    commentsPageInfo={node.comments?.pageInfo}
+    groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+    groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
+    groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
+    groupMeta={commentGroupMeta}
+    commentReplyCounts={replyCountMap}
+    commentSubtreeCounts={subtreeCountMap}
+    initialReactionSummaries={initialCommentReactionSummaries}
+  />
+</article>
+
+<ArticleImageLightbox client:load mediaIds={mediaIds} pathname={Astro.url.pathname} />
+
+<style>
+  .moment-detail {
+    max-width: 800px;
+    width: 100%;
+    min-width: 0;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 2rem;
+    color: var(--foreground);
+  }
+  .moment-head {
+    padding-bottom: 1rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .moment-back {
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: 0.85rem;
+    color: var(--muted-foreground);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+  .moment-back:hover {
+    color: var(--primary);
+  }
+  .moment-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    color: var(--muted-foreground);
+    font-size: 0.78rem;
+  }
+  .moment-kind {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--primary) 12%, transparent);
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 0.68rem;
+  }
+  .moment-title {
+    margin: 0.65rem 0 0;
+    font-size: clamp(1.4rem, 3vw, 1.9rem);
+    line-height: 1.3;
+  }
+  .moment-reactions {
+    margin-top: 0.85rem;
+  }
+  .moment-content {
+    font-size: 1.05rem;
+    line-height: 1.8;
+  }
+  .moment-content :global(.wp-blocks-container) {
+    margin: 0;
+  }
+</style>

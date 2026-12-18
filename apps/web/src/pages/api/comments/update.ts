@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { getProxyUrl } from "@lib/graphql-proxy";
 import { sanitizeMarkdownSource } from "@lib/markdown";
-import { __internalLruCache } from "@api/api";
+import { __internalLruCache } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 import { getRequestWpToken } from "@lib/auth/request-token";
 

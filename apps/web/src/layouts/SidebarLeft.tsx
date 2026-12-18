@@ -26,13 +26,22 @@ import {
 } from "@/components/animate-ui/radix/sidebar";
 import AnnouncementDialog from "@/components/AnnouncementDialog";
 import {
+  decodeHtmlEntities,
   formatAnnouncementDate,
   sortAnnouncements,
   stripHtml,
   type Announcement,
+  type LeftSidebarModule,
   type SiteConfig,
   type SocialLink,
 } from "@maltose/core/site-config";
+
+const DEFAULT_LEFT_SIDEBAR_MODULES: LeftSidebarModule[] = [
+  { id: "author", type: "author", enabled: true },
+  { id: "announcement", type: "announcement", enabled: true },
+  { id: "tools", type: "tools", enabled: true },
+  { id: "copyright", type: "copyright", enabled: true },
+];
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   menu?: {
@@ -186,7 +195,119 @@ export default function SidebarLeft({
   const latest = ordered[0] ?? null;
   const siteName = generalSettings?.title || "Blog";
   const ownerName = owner?.name || siteName;
-  const ownerBio = owner?.description || generalSettings?.description || "";
+  const ownerBio = decodeHtmlEntities(
+    owner?.description || generalSettings?.description || "",
+  );
+  const sidebarModules = (
+    siteConfig?.leftSidebarModules && siteConfig.leftSidebarModules.length > 0
+      ? siteConfig.leftSidebarModules
+      : DEFAULT_LEFT_SIDEBAR_MODULES
+  ).filter((module) => module && module.enabled !== false);
+  const copyrightText =
+    typeof siteConfig?.footerCopyright === "string"
+      ? siteConfig.footerCopyright
+      : `© ${year} ${siteName}`;
+
+  const renderModule = (module: LeftSidebarModule) => {
+    switch (module.type) {
+      case "author":
+        return (
+          <div key={`${module.id}-${module.type}`} className="p-4">
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-border/40 bg-background/40 p-4 text-center">
+              {owner?.avatar?.url ? (
+                <img
+                  src={owner.avatar.url}
+                  alt={ownerName}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="size-16 rounded-full object-cover ring-1 ring-border/40"
+                />
+              ) : (
+                <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-2xl font-bold text-primary ring-1 ring-border/40">
+                  {ownerName.charAt(0)}
+                </div>
+              )}
+              <div>
+                <p className="font-display font-semibold">{ownerName}</p>
+                {ownerBio && (
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {ownerBio}
+                  </p>
+                )}
+              </div>
+              {socialLinks.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {socialLinks.map((link) => (
+                    <SocialIcon
+                      key={`${link.label}-${link.url}`}
+                      link={link}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      case "announcement":
+        if (!latest) return null;
+        return (
+          <div key={`${module.id}-${module.type}`} className="px-4 pb-2">
+            <button
+              type="button"
+              onClick={() => setAnnouncementOpen(true)}
+              className="flex w-full flex-col gap-1.5 rounded-2xl border border-border/40 bg-background/40 p-3 text-left transition-colors hover:bg-primary/10"
+              aria-haspopup="dialog"
+            >
+              <span className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-primary">
+                <Megaphone className="size-3.5" />
+                公告
+                <span className="ml-auto text-[0.65rem] font-normal text-muted-foreground">
+                  {formatAnnouncementDate(latest.date)}
+                </span>
+              </span>
+              <span className="line-clamp-2 text-xs leading-relaxed text-foreground/80">
+                {stripHtml(latest.content ?? "", 80)}
+              </span>
+            </button>
+          </div>
+        );
+      case "tools":
+        return <ToolsGroup key={`${module.id}-${module.type}`} />;
+      case "copyright":
+        if (!copyrightText) return null;
+        return (
+          <div
+            key={`${module.id}-${module.type}`}
+            className="px-4 py-3 text-center"
+          >
+            <p className="text-[0.65rem] text-sidebar-foreground/40">
+              {copyrightText}
+            </p>
+          </div>
+        );
+      case "custom":
+        if (!module.title && !module.html) return null;
+        return (
+          <div key={module.id} className="px-4 pb-2">
+            <div className="rounded-2xl border border-border/40 bg-background/40 p-4">
+              {module.title && (
+                <p className="mb-2 font-display text-sm font-semibold">
+                  {module.title}
+                </p>
+              )}
+              {module.html && (
+                <div
+                  className="text-xs leading-relaxed text-foreground/80 [&_a]:text-primary [&_a]:underline [&_img]:h-auto [&_img]:max-w-full [&_p+p]:mt-2"
+                  dangerouslySetInnerHTML={{ __html: module.html }}
+                />
+              )}
+            </div>
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
 
   return (
     <>
@@ -196,79 +317,13 @@ export default function SidebarLeft({
         className="top-(--header-height) h-[calc(100svh-var(--header-height))]! [opacity:var(--rail-opacity)] [pointer-events:var(--rail-pe)]"
         {...props}
       >
-        {/* ── Desktop rail (xl+): author card + announcement + tools ── */}
+        {/* ── Desktop rail (xl+): configurable modules (Customizer) ── */}
         <div
           data-lenis-prevent
           className="hidden h-full min-h-0 flex-col xl:flex"
         >
           <div className="custom-scrollbar flex-1 overflow-y-auto">
-            {/* 作者卡（ADR-0043）：数据来自 WP 博主用户，社交链接后台可配 */}
-            <div className="p-4">
-              <div className="flex flex-col items-center gap-3 rounded-2xl border border-border/40 bg-background/40 p-4 text-center">
-                {owner?.avatar?.url ? (
-                  <img
-                    src={owner.avatar.url}
-                    alt={ownerName}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    className="size-16 rounded-full object-cover ring-1 ring-border/40"
-                  />
-                ) : (
-                  <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-2xl font-bold text-primary ring-1 ring-border/40">
-                    {ownerName.charAt(0)}
-                  </div>
-                )}
-                <div>
-                  <p className="font-display font-semibold">{ownerName}</p>
-                  {ownerBio && (
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      {ownerBio}
-                    </p>
-                  )}
-                </div>
-                {socialLinks.length > 0 && (
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    {socialLinks.map((link) => (
-                      <SocialIcon
-                        key={`${link.label}-${link.url}`}
-                        link={link}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* 公告卡：默认显示最新一条，单击弹出全部公告时间轴 */}
-            {latest && (
-              <div className="px-4 pb-2">
-                <button
-                  type="button"
-                  onClick={() => setAnnouncementOpen(true)}
-                  className="flex w-full flex-col gap-1.5 rounded-2xl border border-border/40 bg-background/40 p-3 text-left transition-colors hover:bg-primary/10"
-                  aria-haspopup="dialog"
-                >
-                  <span className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-primary">
-                    <Megaphone className="size-3.5" />
-                    公告
-                    <span className="ml-auto text-[0.65rem] font-normal text-muted-foreground">
-                      {formatAnnouncementDate(latest.date)}
-                    </span>
-                  </span>
-                  <span className="line-clamp-2 text-xs leading-relaxed text-foreground/80">
-                    {stripHtml(latest.content ?? "", 80)}
-                  </span>
-                </button>
-              </div>
-            )}
-
-            <ToolsGroup />
-          </div>
-
-          <div className="border-t border-border/40 px-2 pb-2 pt-2 text-center">
-            <p className="text-[0.65rem] text-sidebar-foreground/40">
-              © {year} {siteName}
-            </p>
+            {sidebarModules.map((module) => renderModule(module))}
           </div>
         </div>
 

@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { megaQuery, getTimelineStats, getTotalComments } from "@api/api";
+import { megaQuery, getTimelineStats, getTotalComments } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 
 /**

@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowLeft, FileText, Home, Search, User } from "lucide-react";
+import {
+  ArrowLeft,
+  FileText,
+  Home,
+  MessageCircle,
+  Search,
+  User,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationBell from "@/components/NotificationBell";
@@ -16,16 +23,19 @@ import NotificationBell from "@/components/NotificationBell";
 const TABS = [
   { key: "home", label: "首页", href: "/", icon: Home },
   { key: "articles", label: "文章", href: "/archives/", icon: FileText },
+  { key: "moments", label: "说说", href: "/moments", icon: MessageCircle },
   { key: "search", label: "搜索", href: "/search", icon: Search },
   { key: "me", label: "我的", href: "/me", icon: User },
 ] as const;
 
 const ARTICLES_ROOT = /^\/archives\/?$/;
+const MOMENTS_ROOT = /^\/moments\/?$/;
 const ME_ROOT = /^\/me\/?$/;
 
 function activeTab(pathname: string): string {
   if (pathname === "/" || pathname === "/index.html") return "home";
   if (pathname.startsWith("/archives")) return "articles";
+  if (pathname.startsWith("/moments")) return "moments";
   if (pathname.startsWith("/search")) return "search";
   if (ME_ROOT.test(pathname)) return "me";
   return "";
@@ -37,7 +47,8 @@ function isSubPage(pathname: string): boolean {
     pathname !== "/index.html" &&
     !ME_ROOT.test(pathname) &&
     !pathname.startsWith("/search") &&
-    !ARTICLES_ROOT.test(pathname)
+    !ARTICLES_ROOT.test(pathname) &&
+    !MOMENTS_ROOT.test(pathname)
   );
 }
 
@@ -46,6 +57,7 @@ function pageTitle(pathname: string, siteName: string): string {
   if (pathname.startsWith("/search")) return "搜索";
   if (ME_ROOT.test(pathname)) return "我的";
   if (pathname.startsWith("/archives")) return "文章";
+  if (pathname.startsWith("/moments")) return "说说";
   if (pathname.startsWith("/categories")) return "分类";
   if (pathname.startsWith("/tags")) return "标签";
   return siteName;
@@ -107,7 +119,7 @@ export default function MobileChrome({
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
         aria-label="底部导航"
       >
-        <div className="grid h-16 grid-cols-4">
+        <div className="grid h-16 grid-cols-5">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = current === tab.key;

@@ -1,8 +1,8 @@
 ---
 import MainLayout from "@/layouts/MainLayout.astro";
 import MePage from "@/components/MePage";
-import { layoutQuery, meStatsQuery, siteConfigQuery, sitePageLinksQuery } from "@api/api";
-import { stripHtml } from "@maltose/core/site-config";
+import { layoutQuery, meStatsQuery, siteConfigQuery, sitePageLinksQuery } from "@/api/ssr";
+import { toPlainText } from "@maltose/core/site-config";
 import { logger } from "@/lib/logger";
 
 export const prerender = false;
@@ -39,9 +39,8 @@ if (statsData.status === "fulfilled") {
 }
 
 const siteName = owner?.name || generalSettings?.title || "Blog";
-const slogan = stripHtml(
-  stripHtml(owner?.description || generalSettings?.description || "", 200),
-  80,
+const slogan = toPlainText(
+  owner?.description || generalSettings?.description || "",
 );
 
 // Admin-configurable entries (WP 站点配置); fall back to the existing pages.

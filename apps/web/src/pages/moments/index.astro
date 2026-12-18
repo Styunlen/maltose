@@ -1,0 +1,272 @@
+---
+export const prerender = false;
+import MainLayout from "@/layouts/MainLayout.astro";
+import ReactionBar from "@/components/ReactionBar";
+import { getMomentsPage, momentDisplayTitle } from "@/lib/moments";
+import { getPublicReactionSummaries } from "@/api/ssr";
+import { sanitizeHtml } from "@/lib/sanitize";
+import { formatPostDate } from "@maltose/core/time";
+import { logger } from "@/lib/logger";
+import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";
+
+const after = Astro.url.searchParams.get("after");
+let result = { items: [] as any[], hasNextPage: false, endCursor: null as string | null };
+let hasError = false;
+try {
+  result = await getMomentsPage(after);
+} catch (err) {
+  logger.warn({ err, module: "MomentsPage" }, "Failed to load moments");
+  hasError = true;
+}
+
+const items = result.items.map((item) => ({
+  ...item,
+  displayTitle: momentDisplayTitle(item.title),
+  safeContent: item.content ? sanitizeHtml(item.content) : "",
+  dateLabel: formatPostDate(item.date, true),
+}));
+
+let initialReactionSummaries: Awaited<
+  ReturnType<typeof getPublicReactionSummaries>
+> = {};
+if (!hasError && items.length > 0) {
+  initialReactionSummaries = await getPublicReactionSummaries(
+    "moment",
+    items.map((item) => item.databaseId),
+  );
+}
+
+if (!hasError) {
+  applyHtmlCacheHeaders(Astro, await getHtmlCachePolicy());
+}
+---
+
+<MainLayout title="说说" description="说说动态">
+  <div class="moments-page">
+    <header class="moments-head">
+      <div class="moments-kicker">Moments</div>
+      <h1 class="moments-title font-display">说说</h1>
+      <p class="moments-sub">随手记下的想法与片段</p>
+    </header>
+
+    {hasError ? (
+      <p class="moments-empty">加载失败，请稍后重试。</p>
+    ) : items.length === 0 ? (
+      <p class="moments-empty">还没有说说。</p>
+    ) : (
+      <div class="moments-list">
+        {items.map((item) => (
+          <article class="moment-card" data-moment-id={item.databaseId}>
+            <header class="moment-card__head">
+              <a class="moment-card__date" href={item.uri}>
+                <time datetime={item.date}>{item.dateLabel}</time>
+              </a>
+            </header>
+            {item.displayTitle && (
+              <h2 class="moment-card__title font-display">
+                <a href={item.uri}>{item.displayTitle}</a>
+              </h2>
+            )}
+            {item.safeContent && (
+              <div class="moment-card__content" set:html={item.safeContent} />
+            )}
+            <footer class="moment-card__foot">
+              <div class="moment-card__reactions">
+                <ReactionBar
+                  client:load
+                  objectType="moment"
+                  objectId={item.databaseId}
+                  loggedIn={Astro.locals.wpUserId != null}
+                  size="sm"
+                  initialSummary={initialReactionSummaries[item.databaseId] ?? null}
+                />
+              </div>
+              <div class="moment-card__links">
+                <a
+                  class="moment-card__comments"
+                  href={`${item.uri}#comments-section`}
+                >
+                  {item.commentCount ?? 0} 条评论
+                </a>
+                <a class="moment-card__detail" href={item.uri}>
+                  查看详情 →
+                </a>
+              </div>
+            </footer>
+          </article>
+        ))}
+      </div>
+    )}
+
+    <div class="moments-pager">
+      {after && (
+        <a class="moments-pager__link" href="/moments">← 回到最新</a>
+      )}
+      {result.hasNextPage && result.endCursor && (
+        <a
+          class="moments-pager__link"
+          href={`/moments?after=${encodeURIComponent(result.endCursor)}`}
+        >
+          下一页 →
+        </a>
+      )}
+    </div>
+  </div>
+</MainLayout>
+
+<style>
+  .moments-page {
+    max-width: 800px;
+    width: 100%;
+    min-width: 0;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+  }
+  .moments-head {
+    margin-bottom: 1.5rem;
+    text-align: center;
+  }
+  .moments-kicker {
+    color: var(--primary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .moments-title {
+    margin: 0.35rem 0 0;
+    font-size: clamp(1.75rem, 4vw, 2.25rem);
+    font-weight: 800;
+  }
+  .moments-sub {
+    margin: 0.45rem 0 0;
+    color: var(--muted-foreground);
+    font-size: 0.85rem;
+  }
+  .moments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .moment-card {
+    padding: 1.1rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+  .moment-card__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+  }
+  .moment-card__date {
+    color: var(--muted-foreground);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .moment-card__date:hover {
+    color: var(--primary);
+  }
+  .moment-card__title {
+    margin: 0 0 0.65rem;
+    font-size: 1.15rem;
+    line-height: 1.4;
+  }
+  .moment-card__title a {
+    color: var(--foreground);
+    text-decoration: none;
+  }
+  .moment-card__title a:hover {
+    color: var(--primary);
+  }
+  .moment-card__content {
+    font-size: 0.95rem;
+    line-height: 1.75;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+  }
+  .moment-card__content :global(p) {
+    margin: 0.4rem 0;
+  }
+  .moment-card__content :global(p:first-child) {
+    margin-top: 0;
+  }
+  .moment-card__content :global(p:last-child) {
+    margin-bottom: 0;
+  }
+  .moment-card__content :global(img) {
+    max-width: 100%;
+    height: auto;
+    border-radius: calc(var(--radius) - 4px);
+  }
+  .moment-card__content :global(a) {
+    color: var(--primary);
+  }
+  .moment-card__content :global(blockquote) {
+    margin: 0.6rem 0;
+    padding-left: 0.85rem;
+    border-left: 3px solid var(--border);
+    color: var(--muted-foreground);
+  }
+  .moment-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+  }
+  .moment-card__reactions {
+    min-width: 0;
+  }
+  .moment-card__links {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .moment-card__comments {
+    color: var(--muted-foreground);
+    text-decoration: none;
+  }
+  .moment-card__comments:hover,
+  .moment-card__detail:hover {
+    color: var(--primary);
+  }
+  .moment-card__detail {
+    color: var(--primary);
+    text-decoration: none;
+  }
+  .moments-empty {
+    padding: 3rem 1rem;
+    text-align: center;
+    color: var(--muted-foreground);
+    font-size: 0.9rem;
+  }
+  .moments-pager {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+  .moments-pager__link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted-foreground);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .moments-pager__link:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+</style>

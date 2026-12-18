@@ -29,7 +29,7 @@ class MaltoseAdminApp {
             'manage_options',
             self::MENU_SLUG,
             [self::class, 'renderAdminPage'],
-            'dashicons-megaphone',
+            'dashicons-art',
             21
         );
     }
@@ -61,6 +61,10 @@ class MaltoseAdminApp {
                 [],
                 (string) filemtime($css)
             );
+        }
+
+        if (function_exists('wp_enqueue_media')) {
+            wp_enqueue_media();
         }
 
         wp_localize_script(self::HANDLE_JS, 'MaltoseAdminConfig', [

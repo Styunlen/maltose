@@ -1,0 +1,67 @@
+/* Maltose Customizer left-sidebar module editor */
+.maltose-sidebar-modules {
+  margin-top: 8px;
+}
+
+.maltose-sidebar-module {
+  border: 1px solid #dcdcde;
+  border-radius: 4px;
+  padding: 8px;
+  margin-bottom: 8px;
+  background: #fff;
+}
+
+.maltose-sidebar-module__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.maltose-sidebar-module__enabled {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.maltose-sidebar-module__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.maltose-sidebar-module__move,
+.maltose-sidebar-module__remove {
+  min-width: 22px;
+  padding: 0 4px;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.maltose-sidebar-module__field {
+  display: block;
+  margin-top: 6px;
+}
+
+.maltose-sidebar-module__field > span {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  color: #646970;
+}
+
+.maltose-sidebar-module__field input,
+.maltose-sidebar-module__field textarea {
+  width: 100%;
+}
+
+.maltose-sidebar-module .description {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
+.maltose-sidebar-add {
+  width: 100%;
+  justify-content: center;
+}

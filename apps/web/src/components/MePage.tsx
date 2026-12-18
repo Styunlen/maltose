@@ -21,6 +21,7 @@ import {
   refreshUnreadCount,
   subscribeUnreadCount,
 } from "@/lib/notification-state";
+import { authLogoutUrl, fetchAuthMe } from "@/api/web/auth";
 
 /**
  * "我的" tab (ADR-0045). Rendered as its own island outside LayoutShell's
@@ -169,11 +170,10 @@ export default function MePage({
 
   React.useEffect(() => {
     let cancelled = false;
-    fetch("/api/auth/me")
-      .then((res) => res.json())
+    fetchAuthMe()
       .then((data) => {
         if (cancelled) return;
-        setUser(data?.authenticated ? data.user : null);
+        setUser(data?.authenticated ? data.user ?? null : null);
         setLoading(false);
       })
       .catch(() => {
@@ -261,7 +261,7 @@ export default function MePage({
             <Row
               icon={LogOut}
               label="退出登录"
-              href="/api/auth/logout"
+              href={authLogoutUrl()}
               danger
               last
             />
@@ -312,7 +312,7 @@ export default function MePage({
               {siteName}
             </div>
             {slogan && (
-              <div className="mt-0.5 line-clamp-2 text-[0.7rem] leading-relaxed text-muted-foreground">
+              <div className="mt-0.5 break-words text-[0.7rem] leading-relaxed text-muted-foreground">
                 {slogan}
               </div>
             )}

@@ -8,6 +8,8 @@ Standalone headless backend theme for the Astro front end.
 - document slots and front-end head/asset capture endpoints;
 - content-filter policy and admin compatibility page;
 - block asset resolution and shortcode-only block HTML;
+- theme customization options + WordPress Customizer panel (head HTML, footer
+  copyright/HTML, modular left sidebar) with tokenized draft preview;
 - comment geo/OTP/edit history and the Maltose admin app.
 
 The public front end is Astro. This theme intentionally renders only a minimal

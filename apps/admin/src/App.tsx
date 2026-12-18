@@ -8,8 +8,10 @@ import {
   MonitorCog,
   MoonStar,
   Orbit,
+  Palette,
   Settings,
   ShieldCheck,
+  SmilePlus,
   Sun,
 } from "lucide-react";
 import { Toast } from "@animate-ui/react/primitives/base-ui/toast";
@@ -18,7 +20,9 @@ import { toast, toastManager } from "./lib/toast";
 import { GeneralPage } from "./pages/GeneralPage";
 import { PreviewPage } from "./pages/PreviewPage";
 import { SiteConfigPage } from "./pages/SiteConfigPage";
+import { CustomizationPage } from "./pages/CustomizationPage";
 import { AnnouncementsPage } from "./pages/AnnouncementsPage";
+import { ReactionPacksPage } from "./pages/ReactionPacksPage";
 import { DataPage } from "./pages/DataPage";
 import { UninstallPage } from "./pages/UninstallPage";
 import { OrphansPage } from "./pages/OrphansPage";
@@ -30,7 +34,9 @@ const NAV_GROUPS = [
   { id: "general", label: "常规", icon: Settings },
   { id: "preview", label: "阅读增强", icon: MonitorCog },
   { id: "site-config", label: "站点配置", icon: ChartColumnBig },
+  { id: "customization", label: "外观自定义", icon: Palette },
   { id: "announcements", label: "公告", icon: Megaphone },
+  { id: "reaction-packs", label: "互动表情", icon: SmilePlus },
   { id: "data", label: "数据管理", icon: Database },
   { id: "test-data", label: "测试数据", icon: FlaskConical },
   { id: "uninstall", label: "卸载向导", icon: Archive },
@@ -139,7 +145,9 @@ export function App() {
           {active === "general" && <GeneralPage />}
           {active === "preview" && <PreviewPage />}
           {active === "site-config" && <SiteConfigPage />}
+          {active === "customization" && <CustomizationPage />}
           {active === "announcements" && <AnnouncementsPage />}
+          {active === "reaction-packs" && <ReactionPacksPage />}
           {active === "data" && <DataPage />}
           {active === "test-data" && <TestDataPage />}
           {active === "uninstall" && <UninstallPage />}

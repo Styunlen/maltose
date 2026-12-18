@@ -87,7 +87,10 @@ export default function AnnouncementBar({
                 <X className="size-4.5" />
               </button>
             </div>
-            <div className="custom-scrollbar max-h-[calc(78dvh-4rem)] overflow-y-auto px-5 py-4">
+            <div
+              data-lenis-prevent
+              className="custom-scrollbar max-h-[calc(78dvh-4rem)] overflow-y-auto overscroll-contain px-5 py-4"
+            >
               <ol className="relative ml-2 border-l border-border/50 pl-4">
                 {sorted.map((item) => (
                   <li key={item.id} className="relative pb-5 last:pb-0">

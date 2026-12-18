@@ -2,6 +2,12 @@
 
 import * as React from "react";
 import { useState, useEffect } from "react";
+import { decodeHtmlEntities } from "@maltose/core/site-config";
+import {
+  fetchAuthMe,
+  fetchUserProfile,
+  saveUserProfile,
+} from "@/api/web/auth";
 
 export interface ProfileFormProps {
   /** 保存成功后回调（内嵌场景用，替代页面跳转）。 */
@@ -39,17 +45,15 @@ export default function ProfileForm({
   useEffect(() => {
     (async () => {
       try {
-        const [meRes, profileRes] = await Promise.all([
-          fetch("/api/auth/me"),
-          fetch("/api/user/profile"),
+        const [me, profile] = await Promise.all([
+          fetchAuthMe().catch(() => null),
+          fetchUserProfile().catch(() => null),
         ]);
-        const me = await meRes.json();
-        const profile = await profileRes.json();
         if (profile?.ok && profile.user) {
           setUsername(profile.user.username || "");
           setDisplayName(profile.user.name || "");
           setWebsiteUrl(profile.user.url || "");
-          setDescription(profile.user.description || "");
+          setDescription(decodeHtmlEntities(profile.user.description || ""));
           if (profile.user.maltoseLastLogin) {
             setLastLogin(
               new Date(profile.user.maltoseLastLogin).toLocaleString("zh-CN"),
@@ -73,21 +77,12 @@ export default function ProfileForm({
     setSaving(true);
     try {
       // Persist via the WP updateUser mutation through the proxy (ADR-0030).
-      const res = await fetch("/api/user/profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: username.trim() || undefined,
-          displayName: displayName.trim(),
-          websiteUrl: websiteUrl.trim() || null,
-          description: description.trim() || null,
-        }),
+      await saveUserProfile({
+        username: username.trim() || undefined,
+        displayName: displayName.trim(),
+        websiteUrl: websiteUrl.trim() || null,
+        description: description.trim() || null,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "保存失败");
-        return;
-      }
       setSaved(true);
       setTimeout(() => {
         if (onSaved) {
@@ -96,8 +91,8 @@ export default function ProfileForm({
           window.location.href = redirect || "/";
         }
       }, 1200);
-    } catch {
-      setError("网络异常，请稍后重试");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "保存失败");
     } finally {
       setSaving(false);
     }

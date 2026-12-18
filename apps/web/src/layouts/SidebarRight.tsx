@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { authWpInitUrl, fetchWpStatus } from "@/api/web/auth";
+import { fetchHomeSidebar } from "@/api/web/sidebar";
 import {
   Sidebar,
   SidebarContent,
@@ -138,10 +140,9 @@ function NavUser() {
   }, []);
 
   React.useEffect(() => {
-    fetch("/api/auth/wp-status")
-      .then((r) => r.json())
+    fetchWpStatus()
       .then((d) => {
-        setWpConnected(d.connected);
+        setWpConnected(Boolean(d?.connected));
         setWpChecking(false);
       })
       .catch(() => {
@@ -286,9 +287,7 @@ function NavUser() {
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
-                window.location.href =
-                  "/api/auth/wp-init?returnTo=" +
-                  encodeURIComponent(window.location.pathname);
+                window.location.href = authWpInitUrl(window.location.pathname);
               }}
               className="cursor-pointer"
             >
@@ -977,8 +976,7 @@ function HomepageSidebar({
       return;
     }
     let cancelled = false;
-    fetch("/api/home-sidebar")
-      .then((res) => (res.ok ? res.json() : null))
+    fetchHomeSidebar()
       .then((data) => {
         if (cancelled || !data) return;
         setFullData({

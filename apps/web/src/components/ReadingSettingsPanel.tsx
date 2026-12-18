@@ -19,6 +19,7 @@ import {
   updateReadingSettings,
   type ReadingFilter,
   type ReadingFont,
+  type ReadingScrollFps,
   type ReadingShadow,
 } from "@/stores/reading-settings-store";
 
@@ -50,7 +51,7 @@ function PanelRow({
   );
 }
 
-function Segmented<T extends string>({
+function Segmented<T extends string | number>({
   value,
   options,
   columns,
@@ -140,6 +141,12 @@ const FILTER_OPTIONS: Array<{ value: ReadingFilter; label: string }> = [
   { value: "sunset", label: "日落" },
   { value: "darken", label: "暗化" },
   { value: "grayscale", label: "灰度" },
+];
+
+const SCROLL_FPS_OPTIONS: Array<{ value: ReadingScrollFps; label: string }> = [
+  { value: "auto", label: "跟随屏幕" },
+  { value: 60, label: "60 FPS" },
+  { value: 30, label: "30 FPS" },
 ];
 
 export default function ReadingSettingsPanel({
@@ -262,6 +269,25 @@ export default function ReadingSettingsPanel({
             );
           })}
         </div>
+      </PanelRow>
+
+      <PanelRow
+        label="滚动帧率上限"
+        hint={
+          <span className="font-mono text-[0.68rem] text-muted-foreground">
+            {settings.scrollFps === "auto"
+              ? "跟随屏幕刷新率"
+              : `最高 ${settings.scrollFps}fps`}
+          </span>
+        }
+      >
+        <Segmented
+          label="滚动帧率上限"
+          value={settings.scrollFps}
+          options={SCROLL_FPS_OPTIONS}
+          columns={3}
+          onChange={(scrollFps) => updateReadingSettings({ scrollFps })}
+        />
       </PanelRow>
 
       <button

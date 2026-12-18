@@ -42,6 +42,15 @@ export interface WpUser {
   name: string;
 }
 
+export interface CustomizationSettings {
+  head_html: string;
+  footer_copyright: string;
+  footer_start_year: string;
+  footer_html: string;
+  can_unfiltered_html: boolean;
+  customize_url: string;
+}
+
 export interface AdminBootConfig {
   restUrl: string;
   nonce: string;
@@ -131,6 +140,14 @@ export interface DocumentPolicyPayload {
   cache: { ttl: number; policyVersion: number };
 }
 
+export interface ReactionLegacyPreview {
+  applied: boolean;
+  table_ready: boolean;
+  comments: { objects: number; total_weight: number };
+  moments: { objects: number; total_weight: number };
+  total_weight: number;
+}
+
 export const adminApi = {
   getSettings: () =>
     request<{ options: MaltoseSettings; users: WpUser[] }>("/settings"),
@@ -138,6 +155,19 @@ export const adminApi = {
     request<{ options: MaltoseSettings }>("/settings", {
       method: "PUT",
       body: JSON.stringify(options),
+    }),
+  getCustomization: () => request<CustomizationSettings>("/customization"),
+  saveCustomization: (
+    payload: Partial<
+      Pick<
+        CustomizationSettings,
+        "head_html" | "footer_copyright" | "footer_start_year" | "footer_html"
+      >
+    >,
+  ) =>
+    request<CustomizationSettings>("/customization", {
+      method: "PUT",
+      body: JSON.stringify(payload),
     }),
   listAnnouncements: () =>
     request<{ items: AnnouncementItem[] }>("/announcements"),
@@ -218,9 +248,10 @@ export const adminApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  testCommentsCleanup: () =>
+  testCommentsCleanup: (options?: { deletePage?: boolean }) =>
     request<TestCommentCleanup>("/test-comments/cleanup", {
       method: "POST",
+      body: JSON.stringify({ deletePage: options?.deletePage === true }),
     }),
   migrationsStatus: () => request<MigrationStatus>("/migrations"),
   migrationsRun: (key: string) =>
@@ -240,7 +271,85 @@ export const adminApi = {
     request<DocumentPolicyPayload>("/document-policy/purge-cache", {
       method: "POST",
     }),
+  reactionLegacyPreview: () =>
+    request<ReactionLegacyPreview>("/reactions/legacy-preview"),
+  reactionLegacyMigrate: () =>
+    request<{
+      applied: boolean;
+      already: boolean;
+      result: unknown;
+      preview: ReactionLegacyPreview;
+    }>("/reactions/legacy-migrate", { method: "POST" }),
+  listReactionPacks: () =>
+    request<{ packs: ReactionEmojiPack[] }>("/reaction-packs"),
+  createReactionPack: (payload: ReactionPackPayload) =>
+    request<{ pack: ReactionEmojiPack }>("/reaction-packs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateReactionPack: (id: number, payload: Partial<ReactionPackPayload>) =>
+    request<{ pack: ReactionEmojiPack }>(`/reaction-packs/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteReactionPack: (id: number) =>
+    request<{ ok: boolean }>(`/reaction-packs/${id}`, { method: "DELETE" }),
+  createReactionEmoji: (packId: number, payload: ReactionEmojiPayload) =>
+    request<{ emoji: ReactionPackEmoji }>(`/reaction-packs/${packId}/emojis`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateReactionEmoji: (
+    id: number,
+    payload: Partial<ReactionEmojiPayload>,
+  ) =>
+    request<{ emoji: ReactionPackEmoji }>(`/reaction-emojis/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteReactionEmoji: (id: number) =>
+    request<{ ok: boolean }>(`/reaction-emojis/${id}`, { method: "DELETE" }),
 };
+
+export interface ReactionPackEmoji {
+  id: number;
+  packId: number;
+  packName: string;
+  key: string;
+  emojiKey: string;
+  name: string;
+  keywords: string;
+  attachmentId: number;
+  url: string;
+  enabled: boolean;
+  sortOrder: number;
+}
+
+export interface ReactionEmojiPack {
+  id: number;
+  name: string;
+  enabled: boolean;
+  sortOrder: number;
+  pickerScale?: number;
+  emojis: ReactionPackEmoji[];
+}
+
+export interface ReactionPackPayload {
+  name?: string;
+  enabled?: boolean;
+  sortOrder?: number;
+  pickerScale?: number;
+}
+
+export interface ReactionEmojiPayload {
+  name?: string;
+  keywords?: string;
+  attachmentId?: number;
+  customId?: string;
+  enabled?: boolean;
+  sortOrder?: number;
+  packId?: number;
+}
 
 export interface AnnouncementItem {
   id: number;

@@ -3,7 +3,7 @@ export const prerender = false;
 import MainLayout from "@/layouts/MainLayout.astro";
 import Archive from "@/components/wp-templates/Archive.astro";
 import Single from "@/components/wp-templates/Single.astro";
-import { getNodeByURI, getAllUris } from "@api/api";
+import { getNodeByURI, getAllUris } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 import { getDocumentSlots } from "@/lib/document-slots";
 import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";

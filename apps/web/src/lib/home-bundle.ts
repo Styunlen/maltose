@@ -1,5 +1,5 @@
 import { gql } from "@apollo/client/core";
-import { client } from "@/api/api";
+import { client } from "@/api/ssr";
 import { LAYOUT_FIELDS } from "@/lib/article-bundle";
 
 /**

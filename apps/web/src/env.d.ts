@@ -24,6 +24,6 @@ declare namespace App {
     wpToken?: string | null;
     wpUserId?: number | null;
     /** Site chrome fetched in middleware, in parallel with page data. */
-    layoutDataPromise?: Promise<import("@api/api").LayoutData>;
+    layoutDataPromise?: Promise<import("@/api/ssr").LayoutData>;
   }
 }

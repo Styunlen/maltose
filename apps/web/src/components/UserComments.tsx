@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { commentDateTime, formatCommentTime } from "@maltose/core/time";
+import { fetchUserComments } from "@/api/web/auth";
 
 interface CommentNode {
   id: string;
@@ -35,14 +36,13 @@ export default function UserComments() {
     setLoading(true);
     setError("");
     try {
-      const params = new URLSearchParams({ first: "100" });
-      if (after) params.set("after", after);
-      if (search) params.set("search", search);
-      if (dateFrom) params.set("dateFrom", dateFrom);
-      if (dateTo) params.set("dateTo", dateTo);
-
-      const res = await fetch(`/api/user/comments?${params.toString()}`);
-      const json = await res.json();
+      const json = await fetchUserComments({
+        first: 100,
+        after: after || undefined,
+        search: search || undefined,
+        dateFrom: dateFrom || undefined,
+        dateTo: dateTo || undefined,
+      });
       if (json.error) {
         setError(json.error);
       } else {
@@ -51,8 +51,8 @@ export default function UserComments() {
         else if (recordHistory) setHistory((h) => [...h, after]);
         setCursor(json.endCursor);
       }
-    } catch {
-      setError("获取失败");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "获取失败");
     } finally {
       setLoading(false);
     }

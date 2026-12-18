@@ -1,5 +1,5 @@
 import type { CacheEntry } from "@/lib/cache/types";
-import { cacheStore } from "@/api/api";
+import { cacheStore } from "@/api/ssr";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { logger } from "@/lib/logger";
 

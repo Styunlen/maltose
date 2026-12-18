@@ -1,6 +1,11 @@
 "use client";
 
 import * as React from "react";
+import {
+  authLogoutUrl,
+  authRegisterUrl,
+  fetchAuthMe,
+} from "@/api/web/auth";
 
 interface AuthUser {
   sub: string;
@@ -46,17 +51,16 @@ export default function AuthProvider({
   });
 
   React.useEffect(() => {
-    fetch("/api/auth/me")
-      .then((res) => res.json())
+    fetchAuthMe()
       .then((data) => {
         setState({
-          user: data.authenticated ? data.user : null,
+          user: data?.authenticated ? data.user ?? null : null,
           loading: false,
         });
         // Ghost-login guard (ADR-0012 fix): /api/auth/me now clears the
         // session and returns authError when WP credentials are gone. Surface
         // the re-login toast immediately (SPA path — no page navigation).
-        if (!data.authenticated && data.authError) {
+        if (!data?.authenticated && data?.authError) {
           window.dispatchEvent(
             new CustomEvent("maltose:auth-error", {
               detail: { error: data.authError, hint: data.authHint || "" },
@@ -76,12 +80,12 @@ export default function AuthProvider({
 
   const register = React.useCallback((redirectTo?: string) => {
     const target = redirectTo || window.location.pathname + window.location.search;
-    window.location.href = `/api/auth/register?redirect=${encodeURIComponent(target)}`;
+    window.location.href = authRegisterUrl(target);
   }, []);
 
   const logout = React.useCallback(() => {
     setState({ user: null, loading: false });
-    window.location.href = "/api/auth/logout";
+    window.location.href = authLogoutUrl();
   }, []);
 
   return (

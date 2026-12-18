@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  decodeHtmlEntities,
   formatAnnouncementDate,
   sortAnnouncements,
   stripHtml,
+  toPlainText,
   type Announcement,
 } from "./site-config";
 
@@ -44,6 +46,33 @@ describe("formatAnnouncementDate", () => {
 
   it("falls back to the raw value when unparseable", () => {
     expect(formatAnnouncementDate("not-a-date")).toBe("not-a-date");
+  });
+});
+
+describe("decodeHtmlEntities", () => {
+  it("decodes named and numeric entities once", () => {
+    expect(decodeHtmlEntities("Tom &amp; Jerry")).toBe("Tom & Jerry");
+    expect(decodeHtmlEntities("&quot;quote&quot; &apos;apos&apos;")).toBe(
+      `"quote" 'apos'`,
+    );
+    expect(decodeHtmlEntities("A&#39;B &#x27;C &#x1F600;")).toBe("A'B 'C 😀");
+    expect(decodeHtmlEntities("a&nbsp;b")).toBe("a b");
+  });
+
+  it("decodes only one level", () => {
+    expect(decodeHtmlEntities("&amp;amp;")).toBe("&amp;");
+  });
+
+  it("keeps unknown or invalid entities unchanged", () => {
+    expect(decodeHtmlEntities("&unknown;")).toBe("&unknown;");
+    expect(decodeHtmlEntities("&#0; &#x110000;")).toBe("&#0; &#x110000;");
+  });
+});
+
+describe("toPlainText", () => {
+  it("decodes and strips without truncation", () => {
+    expect(toPlainText("<p>Tom &amp; Jerry</p>")).toBe("Tom & Jerry");
+    expect(toPlainText("a".repeat(200))).toHaveLength(200);
   });
 });
 

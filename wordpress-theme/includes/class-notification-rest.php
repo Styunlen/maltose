@@ -48,8 +48,20 @@ class MaltoseNotificationRest {
         $subscriberKey = (string) ($payload['sub'] ?? '');
         $postId = (int) ($payload['post'] ?? 0);
         $type = (string) ($payload['type'] ?? '');
-        if ($subscriberKey === '' || $postId <= 0 || !in_array($type, ['reply', 'post'], true)) {
+        if ($subscriberKey === '' || $postId <= 0 || !in_array($type, ['reply', 'post', 'reaction'], true)) {
             return new WP_REST_Response(['error' => '订阅参数不完整'], 400);
+        }
+        if ($type === 'reaction') {
+            if (!preg_match('/\Au:(\d+)\z/', $subscriberKey, $match)
+                || !MaltoseNotificationPreferences::setReactionEmail((int) $match[1], false)) {
+                return new WP_REST_Response(['error' => '退订失败，请稍后重试'], 500);
+            }
+            return rest_ensure_response([
+                'ok' => true,
+                'type' => $type,
+                'postId' => $postId,
+                'title' => (string) ($payload['title'] ?? ''),
+            ]);
         }
         $ok = MaltoseNotificationStore::unsubscribe($subscriberKey, $postId, $type);
         if (!$ok) {

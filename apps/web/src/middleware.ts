@@ -1,7 +1,7 @@
 import { defineMiddleware } from "astro/middleware";
 import { verifySessionToken, sessionToUser } from "@lib/auth/session";
 import { getProxyUrl } from "@lib/graphql-proxy";
-import { getLayoutData, warmCache } from "@api/api";
+import { getLayoutData, warmCache } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 import {
   buildServerTiming,
@@ -153,6 +153,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // starting a second LayoutBundle here would duplicate a WP request.
     const usesPageBundle =
       (pathname.startsWith("/archives/post-") && pathname.endsWith(".html")) ||
+      (pathname.startsWith("/moments/post-") && pathname.endsWith(".html")) ||
       pathname === "/" ||
       pathname === "/index.html" ||
       pathname.startsWith("/page/");
@@ -180,6 +181,24 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
     const finalize = async (response: Response): Promise<Response> => {
       if (!isPageRequest) return response;
+
+      // WordPress Customizer draft preview: never let a CDN/browser cache an
+      // unsaved draft response, even if a page later overwrites the header.
+      if (context.url.searchParams.has("maltose_customize_preview")) {
+        try {
+          response.headers.set("Cache-Control", "private, no-store");
+          response.headers.set("X-Robots-Tag", "noindex");
+        } catch {
+          const headers = new Headers(response.headers);
+          headers.set("Cache-Control", "private, no-store");
+          headers.set("X-Robots-Tag", "noindex");
+          response = new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers,
+          });
+        }
+      }
 
       // Always declare UTF-8 for HTML. The Node adapter emits `text/html`
       // without a charset, and the WP-injected <title> can precede the

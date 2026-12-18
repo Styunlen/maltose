@@ -2091,3 +2091,243 @@ html[data-reading-filter="darken"]::before {
   background: color-mix(in oklch, var(--primary) 12%, transparent);
   color: var(--primary);
 }
+
+/* Emoji picker grid lives in a portal popover; keep scroll chaining contained
+ * so wheel/touch at the list edges never scrolls the page behind it. */
+.reaction-emoji-picker .epr-body {
+  overscroll-behavior: contain;
+}
+
+/* Lenis disables iframe pointer events while a smooth page scroll runs
+ * (lenis.css: `.lenis.lenis-smooth iframe { pointer-events: none }`). Our
+ * smooth-scroll controller cancels that page momentum as soon as the pointer
+ * enters an iframe, because wheel events inside an iframe never reach the
+ * parent window — keep iframes hit-testable so the handoff can be detected. */
+html.lenis.lenis-smooth iframe {
+  pointer-events: auto;
+}
+
+/* ─── Custom reaction emojis (Packs + recent/favorites) ─────────────── */
+.reaction-emoji-img {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  object-fit: contain;
+  flex-shrink: 0;
+  vertical-align: -0.15em;
+}
+.reaction-picker {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.reaction-picker-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px 2px 4px;
+}
+.reaction-picker-tab {
+  position: relative;
+  flex: 1;
+  height: 1.85rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.reaction-picker-tab:hover {
+  color: var(--foreground);
+  background: color-mix(in oklch, var(--muted) 70%, transparent);
+}
+.reaction-picker-tab.is-active {
+  color: var(--primary);
+  border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
+  background: color-mix(in oklch, var(--primary) 10%, transparent);
+}
+.reaction-picker-tab-dot {
+  position: absolute;
+  top: 0.32rem;
+  right: 0.42rem;
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--primary);
+  pointer-events: none;
+}
+.reaction-picker-packs {
+  display: flex;
+  gap: 2px;
+  flex: 0 0 auto;
+  padding: 0 0 0.3rem;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.reaction-picker-packs::-webkit-scrollbar {
+  display: none;
+}
+.reaction-picker-packs .reaction-picker-pack {
+  flex: 0 0 auto;
+  max-width: 9rem;
+  padding: 0 0.65rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.reaction-picker-pack-pane {
+  display: flex;
+  flex-direction: column;
+  height: 320px;
+  min-height: 0;
+  padding: 0.25rem 0.35rem 0.45rem;
+}
+.reaction-picker-pack-pane > .reaction-picker-grid-pane {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  padding: 0;
+}
+.reaction-picker-pack-pane > .reaction-picker-empty {
+  flex: 1;
+  gap: 0.35rem;
+}
+.reaction-picker-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0 0.45rem 0.35rem;
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+}
+.reaction-picker-retry {
+  color: var(--primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.reaction-picker-grid-pane {
+  height: 320px;
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem 0.35rem 0.45rem;
+}
+.reaction-picker-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 8rem;
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+}
+.reaction-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(calc(2.15rem * var(--reaction-pick-grid-scale, 1)), 1fr)
+  );
+  gap: 0.25rem;
+}
+.reaction-pick-item-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.reaction-pick-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.reaction-pick-item:hover {
+  background: color-mix(in oklch, var(--muted) 80%, transparent);
+}
+.reaction-pick-glyph {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.reaction-pick-item .reaction-emoji-img {
+  width: calc(1.45rem * var(--reaction-pick-item-scale, 1));
+  height: calc(1.45rem * var(--reaction-pick-item-scale, 1));
+}
+.reaction-pick-star,
+.reaction-emoji-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted-foreground);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+.reaction-pick-star {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 999px;
+  background: var(--popover);
+  box-shadow: 0 1px 4px color-mix(in oklch, var(--foreground) 18%, transparent);
+}
+.reaction-emoji-cell {
+  position: relative;
+}
+.reaction-emoji-star {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 999px;
+  background: var(--popover);
+  box-shadow: 0 1px 4px color-mix(in oklch, var(--foreground) 16%, transparent);
+  z-index: 2;
+}
+.reaction-pick-item-wrap:hover .reaction-pick-star,
+.reaction-pick-star.is-favorite,
+.reaction-emoji-cell:hover .reaction-emoji-star,
+.reaction-emoji-star.is-favorite {
+  opacity: 1;
+}
+.reaction-pick-star.is-favorite,
+.reaction-emoji-star.is-favorite {
+  color: var(--amber-500, var(--primary));
+}
+@media (hover: none), (pointer: coarse) {
+  .reaction-pick-star,
+  .reaction-emoji-star {
+    opacity: 0.85;
+  }
+}
+
+/* ─── Scroll performance: fixed chrome backdrop-filter downgrade ─────── */
+/* Fixed translucent chrome re-blurs the moving page every frame while
+ * scrolling. Disable backdrop-filter only while the shared scroll activity
+ * flag is set; restore immediately on idle. */
+html[data-maltose-scrolling="true"] :is(
+  .fixed[class*="backdrop-blur"],
+  .chat-date-pill,
+  #comments-section .comments-composer-dock.is-docked,
+  #comments-section .comments-composer-dock__bar,
+  #comments-section .comments-composer-fab,
+  .mobile-return-toc,
+  [data-reading-tools],
+  .rt-pill,
+  .rt-return,
+  .rt-panel,
+  .reading-progress--mobile
+) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transition: none !important;
+}

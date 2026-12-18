@@ -24,6 +24,7 @@ import {
 } from "@/lib/comment-return";
 import { emitter } from "@/lib/mitt";
 import { scrollToTop, scrollToY } from "@/lib/scroll";
+import { subscribePageScroll } from "@/lib/page-scroll-ticker";
 import { useRightRailOpen } from "@/lib/right-rail-store";
 import { cn } from "@/lib/utils";
 import { initReadingSettings } from "@/stores/reading-settings-store";
@@ -427,80 +428,70 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
       return;
     }
 
-    let raf = 0;
+    let articleEl = document.querySelector<HTMLElement>(BODY_SELECTOR);
     progressBoundsRef.current = null;
     applyProgress(0);
 
-    const recomputeBounds = () => {
-      const article = document.querySelector<HTMLElement>(BODY_SELECTOR);
-      if (!article) {
+    const recomputeBounds = (scrollY: number) => {
+      if (!articleEl || !articleEl.isConnected) {
+        articleEl = document.querySelector<HTMLElement>(BODY_SELECTOR);
+      }
+      if (!articleEl) {
         progressBoundsRef.current = null;
         return;
       }
-      const start = article.getBoundingClientRect().top + window.scrollY;
-      const endElement = article.querySelector<HTMLElement>(
+      const start = articleEl.getBoundingClientRect().top + scrollY;
+      const endElement = articleEl.querySelector<HTMLElement>(
         ".post-end, #comments-section",
       );
       const end = endElement
-        ? endElement.getBoundingClientRect().top + window.scrollY
-        : start + article.offsetHeight;
+        ? endElement.getBoundingClientRect().top + scrollY
+        : start + articleEl.offsetHeight;
       progressBoundsRef.current = {
         start,
         span: Math.max(1, end - start - window.innerHeight),
       };
     };
 
-    const measure = () => {
-      const article = document.querySelector<HTMLElement>(BODY_SELECTOR);
-      if (!article) {
-        applyProgress(0);
-        return;
+    const measure = (scrollY: number = window.scrollY) => {
+      if (!articleEl || !articleEl.isConnected) {
+        articleEl = document.querySelector<HTMLElement>(BODY_SELECTOR);
+        if (!articleEl) {
+          applyProgress(0);
+          return;
+        }
+        progressBoundsRef.current = null;
       }
-      if (!progressBoundsRef.current) recomputeBounds();
+      if (!progressBoundsRef.current) recomputeBounds(scrollY);
       const bounds = progressBoundsRef.current;
       if (!bounds) return;
       const next = Math.min(
         1,
-        Math.max(0, (window.scrollY - bounds.start) / bounds.span),
+        Math.max(0, (scrollY - bounds.start) / bounds.span),
       );
-      applyProgress(next);
-    };
-    let lastMeasure = 0;
-    const schedule = () => {
-      if (raf) return;
-      raf = window.requestAnimationFrame((now) => {
-        raf = 0;
-        if (now - lastMeasure < 33) {
-          // One trailing frame catches the final position after a 30fps tick.
-          raf = window.requestAnimationFrame((next) => {
-            raf = 0;
-            lastMeasure = next;
-            measure();
-          });
-          return;
-        }
-        lastMeasure = now;
-        measure();
-      });
+      if (Math.abs(next - lastProgressRef.current) > 0.0005) {
+        applyProgress(next);
+      }
     };
     const invalidate = () => {
+      articleEl = document.querySelector<HTMLElement>(BODY_SELECTOR);
       progressBoundsRef.current = null;
-      schedule();
+      measure();
     };
 
     measure();
-    window.addEventListener("scroll", schedule, { passive: true });
+    const unsubscribeScroll = subscribePageScroll(measure, {
+      minIntervalMs: 1000 / 30,
+    });
     window.addEventListener("resize", invalidate);
-    const article = document.querySelector<HTMLElement>(BODY_SELECTOR);
     const observer =
-      article && "ResizeObserver" in window
+      articleEl && "ResizeObserver" in window
         ? new ResizeObserver(invalidate)
         : null;
-    if (article && observer) observer.observe(article);
+    if (articleEl && observer) observer.observe(articleEl);
     emitter.on("article-page-changed", invalidate);
     return () => {
-      if (raf) window.cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", schedule);
+      unsubscribeScroll();
       window.removeEventListener("resize", invalidate);
       observer?.disconnect();
       emitter.off("article-page-changed", invalidate);

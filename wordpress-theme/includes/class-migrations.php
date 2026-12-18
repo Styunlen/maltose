@@ -44,6 +44,24 @@ class MaltoseMigrations {
             'description' => '创建 maltose_comment_subscriptions 与 maltose_notifications 两张表（回复/文章订阅、站内消息、邮件队列、回收站），并为通知添加收件人去重键。',
             'callback'    => static fn() => MaltoseNotificationStore::install(),
         ]);
+
+        // 1.4.0 consolidates the development-only migrations into one
+        // idempotent upgrade from the previous v1.3.1 online data state.
+        self::register([
+            'id'          => 'interactions',
+            'version'     => 1,
+            'label'       => '互动功能数据升级（1.4.0）',
+            'description' => '合并开发期迁移为一次幂等升级：通知表 dedup_key/in_site、maltose_reactions、自定义表情包表与 picker_scale、旧 shuoshuo→moment 转换、Argon 历史 upvotes 导入。',
+            'callback'    => static function () {
+                return [
+                    'notifications'  => MaltoseNotificationStore::install(),
+                    'reactions'      => MaltoseReactionStore::install(),
+                    'reaction_packs' => MaltoseReactionPacks::install(),
+                    'moments'        => MaltoseMoments::migrateLegacy(),
+                    'argon_upvotes'  => MaltoseReactionStore::importLegacyUpvotes(),
+                ];
+            },
+        ]);
     }
 
     public static function register(array $def): void {

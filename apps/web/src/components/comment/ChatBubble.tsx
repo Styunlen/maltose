@@ -75,6 +75,7 @@ export function ChatBubble({
   onMention,
   isOwn = false,
   isOwner = false,
+  loggedIn = false,
   onEdit,
   onDelete,
   showAvatar = true,
@@ -101,6 +102,7 @@ export function ChatBubble({
   onMention: (targetId: string) => void;
   isOwn?: boolean;
   isOwner?: boolean;
+  loggedIn?: boolean;
   onEdit?: (commentId: string) => void;
   onDelete?: (commentId: string) => void;
   showAvatar?: boolean;
@@ -462,6 +464,7 @@ export function ChatBubble({
                   <ReactionBar
                     objectType="comment"
                     objectId={comment.databaseId}
+                    loggedIn={loggedIn}
                     size="sm"
                   />
                   <button

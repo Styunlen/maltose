@@ -35,6 +35,7 @@ export default function ReactionBar({
   className,
   initialSummary = null,
   variant = "compact",
+  loggedIn,
 }: {
   objectType: ReactionObjectType;
   objectId: number;
@@ -44,6 +45,8 @@ export default function ReactionBar({
   initialSummary?: ReactionSummary | null;
   /** Compact pill + popup for comments/moments; inline bar for the end of a post. */
   variant?: "compact" | "inline";
+  /** SSR auth state; guests use local favorites/recent without favorites API calls. */
+  loggedIn: boolean;
 }) {
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [quickOpen, setQuickOpen] = React.useState(false);
@@ -258,7 +261,7 @@ export default function ReactionBar({
                 className="z-[95]"
               >
                 <Popover.Popup className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border/70 bg-popover p-1 shadow-xl outline-none">
-                  <EmojiPicker onPick={(reactionKey) => toggle(reactionKey)} />
+                  <EmojiPicker loggedIn={loggedIn} onPick={(reactionKey) => toggle(reactionKey)} />
                 </Popover.Popup>
               </Popover.Positioner>
             </Popover.Portal>
@@ -394,7 +397,7 @@ export default function ReactionBar({
               className="z-[95]"
             >
               <Popover.Popup className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border/70 bg-popover p-1 shadow-xl outline-none">
-                <EmojiPicker onPick={(reactionKey) => toggle(reactionKey)} />
+                <EmojiPicker loggedIn={loggedIn} onPick={(reactionKey) => toggle(reactionKey)} />
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>

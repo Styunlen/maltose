@@ -551,6 +551,7 @@ if (articleBundle) {
               variant="inline"
               objectType="post"
               objectId={parsedDatabaseId}
+              loggedIn={Astro.locals.wpUserId != null}
               initialSummary={initialReactionSummaries[parsedDatabaseId] ?? null}
             />
           </div>

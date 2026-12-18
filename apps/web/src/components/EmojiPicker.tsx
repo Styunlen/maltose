@@ -119,8 +119,10 @@ function EmojiCellWithFavorite({
 
 export default function EmojiPicker({
   onPick,
+  loggedIn,
 }: {
   onPick: (reactionKey: string) => void;
+  loggedIn: boolean;
 }) {
   const [packs, setPacks] = React.useState<ReactionEmojiPack[]>([]);
   const [catalogLoading, setCatalogLoading] = React.useState(true);
@@ -172,7 +174,7 @@ export default function EmojiPicker({
       if (Array.isArray(detail)) setFavorites(detail);
     };
     const load = () => {
-      fetchReactionFavorites()
+      fetchReactionFavorites(loggedIn)
         .then((state) => {
           if (cancelled) return;
           setFavoritesLoggedIn(state.loggedIn);
@@ -192,7 +194,7 @@ export default function EmojiPicker({
       window.removeEventListener(FAVORITES_EVENT, onFavoritesEvent);
       window.removeEventListener("storage", load);
     };
-  }, []);
+  }, [loggedIn]);
 
   const catalog = React.useMemo(() => customEmojiLookup(packs), [packs]);
   const scaleLookup = React.useMemo(() => packEmojiScaleLookup(packs), [packs]);

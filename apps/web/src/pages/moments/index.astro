@@ -76,6 +76,7 @@ if (!hasError) {
                   client:load
                   objectType="moment"
                   objectId={item.databaseId}
+                  loggedIn={Astro.locals.wpUserId != null}
                   size="sm"
                   initialSummary={initialReactionSummaries[item.databaseId] ?? null}
                 />

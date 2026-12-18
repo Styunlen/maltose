@@ -185,6 +185,7 @@ const modifiedLabel =
           client:load
           objectType="moment"
           objectId={parsedDatabaseId}
+          loggedIn={Astro.locals.wpUserId != null}
           size="sm"
           initialSummary={initialReactionSummaries[parsedDatabaseId] ?? null}
         />

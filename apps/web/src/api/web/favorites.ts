@@ -15,17 +15,24 @@ const FAVORITES_URL = "/api/reactions/favorites";
 
 /**
  * Load favorites: logged-in users read account favorites and merge any local
- * guest favorites into the account once; guests use localStorage.
+ * guest favorites into the account once; guests stay local-only without
+ * touching `/api/reactions/favorites`.
  *
- * GET and merge POST are background/probe requests: 401 is expected for
- * guests and must stay silent (no toast / no error report); any other failure
- * also falls back to local storage just like the previous implementation.
+ * GET and merge POST are background/probe requests: 401 is expected for a
+ * stale session and must stay silent (no toast / no error report); any other
+ * failure also falls back to local storage just like the previous
+ * implementation.
  */
-export async function fetchReactionFavorites(): Promise<FavoritesState> {
+export async function fetchReactionFavorites(
+  loggedIn: boolean,
+): Promise<FavoritesState> {
   if (typeof window === "undefined") {
     return { loggedIn: false, favorites: [] };
   }
   const local = readLocalFavorites();
+  if (!loggedIn) {
+    return { loggedIn: false, favorites: local };
+  }
   try {
     const data = await browserClient.request<{ favorites?: unknown }>(
       FAVORITES_URL,

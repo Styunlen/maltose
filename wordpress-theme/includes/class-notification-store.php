@@ -18,7 +18,7 @@ class MaltoseNotificationStore {
 
     const SUBSCRIPTIONS_TABLE = 'maltose_comment_subscriptions';
     const NOTIFICATIONS_TABLE = 'maltose_notifications';
-    const SCHEMA_VERSION = '1';
+    const SCHEMA_VERSION = '3';
     const EMAIL_COOLDOWN = 300;
 
     public static function subscriptionsTable(): string {
@@ -39,6 +39,9 @@ class MaltoseNotificationStore {
         $charset = $wpdb->get_charset_collate();
         $subs = self::subscriptionsTable();
         $notifications = self::notificationsTable();
+        $hadNotifications = $wpdb->get_var(
+            $wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($notifications))
+        ) === $notifications;
 
         $sqlSubs = "CREATE TABLE {$subs} (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -62,6 +65,7 @@ class MaltoseNotificationStore {
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             user_id bigint(20) unsigned NOT NULL DEFAULT 0,
             subscriber_key varchar(80) NOT NULL,
+            dedup_key varchar(100) NOT NULL DEFAULT '',
             type varchar(20) NOT NULL,
             post_id bigint(20) unsigned NOT NULL,
             comment_id bigint(20) unsigned NOT NULL,
@@ -76,9 +80,10 @@ class MaltoseNotificationStore {
             email_sent_at datetime NULL DEFAULT NULL,
             email_attempts tinyint(3) unsigned NOT NULL DEFAULT 0,
             email_eligible tinyint(1) NOT NULL DEFAULT 1,
+            in_site tinyint(1) NOT NULL DEFAULT 1,
             created_at datetime NOT NULL,
             PRIMARY KEY  (id),
-            UNIQUE KEY recipient_comment (subscriber_key, comment_id),
+            UNIQUE KEY recipient_dedup (subscriber_key, dedup_key),
             KEY user_status (user_id, deleted_at, read_at, id),
             KEY email_pending (email_sent_at, created_at),
             KEY post_id (post_id),
@@ -86,6 +91,11 @@ class MaltoseNotificationStore {
         ) {$charset};";
 
         dbDelta($sqlSubs);
+        if ($hadNotifications) {
+            // Existing table: backfill dedup_key before dbDelta can try to add
+            // the unique key (all legacy rows share dedup_key = '' otherwise).
+            self::upgradeNotificationDedup($notifications);
+        }
         dbDelta($sqlNotifications);
         update_option('maltose_notification_schema', self::SCHEMA_VERSION, false);
 
@@ -94,6 +104,61 @@ class MaltoseNotificationStore {
             'notifications' => $notifications,
             'schema' => self::SCHEMA_VERSION,
         ];
+    }
+
+    /**
+     * Upgrade an existing notifications table to schema v2/v3: add dedup_key,
+     * backfill legacy rows, swap the (subscriber_key, comment_id) unique key
+     * for (subscriber_key, dedup_key), and add the in_site column. Idempotent.
+     */
+    public static function upgradeNotificationDedup(string $table): void {
+        global $wpdb;
+
+        $hasColumn = $wpdb->get_var(
+            $wpdb->prepare("SHOW COLUMNS FROM {$table} LIKE %s", 'dedup_key')
+        ) === 'dedup_key';
+        if (!$hasColumn) {
+            $wpdb->query(
+                "ALTER TABLE {$table} ADD COLUMN dedup_key varchar(100) NOT NULL DEFAULT '' AFTER subscriber_key"
+            );
+        }
+
+        // Legacy comment notifications were unique per (subscriber, comment).
+        $wpdb->query(
+            "UPDATE {$table}
+             SET dedup_key = CONCAT('comment:', comment_id)
+             WHERE dedup_key = '' AND comment_id > 0"
+        );
+        $wpdb->query(
+            "UPDATE {$table}
+             SET dedup_key = CONCAT('legacy:', id)
+             WHERE dedup_key = ''"
+        );
+
+        $hasLegacyKey = $wpdb->get_var(
+            $wpdb->prepare("SHOW INDEX FROM {$table} WHERE Key_name = %s", 'recipient_comment')
+        ) !== null;
+        if ($hasLegacyKey) {
+            $wpdb->query("ALTER TABLE {$table} DROP INDEX recipient_comment");
+        }
+
+        $hasDedupKey = $wpdb->get_var(
+            $wpdb->prepare("SHOW INDEX FROM {$table} WHERE Key_name = %s", 'recipient_dedup')
+        ) !== null;
+        if (!$hasDedupKey) {
+            $wpdb->query(
+                "ALTER TABLE {$table} ADD UNIQUE KEY recipient_dedup (subscriber_key, dedup_key)"
+            );
+        }
+
+        $hasInSite = $wpdb->get_var(
+            $wpdb->prepare("SHOW COLUMNS FROM {$table} LIKE %s", 'in_site')
+        ) === 'in_site';
+        if (!$hasInSite) {
+            $wpdb->query(
+                "ALTER TABLE {$table} ADD COLUMN in_site tinyint(1) NOT NULL DEFAULT 1 AFTER email_eligible"
+            );
+        }
     }
 
     public static function now(): string {
@@ -302,6 +367,7 @@ class MaltoseNotificationStore {
         $defaults = [
             'user_id' => 0,
             'subscriber_key' => '',
+            'dedup_key' => '',
             'type' => 'post',
             'post_id' => 0,
             'comment_id' => 0,
@@ -313,18 +379,24 @@ class MaltoseNotificationStore {
             'url' => '',
             'created_at' => self::now(),
             'email_eligible' => 1,
+            'in_site' => 1,
         ];
         $row = array_merge($defaults, $data);
-        // The unique key (subscriber_key, comment_id) makes repeated approval
+        $dedupKey = (string) $row['dedup_key'];
+        if ($dedupKey === '') {
+            $dedupKey = 'comment:' . absint($row['comment_id']);
+        }
+        // The unique key (subscriber_key, dedup_key) makes repeated approval
         // hooks idempotent: one recipient gets at most one row per comment.
         $wpdb->query(
             $wpdb->prepare(
                 "INSERT IGNORE INTO {$table}
-                    (user_id, subscriber_key, type, post_id, comment_id, parent_comment_id,
-                     actor_user_id, actor_name, title, excerpt, url, created_at, email_eligible)
-                 VALUES (%d, %s, %s, %d, %d, %d, %d, %s, %s, %s, %s, %s, %d)",
+                    (user_id, subscriber_key, dedup_key, type, post_id, comment_id, parent_comment_id,
+                     actor_user_id, actor_name, title, excerpt, url, created_at, email_eligible, in_site)
+                 VALUES (%d, %s, %s, %s, %d, %d, %d, %d, %s, %s, %s, %s, %s, %d, %d)",
                 absint($row['user_id']),
                 (string) $row['subscriber_key'],
+                $dedupKey,
                 (string) $row['type'],
                 absint($row['post_id']),
                 absint($row['comment_id']),
@@ -335,7 +407,71 @@ class MaltoseNotificationStore {
                 (string) $row['excerpt'],
                 (string) $row['url'],
                 (string) $row['created_at'],
-                !empty($row['email_eligible']) ? 1 : 0
+                !empty($row['email_eligible']) ? 1 : 0,
+                !empty($row['in_site']) ? 1 : 0
+            )
+        );
+        return (int) $wpdb->insert_id;
+    }
+
+    /**
+     * Create or refresh a reaction notification keyed by (subscriber_key,
+     * dedup_key). Re-adding a reaction from the same actor replaces the row so
+     * it surfaces as a new unread item at the top of the list. Returns 0 when
+     * the required keys are missing.
+     *
+     * @param array<string,mixed> $data
+     */
+    public static function upsertReactionNotification(array $data): int {
+        global $wpdb;
+        $table = self::notificationsTable();
+        $defaults = [
+            'user_id' => 0,
+            'subscriber_key' => '',
+            'dedup_key' => '',
+            'type' => 'reaction',
+            'post_id' => 0,
+            'comment_id' => 0,
+            'parent_comment_id' => 0,
+            'actor_user_id' => 0,
+            'actor_name' => '',
+            'title' => '',
+            'excerpt' => '',
+            'url' => '',
+            'created_at' => self::now(),
+            'email_eligible' => 0,
+            'in_site' => 1,
+        ];
+        $row = array_merge($defaults, $data);
+        $subscriberKey = (string) $row['subscriber_key'];
+        $dedupKey = (string) $row['dedup_key'];
+        if ($subscriberKey === '' || $dedupKey === '') {
+            return 0;
+        }
+        // REPLACE INTO lets the (subscriber_key, dedup_key) unique key refresh
+        // the row in place (old read/trash state cleared, new id on top).
+        $wpdb->query(
+            $wpdb->prepare(
+                "REPLACE INTO {$table}
+                    (user_id, subscriber_key, dedup_key, type, post_id, comment_id, parent_comment_id,
+                     actor_user_id, actor_name, title, excerpt, url, read_at, deleted_at,
+                     email_sent_at, email_attempts, email_eligible, in_site, created_at)
+                 VALUES (%d, %s, %s, %s, %d, %d, %d, %d, %s, %s, %s, %s, NULL, NULL, NULL, 0, %d, %d, %s)",
+                absint($row['user_id']),
+                $subscriberKey,
+                $dedupKey,
+                (string) $row['type'],
+                absint($row['post_id']),
+                absint($row['comment_id']),
+                absint($row['parent_comment_id']),
+                absint($row['actor_user_id']),
+                (string) $row['actor_name'],
+                (string) $row['title'],
+                (string) $row['excerpt'],
+                (string) $row['url'],
+                !empty($row['email_eligible']) ? 1 : 0,
+                !empty($row['in_site']) ? 1 : 0,
+                (string) $row['created_at']
             )
         );
         return (int) $wpdb->insert_id;
@@ -347,7 +483,7 @@ class MaltoseNotificationStore {
         $table = self::notificationsTable();
         $row = $wpdb->get_row(
             $wpdb->prepare(
-                "SELECT * FROM {$table} WHERE id = %d AND user_id = %d LIMIT 1",
+                "SELECT * FROM {$table} WHERE id = %d AND user_id = %d AND in_site = 1 LIMIT 1",
                 $id,
                 $userId
             ),
@@ -362,7 +498,7 @@ class MaltoseNotificationStore {
     public static function listNotifications(int $userId, string $status = 'all', int $after = 0, int $limit = 20): array {
         global $wpdb;
         $table = self::notificationsTable();
-        $where = 'user_id = %d';
+        $where = 'user_id = %d AND in_site = 1';
         $params = [$userId];
         if ($status === 'unread') {
             $where .= ' AND deleted_at IS NULL AND read_at IS NULL';
@@ -398,7 +534,7 @@ class MaltoseNotificationStore {
                 "SELECT
                     SUM(CASE WHEN deleted_at IS NULL AND read_at IS NULL THEN 1 ELSE 0 END) AS unread,
                     SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS trash
-                 FROM {$table} WHERE user_id = %d",
+                 FROM {$table} WHERE user_id = %d AND in_site = 1",
                 $userId
             ),
             ARRAY_A

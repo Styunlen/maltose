@@ -63,6 +63,12 @@ export const OLDER_COMMENTS_QUERY = `
           nodes { ${COMMENT_NODE_FIELDS} }
         }
       }
+      ... on Moment {
+        comments(first: 50, after: $after, where: { order: DESC }) {
+          pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
+          nodes { ${COMMENT_NODE_FIELDS} }
+        }
+      }
     }
   }
 `;
@@ -77,6 +83,12 @@ export const NEWER_COMMENTS_QUERY = `
         }
       }
       ... on Page {
+        comments(first: 50, before: $before, where: { order: ASC }) {
+          pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
+          nodes { ${COMMENT_NODE_FIELDS} }
+        }
+      }
+      ... on Moment {
         comments(first: 50, before: $before, where: { order: ASC }) {
           pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
           nodes { ${COMMENT_NODE_FIELDS} }
@@ -101,6 +113,12 @@ export const LATEST_COMMENTS_QUERY = `
           nodes { ${COMMENT_NODE_FIELDS} }
         }
       }
+      ... on Moment {
+        comments(first: 100, where: { order: DESC }) {
+          pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
+          nodes { ${COMMENT_NODE_FIELDS} }
+        }
+      }
     }
   }
 `;
@@ -115,6 +133,12 @@ export const COMMENT_CHILDREN_QUERY = `
         }
       }
       ... on Page {
+        comments(first: 100, after: $after, where: { parentIn: [$parentId], order: DESC }) {
+          pageInfo { hasNextPage endCursor }
+          nodes { ${COMMENT_NODE_FIELDS} }
+        }
+      }
+      ... on Moment {
         comments(first: 100, after: $after, where: { parentIn: [$parentId], order: DESC }) {
           pageInfo { hasNextPage endCursor }
           nodes { ${COMMENT_NODE_FIELDS} }

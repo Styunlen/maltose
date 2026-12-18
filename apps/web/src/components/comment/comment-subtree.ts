@@ -27,6 +27,12 @@ const SUBTREE_CHILDREN_QUERY = `
           nodes { ${COMMENT_NODE_FIELDS} }
         }
       }
+      ... on Moment {
+        comments(first: 100, after: $after, where: { parentIn: $parents, order: ASC }) {
+          pageInfo { hasNextPage endCursor }
+          nodes { ${COMMENT_NODE_FIELDS} }
+        }
+      }
     }
   }
 `;

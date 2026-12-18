@@ -151,7 +151,13 @@ export function CommentComposer({
       editorRef.current?.setMarkdown("");
       setEditorEmpty(true);
       // Both CommentSection and ParagraphComments listen for this to refresh.
-      window.dispatchEvent(new CustomEvent("maltose:comment-posted"));
+      // The detail lets comments SSE dedupe the author's own comment event.
+      const createdId = Number(data?.comment?.databaseId ?? 0);
+      window.dispatchEvent(
+        new CustomEvent("maltose:comment-posted", {
+          detail: createdId > 0 ? { commentId: createdId } : undefined,
+        }),
+      );
       onPosted?.();
     } catch {
       setError("网络异常，请稍后重试");

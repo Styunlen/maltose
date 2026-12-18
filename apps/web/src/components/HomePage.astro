@@ -5,6 +5,7 @@ import PopularPosts from "@/components/PopularPosts.astro";
 import StickyCarousel from "@/components/StickyCarousel.astro";
 import Pagination from "@/components/Pagination.astro";
 import CategoryTabs from "@/components/CategoryTabs.astro";
+import MobileCategoryFilter from "@/components/MobileCategoryFilter.astro";
 import MaintenancePage from "@/components/MaintenancePage.astro";
 import MainLayout from "@/layouts/MainLayout.astro";
 import {
@@ -141,12 +142,18 @@ const documentSlots = await getDocumentSlots({ uri: Astro.url.pathname });
         </h2>
 
         {currentPage === 1 && (
-          <div class="hidden md:block">
-            <CategoryTabs
+          <>
+            <div class="hidden md:block">
+              <CategoryTabs
+                categories={sidebarData?.categories ?? []}
+                currentUri={Astro.url.pathname}
+              />
+            </div>
+            <MobileCategoryFilter
               categories={sidebarData?.categories ?? []}
               currentUri={Astro.url.pathname}
             />
-          </div>
+          </>
         )}
 
         <div class="post-grid">

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { subscribePageScroll } from "@/lib/page-scroll-ticker";
 import { Menu, PanelRightOpen, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -101,14 +102,14 @@ export default function SiteHeader({
     let animationFrame: number | null = null;
     let disposed = false;
 
-    const recompute = () => {
+    const recompute = (scrollY: number = window.scrollY) => {
       animationFrame = null;
       if (disposed) return;
       setHeaderModel(
         getSiteHeaderScrollModel({
           homepageIntroChrome,
           isDesktop: desktopQuery.matches,
-          scrollY: window.scrollY,
+          scrollY,
           transitionRange: Math.max(
             1,
             window.innerHeight - CONTENT_HEADER_HEIGHT,
@@ -119,12 +120,16 @@ export default function SiteHeader({
 
     const scheduleRecompute = () => {
       if (animationFrame !== null) return;
-      animationFrame = window.requestAnimationFrame(recompute);
+      animationFrame = window.requestAnimationFrame(() => recompute());
     };
+
+    const unsubscribeScroll = subscribePageScroll((scrollY) =>
+      recompute(scrollY),
+    );
 
     const cleanup = () => {
       disposed = true;
-      window.removeEventListener("scroll", scheduleRecompute);
+      unsubscribeScroll();
       window.removeEventListener("resize", scheduleRecompute);
       desktopQuery.removeEventListener("change", scheduleRecompute);
       document.removeEventListener("astro:page-load", scheduleRecompute);
@@ -136,7 +141,6 @@ export default function SiteHeader({
     };
 
     scheduleRecompute();
-    window.addEventListener("scroll", scheduleRecompute, { passive: true });
     window.addEventListener("resize", scheduleRecompute);
     desktopQuery.addEventListener("change", scheduleRecompute);
     document.addEventListener("astro:page-load", scheduleRecompute);

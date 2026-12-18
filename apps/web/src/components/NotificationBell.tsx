@@ -13,6 +13,7 @@ import {
   subscribeUnreadCount,
 } from "@/lib/notification-state";
 import type { NotificationItem } from "@/lib/notifications";
+import { notificationActionLabel } from "@/lib/notification-copy";
 
 function timeLabel(value: string): string {
   const date = new Date(
@@ -154,7 +155,10 @@ export default function NotificationBell() {
                 </button>
               </div>
             </div>
-            <div className="max-h-[min(24rem,60vh)] overflow-y-auto">
+            <div
+              data-lenis-prevent
+              className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain"
+            >
               {loading ? (
                 <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" /> 加载中…
@@ -189,7 +193,7 @@ export default function NotificationBell() {
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-semibold text-foreground">
                             {item.actorName || "有人"}{" "}
-                            {item.type === "reply" ? "回复了你" : "评论了文章"}
+                            {notificationActionLabel(item, "inline")}
                           </span>
                           <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-muted-foreground">
                             {item.excerpt || item.title}

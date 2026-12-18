@@ -8,6 +8,7 @@ import {
   type DocumentPolicy,
   type DocumentPolicyPayload,
   type HeadOwner,
+  type ReactionLegacyPreview,
 } from "../lib/api";
 
 const HEAD_KEYS: { key: string; label: string }[] = [
@@ -73,6 +74,9 @@ export function CompatibilityPage() {
   const [data, setData] = React.useState<DocumentPolicyPayload | null>(null);
   const [policy, setPolicy] = React.useState<DocumentPolicy | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [reactionPreview, setReactionPreview] =
+    React.useState<ReactionLegacyPreview | null>(null);
+  const [reactionBusy, setReactionBusy] = React.useState(false);
 
   const load = React.useCallback(() => {
     adminApi
@@ -87,6 +91,34 @@ export function CompatibilityPage() {
   }, []);
 
   React.useEffect(load, [load]);
+
+  const loadReactionPreview = React.useCallback(() => {
+    adminApi
+      .reactionLegacyPreview()
+      .then(setReactionPreview)
+      .catch(() => {
+        // The card stays hidden when the endpoint/table is unavailable.
+      });
+  }, []);
+
+  React.useEffect(loadReactionPreview, [loadReactionPreview]);
+
+  const migrateReactions = async () => {
+    setReactionBusy(true);
+    try {
+      const result = await adminApi.reactionLegacyMigrate();
+      setReactionPreview(result.preview);
+      toast.success(
+        result.already
+          ? "旧点赞已经迁移过，数据保持一致"
+          : `已迁移 ${result.preview.total_weight} 个旧点赞`,
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "迁移失败");
+    } finally {
+      setReactionBusy(false);
+    }
+  };
 
   if (!data || !policy) {
     return <div className="text-sm text-muted-foreground">加载中…</div>;
@@ -368,6 +400,49 @@ export function CompatibilityPage() {
               </tbody>
             </table>
           </div>
+        </Card>
+
+        <Card>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-bold text-foreground">
+                Argon 旧点赞迁移
+              </div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                把旧评论/说说的 upvotes 迁移为带权重的 legacy 反应记录；幂等，不修改原始 meta。
+              </div>
+            </div>
+            <Button
+              variant={reactionPreview?.applied ? "secondary" : "default"}
+              onClick={migrateReactions}
+              disabled={reactionBusy}
+            >
+              {reactionBusy
+                ? "迁移中…"
+                : reactionPreview?.applied
+                  ? "重新同步"
+                  : "迁移旧点赞"}
+            </Button>
+          </div>
+          {reactionPreview ? (
+            <div className="grid gap-2 text-xs text-muted-foreground">
+              <div>
+                评论：{reactionPreview.comments.objects} 个对象 ·{" "}
+                {reactionPreview.comments.total_weight} 个赞
+              </div>
+              <div>
+                说说：{reactionPreview.moments.objects} 个对象 ·{" "}
+                {reactionPreview.moments.total_weight} 个赞
+              </div>
+              <div>
+                合计：{reactionPreview.total_weight} 个旧赞 · 状态：
+                {reactionPreview.applied ? "已迁移" : "未迁移"}
+                {!reactionPreview.table_ready && "（反应表尚未创建，请先执行 reactions 迁移）"}
+              </div>
+            </div>
+          ) : (
+            <div className="text-xs text-muted-foreground">读取迁移预览中…</div>
+          )}
         </Card>
 
         <Card>

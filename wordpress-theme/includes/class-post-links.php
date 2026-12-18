@@ -35,7 +35,7 @@ class MaltosePostLinks {
             ],
         ]);
 
-        foreach (['Post', 'Page'] as $type) {
+        foreach (['Post', 'Page', 'Moment'] as $type) {
             register_graphql_field($type, 'adjacentLinks', [
                 'type'        => 'MaltoseAdjacentLinks',
                 'description' => __('按发布时间排序的上一篇/下一篇（仅 title/uri/date）。', 'maltose'),

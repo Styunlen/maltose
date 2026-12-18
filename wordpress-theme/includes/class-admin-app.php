@@ -63,6 +63,10 @@ class MaltoseAdminApp {
             );
         }
 
+        if (function_exists('wp_enqueue_media')) {
+            wp_enqueue_media();
+        }
+
         wp_localize_script(self::HANDLE_JS, 'MaltoseAdminConfig', [
             'restUrl'  => esc_url_raw(rest_url('maltose/v1')),
             'nonce'    => wp_create_nonce('wp_rest'),

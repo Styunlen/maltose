@@ -526,8 +526,14 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
     bottom: 1.25rem;
     translate: -50% 0;
     color: color-mix(in oklch, var(--foreground) 52%, transparent);
+  }
+  .brand-scroll-cue:hover {
     animation: brand-cue-bounce 2s ease-in-out infinite;
-    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .brand-scroll-cue:hover {
+      animation: none;
+    }
   }
 
   .brand-scroll-cue svg {

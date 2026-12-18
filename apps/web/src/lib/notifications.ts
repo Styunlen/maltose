@@ -3,7 +3,7 @@ import { getProxyUrl } from "@lib/graphql-proxy";
 
 export interface NotificationItem {
   id: number;
-  type: "reply" | "post";
+  type: "reply" | "post" | "reaction";
   postId: number;
   commentId: number;
   title: string;
@@ -30,6 +30,11 @@ export interface NotificationSubscription {
   emailReply: boolean;
   emailPost: boolean;
   updatedAt: string;
+}
+
+export interface NotificationPreferences {
+  reactionInSite: boolean;
+  reactionEmail: boolean;
 }
 
 const NOTIFICATION_FIELDS = `
@@ -235,13 +240,62 @@ export async function updateNotificationSubscription(
   return data?.updateMaltoseNotificationSubscription?.subscription ?? null;
 }
 
+export async function getNotificationPreferences(
+  token: string,
+): Promise<NotificationPreferences> {
+  const data = await wpGraphQL<{
+    viewer: { maltoseNotificationPreferences: NotificationPreferences | null };
+  }>(
+    token,
+    `query ViewerNotificationPreferences {
+      viewer {
+        maltoseNotificationPreferences { reactionInSite reactionEmail }
+      }
+    }`,
+  );
+  return (
+    data?.viewer?.maltoseNotificationPreferences ?? {
+      reactionInSite: true,
+      reactionEmail: false,
+    }
+  );
+}
+
+export async function updateNotificationPreferences(
+  token: string,
+  fields: { reactionInSite?: boolean; reactionEmail?: boolean },
+): Promise<NotificationPreferences> {
+  const data = await wpGraphQL<{
+    updateMaltoseNotificationPreferences: {
+      preferences: NotificationPreferences | null;
+      error: string | null;
+    };
+  }>(
+    token,
+    `mutation UpdateNotificationPreferences($reactionInSite: Boolean, $reactionEmail: Boolean) {
+      updateMaltoseNotificationPreferences(
+        input: { reactionInSite: $reactionInSite, reactionEmail: $reactionEmail }
+      ) {
+        preferences { reactionInSite reactionEmail }
+        error
+      }
+    }`,
+    fields,
+  );
+  const result = data?.updateMaltoseNotificationPreferences;
+  if (result?.error || !result?.preferences) {
+    throw new Error(result?.error || "保存失败");
+  }
+  return result.preferences;
+}
+
 // ── Unsubscribe token ─────────────────────────────────────────────────────
 
 export interface UnsubscribePayload {
   v: number;
   sub: string;
   post: number;
-  type: "reply" | "post";
+  type: "reply" | "post" | "reaction";
   title?: string;
   exp: number;
 }
@@ -279,7 +333,13 @@ export function verifyUnsubscribeToken(
     if (payload?.v !== 1 || !payload.sub || !payload.post) return null;
     if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000))
       return null;
-    if (payload.type !== "reply" && payload.type !== "post") return null;
+    if (
+      payload.type !== "reply" &&
+      payload.type !== "post" &&
+      payload.type !== "reaction"
+    ) {
+      return null;
+    }
     return payload;
   } catch {
     return null;

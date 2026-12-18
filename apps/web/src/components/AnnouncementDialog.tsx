@@ -68,7 +68,10 @@ export default function AnnouncementDialog({
             <X className="size-4" />
           </button>
         </div>
-        <div className="custom-scrollbar flex-1 overflow-y-auto px-5 py-4">
+        <div
+          data-lenis-prevent
+          className="custom-scrollbar flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+        >
           <ol className="relative ml-2 border-l border-border/50 pl-4">
             {announcements.map((item) => (
               <li key={item.id} className="relative pb-5 last:pb-0">

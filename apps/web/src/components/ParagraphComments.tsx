@@ -29,6 +29,8 @@ import {
   hydratePageComments,
   refreshPageComments,
 } from "@/stores/page-data-store";
+import { subscribePostEvents } from "@/lib/post-events";
+import { applyReactionEvent } from "@/stores/reaction-store";
 import {
   VirtualCommentList,
   type VirtualCommentListHandle,
@@ -282,12 +284,61 @@ export default function ParagraphComments({
     const onBlockRefresh = () => setBlockQueryToken((token) => token + 1);
     window.addEventListener("maltose:comment-posted", onRefresh);
     window.addEventListener("maltose:comment-posted", onBlockRefresh);
+    window.addEventListener("maltose:block-comments-refresh", onRefresh);
+    window.addEventListener("maltose:block-comments-refresh", onBlockRefresh);
     return () => {
       cancelled = true;
       window.removeEventListener("maltose:comment-posted", onRefresh);
       window.removeEventListener("maltose:comment-posted", onBlockRefresh);
+      window.removeEventListener("maltose:block-comments-refresh", onRefresh);
+      window.removeEventListener("maltose:block-comments-refresh", onBlockRefresh);
     };
   }, [postUri]);
+
+  React.useEffect(() => {
+    if (!postDatabaseId) return;
+    let pollTimer: number | null = null;
+    const stopPolling = () => {
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+    const startPolling = () => {
+      if (pollTimer !== null) return;
+      pollTimer = window.setInterval(() => {
+        if (document.visibilityState === "visible") {
+          window.dispatchEvent(new CustomEvent("maltose:block-comments-refresh"));
+        }
+      }, 30_000);
+    };
+    const unsubscribe = subscribePostEvents(postDatabaseId, (event) => {
+      if (
+        event.event === "comment.created" ||
+        event.event === "comment.updated" ||
+        event.event === "comment.deleted"
+      ) {
+        window.dispatchEvent(new CustomEvent("maltose:block-comments-refresh"));
+        return;
+      }
+      if (event.event === "reaction.changed" && event.data) {
+        applyReactionEvent(event.data as Parameters<typeof applyReactionEvent>[0]);
+        return;
+      }
+      if (event.event === "stream.error") {
+        startPolling();
+        return;
+      }
+      if (event.event === "stream.open") {
+        stopPolling();
+        window.dispatchEvent(new CustomEvent("maltose:block-comments-refresh"));
+      }
+    });
+    return () => {
+      unsubscribe();
+      stopPolling();
+    };
+  }, [postDatabaseId]);
 
   React.useEffect(() => {
     const onTriggerClick = (e: MouseEvent) => {
@@ -500,6 +551,18 @@ export default function ParagraphComments({
           blockCommentCounts { clientId count }
         }
         ... on Page {
+          comments(first: 100, where: { order: ASC, maltoseBlockClientId: $clientId }) {
+            nodes {
+              id databaseId parentId parentDatabaseId content replyCount subtreeCount
+              author { node { name email url avatar { url size } ... on User { databaseId } } }
+              date dateGmt agentPublic agent commentGeo { country province }
+              blockReference { clientId snippet }
+              parent { node { ... on Comment { databaseId content author { node { name } } } } }
+            }
+          }
+          blockCommentCounts { clientId count }
+        }
+        ... on Moment {
           comments(first: 100, where: { order: ASC, maltoseBlockClientId: $clientId }) {
             nodes {
               id databaseId parentId parentDatabaseId content replyCount subtreeCount

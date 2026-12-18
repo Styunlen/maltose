@@ -1,0 +1,175 @@
+<?php
+/**
+ * Maltose — 说说（Moment）CPT + 固定链接 + 旧数据迁移。
+ *
+ * 内容类型只用 `moment`（不再使用 `shuoshuo`）。固定链接沿用
+ * `/moments/post-<ID>.html` 形态；旧 `shuoshuo` 行由迁移 `moments@1`
+ * 一次性归并为 `moment`，保留 ID/评论/meta。
+ */
+
+defined('ABSPATH') || exit;
+
+class MaltoseMoments {
+
+    const POST_TYPE = 'moment';
+    const AUTO_TITLE_PREFIX = '说说 · ';
+    const REWRITE_OPTION = 'maltose_moments_rewrite_version';
+    const REWRITE_VERSION = '1';
+
+    public static function init(): void {
+        self::registerPostType();
+        self::registerHooks();
+        self::registerRewriteRules();
+        self::maybeFlushRewrites();
+    }
+
+    private static function registerPostType(): void {
+        register_post_type(self::POST_TYPE, [
+            'labels'              => [
+                'name'               => '说说',
+                'singular_name'      => '说说',
+                'add_new'            => '添加说说',
+                'add_new_item'       => '添加说说',
+                'edit_item'          => '编辑说说',
+                'new_item'           => '新说说',
+                'view_item'          => '查看说说',
+                'view_items'         => '查看说说',
+                'search_items'       => '搜索说说',
+                'not_found'          => '未找到说说',
+                'not_found_in_trash' => '回收站中无说说',
+                'all_items'          => '全部说说',
+                'menu_name'          => '说说',
+            ],
+            'public'              => true,
+            'show_ui'             => true,
+            'show_in_menu'        => true,
+            'show_in_rest'        => true,
+            'show_in_graphql'     => true,
+            'graphql_single_name' => 'Moment',
+            'graphql_plural_name' => 'Moments',
+            'supports'            => ['title', 'editor', 'comments', 'revisions', 'thumbnail'],
+            'has_archive'         => false,
+            'rewrite'             => false,
+            'publicly_queryable'  => true,
+            'exclude_from_search' => false,
+            'menu_position'       => 20,
+            'menu_icon'           => 'dashicons-format-status',
+            'capability_type'     => 'post',
+            'map_meta_cap'        => true,
+        ]);
+    }
+
+    private static function registerHooks(): void {
+        add_filter('post_type_link', [self::class, 'filterPostTypeLink'], 10, 2);
+        add_filter('wp_insert_post_data', [self::class, 'filterInsertPostData'], 10, 2);
+        add_filter('get_default_comment_status', [self::class, 'filterDefaultCommentStatus'], 10, 3);
+    }
+
+    /** Rewrite `/moments/post-<ID>.html` to the singular moment query. */
+    public static function registerRewriteRules(): void {
+        add_rewrite_rule(
+            '^moments/post-(\d+)\.html$',
+            'index.php?post_type=' . self::POST_TYPE . '&p=$matches[1]',
+            'top'
+        );
+    }
+
+    public static function maybeFlushRewrites(): void {
+        if (get_option(self::REWRITE_OPTION, '') === self::REWRITE_VERSION) {
+            return;
+        }
+        self::registerRewriteRules();
+        flush_rewrite_rules(false);
+        update_option(self::REWRITE_OPTION, self::REWRITE_VERSION, false);
+    }
+
+    /** @param string $link */
+    public static function filterPostTypeLink($link, $post) {
+        if ($post instanceof WP_Post && $post->post_type === self::POST_TYPE) {
+            return home_url('/moments/post-' . (int) $post->ID . '.html');
+        }
+        return $link;
+    }
+
+    /**
+     * Empty moment titles auto-fill for admin manageability; the Astro UI
+     * hides this prefix and shows the date header instead.
+     *
+     * @param array<string,mixed> $data
+     * @param array<string,mixed> $postarr
+     * @return array<string,mixed>
+     */
+    public static function filterInsertPostData($data, $postarr = []) {
+        if (($data['post_type'] ?? '') !== self::POST_TYPE) {
+            return $data;
+        }
+        if (in_array((string) ($data['post_status'] ?? ''), ['auto-draft', 'inherit'], true)) {
+            return $data;
+        }
+        if (trim((string) ($data['post_title'] ?? '')) !== '') {
+            return $data;
+        }
+        $date = (string) ($postarr['post_date'] ?? ($data['post_date'] ?? ''));
+        if ($date === '' || str_starts_with($date, '0000-00-00')) {
+            $date = current_time('mysql');
+        }
+        $data['post_title'] = self::AUTO_TITLE_PREFIX . mysql2date('Y-m-d H:i', $date, false);
+        return $data;
+    }
+
+    /** New moments default to comments open. */
+    public static function filterDefaultCommentStatus($status, $postType = 'post', $commentType = 'comment') {
+        if ($postType === self::POST_TYPE) {
+            return 'open';
+        }
+        return $status;
+    }
+
+    /**
+     * Notification/subscription display title fallback for moments.
+     *
+     * @param int|WP_Post|null $post
+     */
+    public static function titleForPost($post): string {
+        $post = get_post($post);
+        if (!$post) {
+            return '';
+        }
+        $title = trim((string) $post->post_title);
+        if ($post->post_type !== self::POST_TYPE || $title !== '') {
+            return $title;
+        }
+        return self::AUTO_TITLE_PREFIX . mysql2date('Y-m-d H:i', (string) $post->post_date, false);
+    }
+
+    /**
+     * Migration `moments@1`: merge legacy `shuoshuo` posts into `moment`.
+     * Idempotent; preserves IDs, comments and all meta.
+     *
+     * @return array{converted:int,remaining_legacy:int,rewrite_flushed:bool}
+     */
+    public static function migrateLegacy(): array {
+        global $wpdb;
+        $legacy = (int) $wpdb->get_var(
+            $wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s", 'shuoshuo')
+        );
+        if ($legacy > 0) {
+            $wpdb->query(
+                $wpdb->prepare("UPDATE {$wpdb->posts} SET post_type = %s WHERE post_type = %s", self::POST_TYPE, 'shuoshuo')
+            );
+            wp_cache_flush();
+        }
+        $remaining = (int) $wpdb->get_var(
+            $wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s", 'shuoshuo')
+        );
+        delete_option(self::REWRITE_OPTION);
+        self::registerRewriteRules();
+        flush_rewrite_rules(false);
+        update_option(self::REWRITE_OPTION, self::REWRITE_VERSION, false);
+        return [
+            'converted' => $legacy - $remaining,
+            'remaining_legacy' => $remaining,
+            'rewrite_flushed' => true,
+        ];
+    }
+}

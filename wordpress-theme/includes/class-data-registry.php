@@ -81,6 +81,27 @@ class MaltoseDataRegistry {
             'exportable' => false,
             'label' => '待完善资料标记 (user_meta: maltose_needs_profile)',
         ]);
+        self::register([
+            'key' => 'maltose_notify_reaction_in_site',
+            'medium' => self::MEDIUM_USER_META,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '互动站内通知偏好 (user_meta: maltose_notify_reaction_in_site)',
+        ]);
+        self::register([
+            'key' => 'maltose_notify_reaction_email',
+            'medium' => self::MEDIUM_USER_META,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '互动邮件通知偏好 (user_meta: maltose_notify_reaction_email)',
+        ]);
+        self::register([
+            'key' => 'maltose_reaction_favorites',
+            'medium' => self::MEDIUM_USER_META,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '互动表情收藏 (user_meta: maltose_reaction_favorites)',
+        ]);
 
         // 段落评论锚定（ADR-0036 P3）：comment_meta，随评论级联删除。
         self::register([
@@ -118,6 +139,31 @@ class MaltoseDataRegistry {
             'cleanup' => self::CLEAN_CLEAN,
             'exportable' => false,
             'label' => '评论通知表结构版本 (option: maltose_notification_schema)',
+        ]);
+
+        // 互动反应（P1）：自定义表，卸载向导按前缀整表删除。
+        self::register([
+            'key' => 'maltose_reactions',
+            'medium' => self::MEDIUM_TABLE,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => false,
+            'label' => '互动反应数据表 (table: {prefix}maltose_reactions)',
+        ]);
+        foreach (['maltose_reaction_packs', 'maltose_reaction_emojis'] as $table) {
+            self::register([
+                'key' => $table,
+                'medium' => self::MEDIUM_TABLE,
+                'cleanup' => self::CLEAN_CLEAN,
+                'exportable' => false,
+                'label' => "自定义表情数据表 (table: {prefix}{$table})",
+            ]);
+        }
+        self::register([
+            'key' => 'maltose_reaction_packs_schema',
+            'medium' => self::MEDIUM_OPTION,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => false,
+            'label' => '自定义表情表结构版本 (option: maltose_reaction_packs_schema)',
         ]);
 
         // OTP 日志文件：无界追加 + 含 PII，卸载时删除。
@@ -347,11 +393,18 @@ class MaltoseDataRegistry {
                     'meta_value' => $r['meta_value'],
                 ], $rows);
             case self::MEDIUM_USER_META:
-                $rows = $wpdb->get_col($wpdb->prepare(
-                    "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s",
+                $rows = $wpdb->get_results($wpdb->prepare(
+                    "SELECT u.user_login, um.meta_value
+                     FROM {$wpdb->usermeta} um
+                     INNER JOIN {$wpdb->users} u ON u.ID = um.user_id
+                     WHERE um.meta_key = %s
+                     ORDER BY um.user_id ASC",
                     $key
-                ));
-                return $rows;
+                ), ARRAY_A);
+                return array_map(static fn($r) => [
+                    'user_login' => (string) $r['user_login'],
+                    'meta_value' => (string) $r['meta_value'],
+                ], is_array($rows) ? $rows : []);
             case self::MEDIUM_COMMENT_META:
                 // Schema 2: keep comment_id so restore can put the value back
                 // on the right comment (schema 1 only stored meta_value).
@@ -530,6 +583,29 @@ class MaltoseDataRegistry {
                     $count++; // clientId 为 WP 块内稳定键，跨站可直接沿用；由前端渲染时匹配
                 }
                 return $count;
+            case self::MEDIUM_USER_META:
+                $resolved = [];
+                foreach ((array) $value as $row) {
+                    if (!is_array($row)) {
+                        throw new \Exception('user_meta 导出结构缺少 user_login');
+                    }
+                    $login = trim((string) ($row['user_login'] ?? ''));
+                    $user = $login !== '' ? get_user_by('login', $login) : false;
+                    if (!$user) {
+                        throw new \Exception("user_login 未匹配: {$login}");
+                    }
+                    $resolved[] = [(int) $user->ID, (string) ($row['meta_value'] ?? '')];
+                }
+                $count = 0;
+                foreach ($resolved as [$userId, $metaValue]) {
+                    if (get_user_meta($userId, $key, false)) {
+                        update_user_meta($userId, $key, $metaValue);
+                    } else {
+                        add_user_meta($userId, $key, $metaValue);
+                    }
+                    $count++;
+                }
+                return $count;
             default:
                 throw new \Exception("medium 不支持迁移: {$def['medium']}");
         }
@@ -603,6 +679,29 @@ class MaltoseDataRegistry {
                                 add_post_meta($postId, $metaKey, maybe_unserialize($metaValue));
                             }
                         }
+                    }
+                    $count++;
+                }
+                return $count;
+            case self::MEDIUM_USER_META:
+                $resolved = [];
+                foreach ((array) $value as $row) {
+                    if (!is_array($row)) {
+                        throw new \Exception('user_meta 导出结构缺少 user_login');
+                    }
+                    $login = trim((string) ($row['user_login'] ?? ''));
+                    $user = $login !== '' ? get_user_by('login', $login) : false;
+                    if (!$user) {
+                        throw new \Exception("user_login 未匹配: {$login}");
+                    }
+                    $resolved[] = [(int) $user->ID, (string) ($row['meta_value'] ?? '')];
+                }
+                $count = 0;
+                foreach ($resolved as [$userId, $metaValue]) {
+                    if (get_user_meta($userId, $key, false)) {
+                        update_user_meta($userId, $key, $metaValue);
+                    } else {
+                        add_user_meta($userId, $key, $metaValue);
                     }
                     $count++;
                 }

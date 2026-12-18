@@ -10,6 +10,7 @@ import {
   notificationToastsSuppressed,
 } from "@/lib/notification-state";
 import { notificationToastTitle } from "@/lib/notification-copy";
+import { markNotifications } from "@/api/web/notifications";
 
 const POLL_INTERVAL = 30_000;
 
@@ -67,12 +68,10 @@ export default function NotificationStream() {
         action: {
           label: "查看",
           onClick: () => {
-            void fetch("/api/notifications/mark", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ ids: [payload.id] }),
-              keepalive: true,
-            }).catch(() => undefined);
+            void markNotifications(
+              { ids: [payload.id] },
+              { keepalive: true, silent: true },
+            ).catch(() => undefined);
             if (payload.url) window.location.href = payload.url;
           },
         },

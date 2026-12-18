@@ -3,6 +3,7 @@ export const prerender = false;
 import MainLayout from "@/layouts/MainLayout.astro";
 import ReactionBar from "@/components/ReactionBar";
 import { getMomentsPage, momentDisplayTitle } from "@/lib/moments";
+import { getPublicReactionSummaries } from "@/api/ssr";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { formatPostDate } from "@maltose/core/time";
 import { logger } from "@/lib/logger";
@@ -24,6 +25,16 @@ const items = result.items.map((item) => ({
   safeContent: item.content ? sanitizeHtml(item.content) : "",
   dateLabel: formatPostDate(item.date, true),
 }));
+
+let initialReactionSummaries: Awaited<
+  ReturnType<typeof getPublicReactionSummaries>
+> = {};
+if (!hasError && items.length > 0) {
+  initialReactionSummaries = await getPublicReactionSummaries(
+    "moment",
+    items.map((item) => item.databaseId),
+  );
+}
 
 if (!hasError) {
   applyHtmlCacheHeaders(Astro, await getHtmlCachePolicy());
@@ -66,6 +77,7 @@ if (!hasError) {
                   objectType="moment"
                   objectId={item.databaseId}
                   size="sm"
+                  initialSummary={initialReactionSummaries[item.databaseId] ?? null}
                 />
               </div>
               <div class="moment-card__links">

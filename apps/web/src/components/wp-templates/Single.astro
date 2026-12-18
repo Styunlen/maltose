@@ -24,9 +24,11 @@ import {
   layoutQuery,
   countContentWords,
   commentUiBundleQuery,
+  getPublicReactionSummaries,
   shuffle,
-} from "@api/api";
+} from "@/api/ssr";
 import { renderCommentMd } from "@lib/markdown";
+import { collectCommentReactionIds } from "@/lib/comment-reaction-ids";
 import CommentSection from "../CommentSection";
 import ReactionBar from "../ReactionBar";
 import ParagraphComments from "../ParagraphComments";
@@ -82,6 +84,18 @@ const renderedComments = (node.comments?.nodes ?? []).map((c: any) => ({
     content: renderCommentMd(child.content || ""),
   })),
 }));
+
+// Public SSR reaction counts (viewer `reacted` is filled after hydration).
+const commentReactionIds = collectCommentReactionIds(renderedComments);
+const [initialReactionSummaries, initialCommentReactionSummaries] =
+  await Promise.all([
+    isPost && Number.isFinite(parsedDatabaseId) && parsedDatabaseId > 0
+      ? getPublicReactionSummaries("post", [parsedDatabaseId])
+      : Promise.resolve({}),
+    commentReactionIds.length > 0
+      ? getPublicReactionSummaries("comment", commentReactionIds)
+      : Promise.resolve({}),
+  ]);
 
 // Group-chat metadata / config / block counts (ADR-0051). ArticleBundle
 // already includes the shell; the catch-all/legacy path still queries it.
@@ -534,8 +548,10 @@ if (articleBundle) {
           <div class="post-reactions">
             <ReactionBar
               client:load
+              variant="inline"
               objectType="post"
               objectId={parsedDatabaseId}
+              initialSummary={initialReactionSummaries[parsedDatabaseId] ?? null}
             />
           </div>
         )}
@@ -634,6 +650,7 @@ if (articleBundle) {
           historyPublicDefault={historyPublicDefault}
           commentReplyCounts={replyCountMap}
           commentSubtreeCounts={subtreeCountMap}
+          initialReactionSummaries={initialCommentReactionSummaries}
         />
 
         <CommentSection 
@@ -655,6 +672,7 @@ if (articleBundle) {
           groupMeta={commentGroupMeta}
           commentReplyCounts={replyCountMap}
           commentSubtreeCounts={subtreeCountMap}
+          initialReactionSummaries={initialCommentReactionSummaries}
         />
 
         {
@@ -755,6 +773,7 @@ if (articleBundle) {
           historyPublicDefault={historyPublicDefault}
           commentReplyCounts={replyCountMap}
           commentSubtreeCounts={subtreeCountMap}
+          initialReactionSummaries={initialCommentReactionSummaries}
         />
 
         <CommentSection 
@@ -776,6 +795,7 @@ if (articleBundle) {
           groupMeta={commentGroupMeta}
           commentReplyCounts={replyCountMap}
           commentSubtreeCounts={subtreeCountMap}
+          initialReactionSummaries={initialCommentReactionSummaries}
         />
       </article>
 
@@ -1142,8 +1162,13 @@ if (articleBundle) {
 
   .post-reactions {
     display: flex;
+    justify-content: center;
     align-items: center;
-    margin: 1rem 0 0;
+    margin: 2rem 0 0;
+  }
+
+  .post-tags + .post-reactions {
+    margin-top: 1.5rem;
   }
 
   /* ── Post tags (文章标签，与首页 PostCard 的 card-tag 同款五色 mood) ── */

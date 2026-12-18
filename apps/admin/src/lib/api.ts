@@ -248,9 +248,10 @@ export const adminApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  testCommentsCleanup: () =>
+  testCommentsCleanup: (options?: { deletePage?: boolean }) =>
     request<TestCommentCleanup>("/test-comments/cleanup", {
       method: "POST",
+      body: JSON.stringify({ deletePage: options?.deletePage === true }),
     }),
   migrationsStatus: () => request<MigrationStatus>("/migrations"),
   migrationsRun: (key: string) =>
@@ -329,6 +330,7 @@ export interface ReactionEmojiPack {
   name: string;
   enabled: boolean;
   sortOrder: number;
+  pickerScale?: number;
   emojis: ReactionPackEmoji[];
 }
 
@@ -336,6 +338,7 @@ export interface ReactionPackPayload {
   name?: string;
   enabled?: boolean;
   sortOrder?: number;
+  pickerScale?: number;
 }
 
 export interface ReactionEmojiPayload {

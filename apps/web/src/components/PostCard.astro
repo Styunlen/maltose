@@ -201,6 +201,17 @@ const hasHiddenTags = hiddenTags.length > 0;
     transition:
       transform 0.3s ease,
       box-shadow 0.3s ease;
+    /* Skip painting/layout work for offscreen cards; remembered size keeps
+     * scrollbar height stable after first render. Estimates match the fixed
+     * clamp layout per breakpoint to avoid scrollbar jumps. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 8.7rem;
+  }
+
+  @media (min-width: 768px) {
+    .post-card {
+      contain-intrinsic-size: auto 27.9rem;
+    }
   }
 
   .post-card:hover {

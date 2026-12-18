@@ -1,15 +1,60 @@
-import {
-  fetchReactionEmojiPacks,
-  type CustomEmojiMeta,
-  type ReactionEmojiPack,
-  type ReactionPackEmoji,
-} from "@/lib/reactions";
+import { fetchReactionEmojiPacks } from "@/api/web/reactions";
+import type {
+  CustomEmojiMeta,
+  ReactionEmojiPack,
+  ReactionPackEmoji,
+} from "@/api/shared/reactions";
 
 const PACKS_CACHE_KEY = "__maltoseReactionPacksPromise";
+
+export const PICKER_SCALE_MIN = 80;
+export const PICKER_SCALE_MAX = 200;
+export const PICKER_SCALE_DEFAULT = 100;
 
 type PackCacheWindow = Window & {
   __maltoseReactionPacksPromise?: Promise<ReactionEmojiPack[]>;
 };
+
+/** Normalize a per-pack picker grid scale (percent) to an integer 80–200. */
+export function normalizePickerScale(value: unknown): number {
+  const numeric =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
+        : Number.NaN;
+  if (!Number.isFinite(numeric)) return PICKER_SCALE_DEFAULT;
+  return Math.min(
+    PICKER_SCALE_MAX,
+    Math.max(PICKER_SCALE_MIN, Math.round(numeric)),
+  );
+}
+
+/** Full reaction key for a pack emoji, keeping `custom:` prefix stable. */
+export function reactionPackEmojiKey(emoji: {
+  key?: string;
+  emojiKey?: string;
+}): string {
+  const key = emoji.key?.trim();
+  if (key?.startsWith("custom:")) return key;
+  const slug = (emoji.emojiKey || key || "").trim();
+  return `custom:${slug}`;
+}
+
+/** Map each custom reaction key to its pack's picker scale ratio (0.8–2). */
+export function packEmojiScaleLookup(
+  packs: ReactionEmojiPack[],
+): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const pack of packs) {
+    const ratio = normalizePickerScale(pack.pickerScale) / 100;
+    for (const emoji of pack.emojis ?? []) {
+      const key = reactionPackEmojiKey(emoji);
+      if (key !== "custom:") map.set(key, ratio);
+    }
+  }
+  return map;
+}
 
 /** Shared client-side catalog loader (one request per page across islands). */
 export function loadReactionEmojiPacks(): Promise<ReactionEmojiPack[]> {

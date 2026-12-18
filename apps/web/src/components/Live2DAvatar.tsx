@@ -2,6 +2,10 @@
 
 import * as React from "react";
 import type { IdleAnimation, SkinViewer } from "skinview3d";
+import {
+  isScrollActivityActive,
+  subscribeScrollActivity,
+} from "@/lib/scroll-activity";
 
 type Skinview3dModule = typeof import("skinview3d");
 
@@ -368,6 +372,9 @@ export default function Live2DAvatar() {
     let lastRender = 0;
     // 下一次随机游动判定时间（在循环内检查，避免额外的 setTimeout 链）
     let nextSwimCheck = performance.now() + randomSwimInterval();
+    // 滚动期非破坏性暂停：不推进动画/不渲染，但保留游动阶段与跟随状态。
+    let scrollPaused = false;
+    let pauseStartedAt = 0;
     // 眼睛跟随目标角（mousemove 更新，循环内平滑逼近）
     let targetYaw = 0;
     let targetPitch = 0;
@@ -549,8 +556,8 @@ export default function Live2DAvatar() {
     };
 
     const tick = (now: number) => {
-      // 隐藏/离屏后主动停摆（可见性 effect 也会 cancel，这里是双保险）
-      if (!activeRef.current) return;
+      // 隐藏/离屏/滚动暂停时停摆（可见性 effect 也会 cancel，这里是双保险）
+      if (!activeRef.current || scrollPaused) return;
       const viewer = viewerRef.current;
       const s = swimRef.current;
 
@@ -583,7 +590,7 @@ export default function Live2DAvatar() {
     };
 
     const startLoop = () => {
-      if (scheduled) return;
+      if (scheduled || scrollPaused) return;
       const now = performance.now();
       lastRender = now;
       nextSwimCheck = now + randomSwimInterval();
@@ -607,9 +614,32 @@ export default function Live2DAvatar() {
       }
     };
 
+    const applyScrollPause = (active: boolean) => {
+      if (active === scrollPaused) return;
+      scrollPaused = active;
+      if (active) {
+        pauseStartedAt = performance.now();
+        cancelScheduled();
+        return;
+      }
+      const now = performance.now();
+      const pausedFor = pauseStartedAt ? Math.max(0, now - pauseStartedAt) : 0;
+      pauseStartedAt = 0;
+      const s = swimRef.current;
+      if (pausedFor > 0) {
+        if (s.start > 0) s.start += pausedFor;
+        if (s.cooldownUntil > 0) s.cooldownUntil += pausedFor;
+        nextSwimCheck += pausedFor;
+      }
+      lastRender = now;
+      if (activeRef.current) startLoop();
+    };
+    const unsubscribeScroll = subscribeScrollActivity(applyScrollPause);
     startLoopRef.current = startLoop;
     stopLoopRef.current = stopLoop;
-    startLoop();
+    scrollPaused = isScrollActivityActive();
+    if (scrollPaused) pauseStartedAt = performance.now();
+    else startLoop();
 
     const onMouseMove = (e: MouseEvent) => {
       const canvas = canvasRef.current;
@@ -628,6 +658,7 @@ export default function Live2DAvatar() {
     window.addEventListener("mousemove", onMouseMove);
 
     return () => {
+      unsubscribeScroll();
       cancelScheduled();
       window.removeEventListener("mousemove", onMouseMove);
       startLoopRef.current = null;

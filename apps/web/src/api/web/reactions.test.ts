@@ -1,19 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  emojiToReactionKey,
-  fetchReactionSummaries,
-  reactionKeyToEmoji,
-} from "./reactions";
+import { fetchReactionSummaries } from "./reactions";
 
-describe("reaction helpers", () => {
+describe("browser reaction GraphQL requests", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it("round-trips unicode emoji reaction keys", () => {
-    expect(emojiToReactionKey("👍")).toBe("unicode:👍");
-    expect(reactionKeyToEmoji("unicode:👍")).toBe("👍");
-    expect(reactionKeyToEmoji("unicode:👨‍👩‍👧‍👦")).toBe("👨‍👩‍👧‍👦");
+    vi.restoreAllMocks();
   });
 
   it("chunks summary requests at the server limit of 100 ids", async () => {
@@ -24,10 +15,8 @@ describe("reaction helpers", () => {
         const body = JSON.parse(String(init?.body));
         const ids = body.variables.ids as number[];
         calls.push(ids);
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
+        return new Response(
+          JSON.stringify({
             data: {
               reactionSummaries: ids.map((objectId) => ({
                 objectId,
@@ -37,7 +26,8 @@ describe("reaction helpers", () => {
               })),
             },
           }),
-        };
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
       }),
     );
     const ids = Array.from({ length: 205 }, (_, i) => i + 1);

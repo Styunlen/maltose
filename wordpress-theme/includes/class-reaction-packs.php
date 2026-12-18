@@ -19,12 +19,15 @@ class MaltoseReactionPacks {
 
     const PACKS_TABLE = 'maltose_reaction_packs';
     const EMOJIS_TABLE = 'maltose_reaction_emojis';
-    const SCHEMA_VERSION = '1';
+    const SCHEMA_VERSION = '2';
     const SCHEMA_OPTION = 'maltose_reaction_packs_schema';
     const FAVORITES_META = 'maltose_reaction_favorites';
     const MAX_FAVORITES = 100;
     const CUSTOM_PREFIX = 'custom:';
     const LEGACY_PACK_NAME = '自定义';
+    const PICKER_SCALE_MIN = 80;
+    const PICKER_SCALE_MAX = 200;
+    const PICKER_SCALE_DEFAULT = 100;
 
     public static function init(): void {
         add_action('graphql_register_types', [self::class, 'registerGraphQL']);
@@ -71,6 +74,7 @@ class MaltoseReactionPacks {
             name varchar(80) NOT NULL DEFAULT '',
             enabled tinyint(1) NOT NULL DEFAULT 1,
             sort_order int(11) NOT NULL DEFAULT 0,
+            picker_scale smallint(5) NOT NULL DEFAULT 100,
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY  (id),
@@ -146,7 +150,37 @@ class MaltoseReactionPacks {
             'name' => (string) $row['name'],
             'enabled' => (int) $row['enabled'] === 1,
             'sortOrder' => (int) $row['sort_order'],
+            'pickerScale' => self::normalizeStoredPickerScale($row['picker_scale'] ?? self::PICKER_SCALE_DEFAULT),
         ];
+    }
+
+    /** @param mixed $value */
+    private static function normalizeStoredPickerScale($value): int {
+        if (!is_numeric($value)) {
+            return self::PICKER_SCALE_DEFAULT;
+        }
+        $scale = (int) round((float) $value);
+        return max(self::PICKER_SCALE_MIN, min(self::PICKER_SCALE_MAX, $scale));
+    }
+
+    /** @param mixed $value */
+    private static function parsePickerScaleInput($value): int|WP_Error {
+        if (!is_numeric($value) || (float) $value !== (float) (int) $value) {
+            return new WP_Error(
+                'invalid_picker_scale',
+                '网格缩放需为 80–200 的整数（百分比）',
+                ['status' => 400]
+            );
+        }
+        $scale = (int) $value;
+        if ($scale < self::PICKER_SCALE_MIN || $scale > self::PICKER_SCALE_MAX) {
+            return new WP_Error(
+                'invalid_picker_scale',
+                '网格缩放需为 80–200 的整数（百分比）',
+                ['status' => 400]
+            );
+        }
+        return $scale;
     }
 
     public static function getPack(int $id): ?array {
@@ -355,15 +389,24 @@ class MaltoseReactionPacks {
         if ($name === '') {
             return new WP_Error('invalid_pack_name', '表情包名称不能为空', ['status' => 400]);
         }
+        $pickerScale = self::PICKER_SCALE_DEFAULT;
+        if (array_key_exists('pickerScale', $data)) {
+            $parsedScale = self::parsePickerScaleInput($data['pickerScale']);
+            if (is_wp_error($parsedScale)) {
+                return $parsedScale;
+            }
+            $pickerScale = $parsedScale;
+        }
         $now = self::now();
         $row = [
             'name' => $name,
             'enabled' => !array_key_exists('enabled', $data) || !empty($data['enabled']) ? 1 : 0,
             'sort_order' => isset($data['sortOrder']) ? (int) $data['sortOrder'] : 0,
+            'picker_scale' => $pickerScale,
             'created_at' => $now,
             'updated_at' => $now,
         ];
-        $ok = $wpdb->insert(self::packsTable(), $row, ['%s', '%d', '%d', '%s', '%s']);
+        $ok = $wpdb->insert(self::packsTable(), $row, ['%s', '%d', '%d', '%d', '%s', '%s']);
         if ($ok === false) {
             return new WP_Error('pack_write_failed', '表情包保存失败', ['status' => 500]);
         }
@@ -397,6 +440,14 @@ class MaltoseReactionPacks {
         }
         if (array_key_exists('sortOrder', $data)) {
             $fields['sort_order'] = (int) $data['sortOrder'];
+            $formats[] = '%d';
+        }
+        if (array_key_exists('pickerScale', $data)) {
+            $parsedScale = self::parsePickerScaleInput($data['pickerScale']);
+            if (is_wp_error($parsedScale)) {
+                return $parsedScale;
+            }
+            $fields['picker_scale'] = $parsedScale;
             $formats[] = '%d';
         }
         if ($fields) {
@@ -949,11 +1000,12 @@ class MaltoseReactionPacks {
         register_graphql_object_type('MaltoseReactionPack', [
             'description' => __('自定义反应表情包。', 'maltose'),
             'fields'      => [
-                'id'        => ['type' => 'Int'],
-                'name'      => ['type' => 'String'],
-                'enabled'   => ['type' => 'Boolean'],
-                'sortOrder' => ['type' => 'Int'],
-                'emojis'    => ['type' => ['list_of' => 'MaltoseReactionEmoji']],
+                'id'          => ['type' => 'Int'],
+                'name'        => ['type' => 'String'],
+                'enabled'     => ['type' => 'Boolean'],
+                'sortOrder'   => ['type' => 'Int'],
+                'pickerScale' => ['type' => 'Int'],
+                'emojis'      => ['type' => ['list_of' => 'MaltoseReactionEmoji']],
             ],
         ]);
 

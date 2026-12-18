@@ -1,7 +1,5 @@
-import {
-  COMMENT_NODE_FIELDS,
-  requestCommentGraphQL,
-} from "./comment-fetch";
+import { COMMENT_NODE_FIELDS } from "./comment-fetch";
+import { requestCommentGraphQL } from "@/api/web/comments";
 import type { FlatComment } from "@maltose/core/comment";
 
 /**

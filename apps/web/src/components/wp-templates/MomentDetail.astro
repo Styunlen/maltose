@@ -10,8 +10,13 @@ import {
   collectClientIds,
   normalizeEditorBlocks,
 } from "@maltose/blocks";
-import { getQuery, commentUiBundleQuery } from "@api/api";
+import {
+  getQuery,
+  commentUiBundleQuery,
+  getPublicReactionSummaries,
+} from "@/api/ssr";
 import { renderCommentMd } from "@lib/markdown";
+import { collectCommentReactionIds } from "@/lib/comment-reaction-ids";
 import { momentDisplayTitle } from "@/lib/moments";
 import { collectArticleMediaIds } from "@/lib/article-media-originals";
 import CommentSection from "../CommentSection";
@@ -50,6 +55,17 @@ const renderedComments = (node.comments?.nodes ?? []).map((c: any) => ({
     content: renderCommentMd(child.content || ""),
   })),
 }));
+
+const commentReactionIds = collectCommentReactionIds(renderedComments);
+const [initialReactionSummaries, initialCommentReactionSummaries] =
+  await Promise.all([
+    Number.isFinite(parsedDatabaseId) && parsedDatabaseId > 0
+      ? getPublicReactionSummaries("moment", [parsedDatabaseId])
+      : Promise.resolve({}),
+    commentReactionIds.length > 0
+      ? getPublicReactionSummaries("comment", commentReactionIds)
+      : Promise.resolve({}),
+  ]);
 
 const commentBundle = articleBundle
   ? {
@@ -170,6 +186,7 @@ const modifiedLabel =
           objectType="moment"
           objectId={parsedDatabaseId}
           size="sm"
+          initialSummary={initialReactionSummaries[parsedDatabaseId] ?? null}
         />
       </div>
     )}
@@ -201,6 +218,7 @@ const modifiedLabel =
     historyPublicDefault={historyPublicDefault}
     commentReplyCounts={replyCountMap}
     commentSubtreeCounts={subtreeCountMap}
+    initialReactionSummaries={initialCommentReactionSummaries}
   />
 
   <CommentSection
@@ -222,6 +240,7 @@ const modifiedLabel =
     groupMeta={commentGroupMeta}
     commentReplyCounts={replyCountMap}
     commentSubtreeCounts={subtreeCountMap}
+    initialReactionSummaries={initialCommentReactionSummaries}
   />
 </article>
 

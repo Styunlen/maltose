@@ -5,7 +5,7 @@ import { ClientRouter } from "astro:transitions";
 import SiteFooter from "../components/SiteFooter.astro";
 import MobileSplash from "../components/MobileSplash.astro";
 import LayoutShell from "./LayoutShell";
-import { getLayoutData } from "@api/api.ts";
+import { getLayoutData } from "@/api/ssr";
 import { getCustomizationPreview } from "@/lib/customization";
 import { logger } from "@/lib/logger";
 import { SITE_NAME } from "@/lib/site-meta";

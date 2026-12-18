@@ -1,7 +1,7 @@
 import { gql } from "@apollo/client/core";
 import { blockFragments } from "@maltose/blocks";
 import { SITE_NAME } from "@/lib/site-meta";
-import { client } from "@/api/api";
+import { client } from "@/api/ssr";
 import { COMMENT_NODE_FIELDS } from "@/components/comment/comment-fetch";
 
 /**

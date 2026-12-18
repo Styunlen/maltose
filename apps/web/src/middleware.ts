@@ -1,7 +1,7 @@
 import { defineMiddleware } from "astro/middleware";
 import { verifySessionToken, sessionToUser } from "@lib/auth/session";
 import { getProxyUrl } from "@lib/graphql-proxy";
-import { getLayoutData, warmCache } from "@api/api";
+import { getLayoutData, warmCache } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 import {
   buildServerTiming,

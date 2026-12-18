@@ -1,4 +1,4 @@
-import { isReactionKey } from "@/lib/reactions";
+import { isReactionKey } from "@/api/shared/reactions";
 
 export const RECENT_REACTIONS_KEY = "maltose:reaction-recent";
 export const RECENT_REACTIONS_EVENT = "maltose:reaction-recent-change";

@@ -1,5 +1,5 @@
 import { gql } from "@apollo/client/core";
-import { getQuery } from "@api/api";
+import { getQuery } from "@/api/ssr";
 
 export const MOMENT_AUTO_TITLE_PREFIX = "说说 · ";
 

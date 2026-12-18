@@ -1,7 +1,7 @@
 ---
 import MainLayout from "@/layouts/MainLayout.astro";
 import TermsIndex from "@/components/TermsIndex.astro";
-import { termsIndexQuery } from "@api/api";
+import { termsIndexQuery } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 
 export const prerender = false;

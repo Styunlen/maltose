@@ -5,6 +5,8 @@ import { commentDateValue, formatCommentTime } from "@maltose/core/time";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { CommentTooltipProvider } from "@/components/comment/CommentTooltipProvider";
+import { CommentReactionSummaryProvider } from "@/components/comment/comment-reaction-context";
+import type { ReactionSummary } from "@/api/shared/reactions";
 import GroupChatHeader from "@/components/comment/GroupChatHeader";
 import CommentComposerGate from "@/components/comment/CommentComposerGate";
 import { VirtualCommentList } from "@/components/comment/VirtualCommentList";
@@ -34,8 +36,12 @@ import {
   OLDER_COMMENTS_QUERY,
   mergeCommentLists,
   normalizeCommentNodes,
-  requestCommentGraphQL,
 } from "@/components/comment/comment-fetch";
+import {
+  deleteComment,
+  rebindComment,
+  requestCommentGraphQL,
+} from "@/api/web/comments";
 import { loadCommentSubtree } from "@/components/comment/comment-subtree";
 import {
   hydratePageComments,
@@ -111,6 +117,8 @@ interface Props {
   commentReplyCounts?: Map<number, number> | null;
   /** Descendant counts (subtree) keyed by comment id. */
   commentSubtreeCounts?: Map<number, number> | null;
+  /** Public SSR reaction summaries for initially rendered comments. */
+  initialReactionSummaries?: Record<number, ReactionSummary> | null;
 }
 
 /* ─── Main Component ─── */
@@ -132,6 +140,7 @@ export default function CommentSection({
   groupMeta,
   commentReplyCounts,
   commentSubtreeCounts,
+  initialReactionSummaries,
 }: Props) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
   // The virtualizer must mount with a real scroll element: TanStack only reads
@@ -318,16 +327,11 @@ export default function CommentSection({
         .trim()
         .slice(0, 80);
       e.preventDefault();
-      fetch("/api/comments/rebind", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          commentDatabaseId: rebinding.databaseId,
-          clientId,
-          snippet,
-        }),
+      void rebindComment({
+        commentDatabaseId: rebinding.databaseId,
+        clientId,
+        snippet,
       })
-        .then((r) => r.json())
         .then((d) => {
           if (d.success) {
             setRebinding(null);
@@ -1538,6 +1542,7 @@ export default function CommentSection({
     ) : null;
 
   return (
+    <CommentReactionSummaryProvider value={initialReactionSummaries ?? null}>
     <CommentTooltipProvider>
       <ErrorBoundary>
         <CommentUiProvider value={uiValue}>
@@ -1829,24 +1834,24 @@ export default function CommentSection({
             cancelLabel="取消"
             onConfirm={async () => {
               if (!deleteTarget) return;
-              const res = await fetch("/api/comments/delete", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ commentId: deleteTarget }),
-              });
-              if (res.ok) {
+              try {
+                await deleteComment(deleteTarget);
                 setLocalComments((prev) =>
                   prev.filter((cc: any) => cc.id !== deleteTarget),
                 );
                 setLiveCount((c) => Math.max(0, c - 1));
                 window.dispatchEvent(new CustomEvent("maltose:comment-posted"));
+              } catch (err) {
+                console.error("Comment delete failed:", err);
+              } finally {
+                setDeleteTarget(null);
               }
-              setDeleteTarget(null);
             }}
           />
         </section>
         </CommentUiProvider>
       </ErrorBoundary>
     </CommentTooltipProvider>
+    </CommentReactionSummaryProvider>
   );
 }

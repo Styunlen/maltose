@@ -3,7 +3,7 @@ export const prerender = false;
 import { gql } from "@apollo/client";
 import MainLayout from "@/layouts/MainLayout.astro";
 import PostCard from "@/components/PostCard.astro";
-import { client } from "@api/api";
+import { client } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 
 const { year, month } = Astro.params;

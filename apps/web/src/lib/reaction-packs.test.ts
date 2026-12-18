@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { customEmojiLookup, resolveReactionVisual } from "./reaction-packs";
+import {
+  customEmojiLookup,
+  normalizePickerScale,
+  packEmojiScaleLookup,
+  PICKER_SCALE_DEFAULT,
+  PICKER_SCALE_MAX,
+  PICKER_SCALE_MIN,
+  resolveReactionVisual,
+} from "./reaction-packs";
 import { normalizeReactionKeys } from "./reaction-history";
 import { normalizeFavoriteKeys } from "./reaction-favorites";
-import type { ReactionEmojiPack } from "./reactions";
+import type { ReactionEmojiPack } from "@/api/shared/reactions";
 
 const packs: ReactionEmojiPack[] = [
   {
@@ -60,6 +68,37 @@ describe("reaction packs visual helpers", () => {
       name: "自定义表情",
       url: "",
     });
+  });
+
+  it("normalizes per-pack picker scales and builds the scale lookup", () => {
+    expect(PICKER_SCALE_DEFAULT).toBe(100);
+    expect(normalizePickerScale(undefined)).toBe(100);
+    expect(normalizePickerScale(null)).toBe(100);
+    expect(normalizePickerScale("bad")).toBe(100);
+    expect(normalizePickerScale(120)).toBe(120);
+    expect(normalizePickerScale("140")).toBe(140);
+    expect(normalizePickerScale(128.6)).toBe(129);
+    expect(normalizePickerScale(PICKER_SCALE_MIN - 1)).toBe(80);
+    expect(normalizePickerScale(PICKER_SCALE_MAX + 10)).toBe(200);
+    const lookup = packEmojiScaleLookup([
+      { ...packs[0], pickerScale: 150 },
+      {
+        id: 2,
+        name: "摸鱼",
+        sortOrder: 1,
+        pickerScale: 999,
+        emojis: [
+          {
+            ...packs[0].emojis[0],
+            id: 11,
+            key: "custom:fish",
+            emojiKey: "fish",
+          },
+        ],
+      },
+    ]);
+    expect(lookup.get("custom:cat_ok")).toBe(1.5);
+    expect(lookup.get("custom:fish")).toBe(2);
   });
 
   it("normalizes recent/favorite lists", () => {

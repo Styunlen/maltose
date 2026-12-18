@@ -2127,6 +2127,7 @@ html.lenis.lenis-smooth iframe {
   padding: 2px 2px 4px;
 }
 .reaction-picker-tab {
+  position: relative;
   flex: 1;
   height: 1.85rem;
   border: 1px solid transparent;
@@ -2146,6 +2147,54 @@ html.lenis.lenis-smooth iframe {
   border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
   background: color-mix(in oklch, var(--primary) 10%, transparent);
 }
+.reaction-picker-tab-dot {
+  position: absolute;
+  top: 0.32rem;
+  right: 0.42rem;
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--primary);
+  pointer-events: none;
+}
+.reaction-picker-packs {
+  display: flex;
+  gap: 2px;
+  flex: 0 0 auto;
+  padding: 0 0 0.3rem;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.reaction-picker-packs::-webkit-scrollbar {
+  display: none;
+}
+.reaction-picker-packs .reaction-picker-pack {
+  flex: 0 0 auto;
+  max-width: 9rem;
+  padding: 0 0.65rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.reaction-picker-pack-pane {
+  display: flex;
+  flex-direction: column;
+  height: 320px;
+  min-height: 0;
+  padding: 0.25rem 0.35rem 0.45rem;
+}
+.reaction-picker-pack-pane > .reaction-picker-grid-pane {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  padding: 0;
+}
+.reaction-picker-pack-pane > .reaction-picker-empty {
+  flex: 1;
+  gap: 0.35rem;
+}
 .reaction-picker-note {
   display: flex;
   align-items: center;
@@ -2161,6 +2210,7 @@ html.lenis.lenis-smooth iframe {
   cursor: pointer;
 }
 .reaction-picker-grid-pane {
+  height: 320px;
   max-height: 320px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -2176,7 +2226,10 @@ html.lenis.lenis-smooth iframe {
 }
 .reaction-pick-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(2.15rem, 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(calc(2.15rem * var(--reaction-pick-grid-scale, 1)), 1fr)
+  );
   gap: 0.25rem;
 }
 .reaction-pick-item-wrap {
@@ -2203,8 +2256,8 @@ html.lenis.lenis-smooth iframe {
   line-height: 1;
 }
 .reaction-pick-item .reaction-emoji-img {
-  width: 1.45rem;
-  height: 1.45rem;
+  width: calc(1.45rem * var(--reaction-pick-item-scale, 1));
+  height: calc(1.45rem * var(--reaction-pick-item-scale, 1));
 }
 .reaction-pick-star,
 .reaction-emoji-star {
@@ -2255,4 +2308,26 @@ html.lenis.lenis-smooth iframe {
   .reaction-emoji-star {
     opacity: 0.85;
   }
+}
+
+/* ─── Scroll performance: fixed chrome backdrop-filter downgrade ─────── */
+/* Fixed translucent chrome re-blurs the moving page every frame while
+ * scrolling. Disable backdrop-filter only while the shared scroll activity
+ * flag is set; restore immediately on idle. */
+html[data-maltose-scrolling="true"] :is(
+  .fixed[class*="backdrop-blur"],
+  .chat-date-pill,
+  #comments-section .comments-composer-dock.is-docked,
+  #comments-section .comments-composer-dock__bar,
+  #comments-section .comments-composer-fab,
+  .mobile-return-toc,
+  [data-reading-tools],
+  .rt-pill,
+  .rt-return,
+  .rt-panel,
+  .reading-progress--mobile
+) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transition: none !important;
 }

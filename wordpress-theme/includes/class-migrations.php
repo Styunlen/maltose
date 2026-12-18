@@ -70,6 +70,14 @@ class MaltoseMigrations {
         ]);
 
         self::register([
+            'id'          => 'reaction-packs',
+            'version'     => 2,
+            'label'       => '表情包选择器网格缩放字段',
+            'description' => '为 maltose_reaction_packs 添加 picker_scale 列（80–200 百分比，默认 100），用于按表情包缩放选择器网格中的自定义表情大小。',
+            'callback'    => static fn() => MaltoseReactionPacks::install(),
+        ]);
+
+        self::register([
             'id'          => 'moments',
             'version'     => 1,
             'label'       => '旧说说归并为 moment CPT',

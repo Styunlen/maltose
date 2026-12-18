@@ -897,7 +897,9 @@ class MaltoseRestController {
         ));
     }
 
-    public static function testCommentsCleanup(): WP_REST_Response {
-        return rest_ensure_response(MaltoseTestData::cleanup());
+    public static function testCommentsCleanup(WP_REST_Request $request): WP_REST_Response {
+        $body = $request->get_json_params();
+        $deletePage = is_array($body) && !empty($body['deletePage']);
+        return rest_ensure_response(MaltoseTestData::cleanup($deletePage));
     }
 }

@@ -29,7 +29,7 @@ class MaltoseAdminApp {
             'manage_options',
             self::MENU_SLUG,
             [self::class, 'renderAdminPage'],
-            'dashicons-megaphone',
+            'dashicons-art',
             21
         );
     }

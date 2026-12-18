@@ -1,10 +1,12 @@
 import {
   fetchReactionSummaries,
   toggleReactionRequest,
-  type ReactionCount,
-  type ReactionObjectType,
-  type ReactionSummary,
-} from "@/lib/reactions";
+} from "@/api/web/reactions";
+import type {
+  ReactionCount,
+  ReactionObjectType,
+  ReactionSummary,
+} from "@/api/shared/reactions";
 
 export interface ReactionEntry {
   summary: ReactionSummary | null;
@@ -39,6 +41,25 @@ export function getReactionEntry(
   id: number,
 ): ReactionEntry {
   return entries.get(keyOf(type, id)) ?? EMPTY_ENTRY;
+}
+
+/**
+ * Seed a public SSR summary before the viewer-specific fetch resolves.
+ * It is NOT marked fresh: ensureReactionSummary() still fetches once with the
+ * visitor's cookies to fill `reacted` / latest counts while the SSR pills stay
+ * visible. An existing live entry is never overwritten.
+ */
+export function hydrateReactionSummary(
+  type: ReactionObjectType,
+  id: number,
+  summary: ReactionSummary,
+): void {
+  if (id <= 0 || !summary) return;
+  const key = keyOf(type, id);
+  if (entries.get(key)?.summary) return;
+  entries.set(key, { summary, loading: false });
+  loadedAt.delete(key);
+  notify(key);
 }
 
 export function subscribeReaction(
@@ -219,7 +240,7 @@ export function applyReactionEvent(data: {
   reactions?: Array<{
     key?: string;
     count?: number;
-    customEmoji?: import("@/lib/reactions").CustomEmojiMeta | null;
+    customEmoji?: import("@/api/shared/reactions").CustomEmojiMeta | null;
   }>;
 }): void {
   const type = data?.objectType;

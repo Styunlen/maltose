@@ -81,17 +81,22 @@ function PackCard({
 }) {
   const [name, setName] = React.useState(pack.name);
   const [sort, setSort] = React.useState(String(pack.sortOrder));
+  const [pickerScale, setPickerScale] = React.useState(
+    String(pack.pickerScale ?? 100),
+  );
   const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
     setName(pack.name);
     setSort(String(pack.sortOrder));
-  }, [pack.name, pack.sortOrder]);
+    setPickerScale(String(pack.pickerScale ?? 100));
+  }, [pack.name, pack.sortOrder, pack.pickerScale]);
 
   const savePack = async (payload: {
     name?: string;
     enabled?: boolean;
     sortOrder?: number;
+    pickerScale?: number;
   }) => {
     setBusy(true);
     try {
@@ -101,9 +106,22 @@ function PackCard({
       toast.error(error instanceof Error ? error.message : "保存失败");
       setName(pack.name);
       setSort(String(pack.sortOrder));
+      setPickerScale(String(pack.pickerScale ?? 100));
     } finally {
       setBusy(false);
     }
+  };
+
+  const commitPickerScale = () => {
+    const raw = Number(pickerScale);
+    if (!Number.isFinite(raw)) {
+      setPickerScale(String(pack.pickerScale ?? 100));
+      return;
+    }
+    const value = Math.min(200, Math.max(80, Math.round(raw)));
+    setPickerScale(String(value));
+    if (value === (pack.pickerScale ?? 100)) return;
+    void savePack({ pickerScale: value });
   };
 
   const commitName = () => {
@@ -182,6 +200,30 @@ function PackCard({
             className="w-20"
             aria-label="表情包排序"
           />
+        </label>
+        <label
+          className="flex items-center gap-2 text-xs text-muted-foreground"
+          title="仅影响表情选择器网格，不影响 reaction 胶囊；范围 80–200%"
+        >
+          网格缩放
+          <TextInput
+            type="number"
+            min={80}
+            max={200}
+            step={5}
+            value={pickerScale}
+            onChange={(event) => setPickerScale(event.target.value)}
+            onBlur={commitPickerScale}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.currentTarget.blur();
+              }
+            }}
+            disabled={busy}
+            className="w-20"
+            aria-label="表情包网格缩放百分比"
+          />
+          <span>%</span>
         </label>
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           启用
@@ -393,7 +435,7 @@ export function ReactionPacksPage() {
     <>
       <PageHeader
         title="互动表情"
-        description="管理自定义 reaction 表情包：前台按表情包分组展示，支持后台增删改、启停与排序。"
+        description="管理自定义 reaction 表情包：前台按表情包分组展示，支持后台增删改、启停与排序。每个表情包可单独设置选择器网格缩放（80–200%），不影响 reaction 胶囊。"
         actions={
           <Button onClick={() => setCreatingPack(true)} disabled={creatingPack}>
             <Plus className="size-4" />

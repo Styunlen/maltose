@@ -14,6 +14,7 @@ import {
 } from "@/lib/notification-state";
 import type { NotificationItem } from "@/lib/notifications";
 import { notificationActionLabel } from "@/lib/notification-copy";
+import { fetchNotifications, markNotifications } from "@/api/web/notifications";
 
 function timeLabel(value: string): string {
   const date = new Date(
@@ -45,18 +46,13 @@ export default function NotificationBell() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/notifications?first=5", {
-        cache: "no-store",
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data?.error || "读取通知失败");
-        return;
-      }
+      const data = await fetchNotifications({ first: 5 });
       setItems(Array.isArray(data?.nodes) ? data.nodes : []);
       setUnreadCount(Number(data?.unreadCount || 0));
-    } catch {
-      setError("网络异常，请稍后重试");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message ? err.message : "读取通知失败",
+      );
     } finally {
       setLoading(false);
     }
@@ -79,11 +75,7 @@ export default function NotificationBell() {
   const markRead = async (ids: number[], read = true) => {
     if (!ids.length) return;
     try {
-      await fetch("/api/notifications/mark", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids, read }),
-      });
+      await markNotifications({ ids, read });
       void refreshUnreadCount();
     } catch {
       // ignore; the next refresh reconciles
@@ -105,11 +97,7 @@ export default function NotificationBell() {
 
   const markAll = async () => {
     try {
-      await fetch("/api/notifications/mark", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ all: true }),
-      });
+      await markNotifications({ all: true });
     } catch {
       // ignore; reconcile below
     }

@@ -10,6 +10,10 @@ import {
   SCROLL_FPS_EVENT,
   type ReadingScrollFps,
 } from "../lib/reading-scroll-fps";
+import {
+  initScrollActivity,
+  markScrollActivity,
+} from "../lib/scroll-activity";
 
 let instance: Lenis | null = null;
 let motionPreference: MediaQueryList | null = null;
@@ -89,7 +93,10 @@ function frame(time: number): void {
     return;
   }
   lastFrameTime = time;
-  if (isLenisAnimating(lenis)) attachPointerTracking();
+  if (isLenisAnimating(lenis)) {
+    markScrollActivity();
+    attachPointerTracking();
+  }
   // Native scroll chaining (e.g. wheel over an iframe at its scroll edge) can
   // move the window outside Lenis while a smooth animation is still running.
   // Lenis ignores native scroll events in the "smooth" state and its next raf
@@ -115,8 +122,12 @@ function frame(time: number): void {
   if (lenis.time > 0 && time - lenis.time > 100) lenis.time = time - 16.7;
   lenis.raf(time);
   const moving = isLenisAnimating(lenis);
-  if (moving) attachPointerTracking();
-  else detachPointerTracking();
+  if (moving) {
+    markScrollActivity();
+    attachPointerTracking();
+  } else {
+    detachPointerTracking();
+  }
   rafId = moving ? window.requestAnimationFrame(frame) : 0;
 }
 
@@ -291,6 +302,7 @@ function destroyInstance(): void {
  */
 export function initSmoothScroll(): void {
   if (motionPreference) return;
+  initScrollActivity();
   applyScrollFrameRate(readReadingScrollFps());
   window.addEventListener(SCROLL_FPS_EVENT, onScrollFpsChange);
   motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");

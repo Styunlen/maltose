@@ -1,6 +1,8 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { CommentReactionSummaryProvider } from "@/components/comment/comment-reaction-context";
+import type { ReactionSummary } from "@/api/shared/reactions";
 import { commentDateValue } from "@maltose/core/time";
 import {
   useCommentEditing,
@@ -22,8 +24,12 @@ import {
   COMMENT_CHILDREN_QUERY,
   mergeCommentLists,
   normalizeCommentNodes,
-  requestCommentGraphQL,
 } from "@/components/comment/comment-fetch";
+import {
+  deleteComment,
+  rebindComment,
+  requestCommentGraphQL,
+} from "@/api/web/comments";
 import { loadCommentSubtree } from "@/components/comment/comment-subtree";
 import {
   hydratePageComments,
@@ -77,6 +83,8 @@ interface ParagraphCommentsProps {
   siteOwnerUserIds?: number[];
   blockClientIds?: string[];
   historyPublicDefault?: boolean;
+  /** Public SSR reaction summaries for initially rendered comments. */
+  initialReactionSummaries?: Record<number, ReactionSummary> | null;
 }
 
 /**
@@ -101,6 +109,7 @@ export default function ParagraphComments({
   siteOwnerUserIds,
   blockClientIds = [],
   historyPublicDefault = false,
+  initialReactionSummaries,
 }: ParagraphCommentsProps) {
   const [activeBlockId, setActiveBlockId] = React.useState<string | null>(null);
   const [comments, setComments] = React.useState<any[]>(initialComments);
@@ -434,16 +443,11 @@ export default function ParagraphComments({
         .trim()
         .slice(0, 80);
       e.preventDefault();
-      fetch("/api/comments/rebind", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          commentDatabaseId: rebinding.databaseId,
-          clientId,
-          snippet,
-        }),
+      void rebindComment({
+        commentDatabaseId: rebinding.databaseId,
+        clientId,
+        snippet,
       })
-        .then((r) => r.json())
         .then((d) => {
           if (d.success) {
             setRebinding(null);
@@ -576,18 +580,14 @@ export default function ParagraphComments({
         }
       }
     }`;
-    fetch("/api/graphql-proxy", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query,
-        variables: { uri: postUri, clientId: activeBlockId },
-      }),
-    })
-      .then((r) => r.json())
+    requestCommentGraphQL(
+      query,
+      { uri: postUri, clientId: activeBlockId },
+      { silent: true },
+    )
       .then((d) => {
         if (cancelled) return;
-        const connection = d?.data?.nodeByUri;
+        const connection = d?.nodeByUri;
         const nodes = connection?.comments?.nodes;
         if (!Array.isArray(nodes)) {
           setRemoteBlockComments(null);
@@ -845,6 +845,7 @@ export default function ParagraphComments({
   }, [scope, editingId, cancelRebind]);
 
   return (
+    <CommentReactionSummaryProvider value={initialReactionSummaries ?? null}>
     <CommentTooltipProvider>
       <div data-paragraph-comments-root>
         {activeBlockId && (
@@ -941,22 +942,22 @@ export default function ParagraphComments({
           cancelLabel="取消"
           onConfirm={async () => {
             if (!deleteTarget) return;
-            const res = await fetch("/api/comments/delete", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ commentId: deleteTarget }),
-            });
-            if (res.ok) {
+            try {
+              await deleteComment(deleteTarget);
               setComments((prev) =>
                 prev.filter((c: any) => c.id !== deleteTarget),
               );
               window.dispatchEvent(new CustomEvent("maltose:comment-posted"));
+            } catch (err) {
+              console.error("Comment delete failed:", err);
+            } finally {
+              setDeleteTarget(null);
             }
-            setDeleteTarget(null);
           }}
         />
       </div>
     </CommentTooltipProvider>
+    </CommentReactionSummaryProvider>
   );
 }
 

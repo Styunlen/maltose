@@ -4,6 +4,7 @@ import * as React from "react";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import type { MarkdownEditorHandle } from "@/components/MarkdownEditor";
 import type { FlatComment } from "@maltose/core/comment";
+import { fetchCommentRaw, updateComment } from "@/api/web/comments";
 
 /* ─── Inline Edit Box ─── */
 // Renders in place below the comment's collapsed bubble. Fetches the raw
@@ -39,15 +40,10 @@ export function InlineEditBox({
 
   React.useEffect(() => {
     let cancelled = false;
-    fetch("/api/comments/raw", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ commentDatabaseId: comment.databaseId }),
-    })
-      .then((r) => r.json())
+    fetchCommentRaw(comment.databaseId)
       .then((data) => {
         if (cancelled) return;
-        fillRaw(data.content || comment.rawContent || "");
+        fillRaw(data?.content || comment.rawContent || "");
       })
       .catch(() => {
         if (cancelled) return;
@@ -74,19 +70,10 @@ export function InlineEditBox({
     if (!md || saving) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/comments/update", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ commentId: comment.id, content: md }),
-      });
-      if (res.ok) {
-        onSave(md);
-      } else {
-        const d = await res.json();
-        setError(d?.error || "保存失败");
-      }
-    } catch {
-      setError("保存失败，请重试");
+      await updateComment(comment.id, md);
+      onSave(md);
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "保存失败");
     } finally {
       setSaving(false);
     }

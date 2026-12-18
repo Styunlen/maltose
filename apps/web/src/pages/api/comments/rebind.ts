@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { getProxyUrl } from "@lib/graphql-proxy";
-import { __internalLruCache } from "@api/api";
+import { __internalLruCache } from "@/api/ssr";
 import jwt from "jsonwebtoken";
 import { logger } from "@/lib/logger";
 

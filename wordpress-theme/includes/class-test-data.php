@@ -327,7 +327,8 @@ class MaltoseTestData {
     }
 
     /**
-     * 幂等清理：批量删除所有带 `maltose_pagination_test` 标记的评论与测试页。
+     * 幂等清理：批量删除所有带 `maltose_pagination_test` 标记的评论；
+     * 默认保留测试页，仅当 `$deletePage` 为 true 时同步删除测试页。
      *
      * 走批量 SQL 而不是逐条 wp_delete_comment：629+ 条评论时逐条删除会触发
      * 大量 hook/缓存更新，容易超过网关超时。代价是绕过删除 hook，所以这里
@@ -335,7 +336,7 @@ class MaltoseTestData {
      *
      * 返回 ['comments' => int, 'page' => bool]。
      */
-    public static function cleanup(): array {
+    public static function cleanup(bool $deletePage = false): array {
         global $wpdb;
 
         $rows = $wpdb->get_results($wpdb->prepare(
@@ -383,9 +384,11 @@ class MaltoseTestData {
         }
 
         $pageDeleted = false;
-        $page = get_page_by_path(sanitize_title_for_query(self::PAGE_SLUG), OBJECT, 'page');
-        if ($page && self::isTestPage((int) $page->ID)) {
-            $pageDeleted = (bool) wp_delete_post((int) $page->ID, true);
+        if ($deletePage) {
+            $page = get_page_by_path(sanitize_title_for_query(self::PAGE_SLUG), OBJECT, 'page');
+            if ($page && self::isTestPage((int) $page->ID)) {
+                $pageDeleted = (bool) wp_delete_post((int) $page->ID, true);
+            }
         }
 
         return ['comments' => $deletedComments, 'page' => $pageDeleted];

@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { BackgroundBeams } from "@/components/ui/background-beams";
 import { DottedGlowBackground } from "@/components/ui/dotted-glow-background";
+import {
+  isScrollActivityActive,
+  subscribeScrollActivity,
+} from "@/lib/scroll-activity";
 
 // Ambient hero effects only need to run for a moment: play for this long after
 // the hero becomes active, then park on a static frame so an idle homepage does
@@ -25,7 +29,15 @@ export default function HeroAceternityEffects() {
   const [isVisible, setIsVisible] = useState(true);
   // `active` drives playback; when false the effects keep their last frame.
   const [active, setActive] = useState(true);
+  // Park canvas/SVG loops while the page is actively scrolling.
+  const [scrollPaused, setScrollPaused] = useState(false);
   const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const sync = () => setScrollPaused(isScrollActivityActive());
+    sync();
+    return subscribeScrollActivity((scrolling) => setScrollPaused(scrolling));
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -123,9 +135,12 @@ export default function HeroAceternityEffects() {
         speedMin={0.25}
         speedMax={0.75}
         speedScale={0.65}
-        paused={!active}
+        paused={!active || scrollPaused}
       />
-      <BackgroundBeams className="hero-background-beams" paused={!active} />
+      <BackgroundBeams
+        className="hero-background-beams"
+        paused={!active || scrollPaused}
+      />
     </div>
   );
 }

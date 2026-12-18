@@ -13,6 +13,13 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
+import { BrowserClientError } from "@/api/web/client";
+import {
+  fetchNotificationPreferences,
+  fetchNotificationSettings,
+  saveNotificationPreferences,
+  saveNotificationSubscription,
+} from "@/api/web/notifications";
 import type {
   NotificationPreferences,
   NotificationSubscription,
@@ -68,18 +75,17 @@ export default function NotificationSettings() {
 
   React.useEffect(() => {
     let cancelled = false;
-    fetch("/api/notifications/settings", { cache: "no-store" })
-      .then(async (res) => {
-        const data = await res.json();
+    fetchNotificationSettings()
+      .then((data) => {
         if (cancelled) return;
-        if (!res.ok) {
-          setError(data?.error || "读取订阅失败");
-          return;
-        }
         setItems(Array.isArray(data?.subscriptions) ? data.subscriptions : []);
       })
-      .catch(() => {
-        if (!cancelled) setError("网络异常，请稍后重试");
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error && err.message ? err.message : "读取订阅失败",
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -91,18 +97,19 @@ export default function NotificationSettings() {
 
   React.useEffect(() => {
     let cancelled = false;
-    fetch("/api/notifications/preferences", { cache: "no-store" })
-      .then(async (res) => {
-        const data = await res.json();
+    fetchNotificationPreferences()
+      .then((data) => {
         if (cancelled) return;
-        if (!res.ok) {
-          setPrefsError(data?.error || "读取互动通知偏好失败");
-          return;
-        }
         if (data?.preferences) setPrefs(data.preferences);
       })
-      .catch(() => {
-        if (!cancelled) setPrefsError("网络异常，请稍后重试");
+      .catch((err) => {
+        if (!cancelled) {
+          setPrefsError(
+            err instanceof Error && err.message
+              ? err.message
+              : "读取互动通知偏好失败",
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setPrefsLoading(false);
@@ -121,20 +128,17 @@ export default function NotificationSettings() {
     const previous = prefs;
     setPrefs((current) => ({ ...current, [field]: value }));
     try {
-      const res = await fetch("/api/notifications/preferences", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ [field]: value }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.preferences) {
+      const data = await saveNotificationPreferences({ [field]: value });
+      if (!data?.preferences) {
         throw new Error(data?.error || "保存失败");
       }
       setPrefs(data.preferences);
       toast.success("互动通知设置已保存");
     } catch (err) {
       setPrefs(previous);
-      toast.error("保存失败", err instanceof Error ? err.message : undefined);
+      if (!(err instanceof BrowserClientError)) {
+        toast.error("保存失败", err instanceof Error ? err.message : undefined);
+      }
     } finally {
       setSavingPref(null);
     }
@@ -152,18 +156,16 @@ export default function NotificationSettings() {
       ),
     );
     try {
-      const res = await fetch("/api/notifications/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ postId: item.postId, ...fields }),
+      const data = await saveNotificationSubscription({
+        postId: item.postId,
+        ...fields,
       });
-      const data = await res.json();
-      if (!res.ok || !data?.subscription) {
+      if (!data?.subscription) {
         throw new Error(data?.error || "保存失败");
       }
       setItems((list) =>
         list.map((entry) =>
-          entry.postId === item.postId ? data.subscription : entry,
+          entry.postId === item.postId ? data.subscription! : entry,
         ),
       );
       toast.success("邮件通知设置已保存");
@@ -171,7 +173,9 @@ export default function NotificationSettings() {
       setItems((list) =>
         list.map((entry) => (entry.postId === item.postId ? previous : entry)),
       );
-      toast.error("保存失败", err instanceof Error ? err.message : undefined);
+      if (!(err instanceof BrowserClientError)) {
+        toast.error("保存失败", err instanceof Error ? err.message : undefined);
+      }
     } finally {
       setSaving(null);
     }

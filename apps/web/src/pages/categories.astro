@@ -4,7 +4,7 @@ import TermsIndex from "@/components/TermsIndex.astro";
 import CategoryTree, {
   type CategoryNode,
 } from "@/components/CategoryTree";
-import { termsIndexQuery } from "@api/api";
+import { termsIndexQuery } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 
 export const prerender = false;

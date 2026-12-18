@@ -17,7 +17,7 @@ import {
   commentGeoStatsQuery,
   getStatsContents,
   countContentWords,
-} from "@api/api";
+} from "@/api/ssr";
 import { logger } from "@/lib/logger";
 
 Astro.response.headers.set("Cache-Control", "max-age=600");

@@ -1,4 +1,4 @@
-import { getNodeByURI } from "@api/api";
+import { getNodeByURI } from "@/api/ssr";
 import { getArticleBundle, layoutDataFromBundle } from "@/lib/article-bundle";
 import { logger } from "@/lib/logger";
 import { getDocumentSlots } from "@/lib/document-slots";

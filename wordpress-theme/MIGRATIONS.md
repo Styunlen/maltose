@@ -21,6 +21,14 @@
 | id@version | 日期 | 说明 | 回滚 / 验证 |
 |---|---|---|---|
 | `block-client-ids@1` | 2026-11-25 | 为历史文章（post + page）每个块补写持久化 clientId（UUID），已有 clientId 跳过。ADR-0036 P3。 | 幂等：重复执行 updated=0。无数据回滚（仅补写 clientId 属性，不改块结构）；如需回滚可从备份恢复 post_content。验证：后台执行后 `updated` 计数，段落评论锚定稳定。 |
+| `comment-notifications@1` | 2026-12-14 | 创建 `maltose_comment_subscriptions` / `maltose_notifications` 两张表（订阅、站内消息、邮件队列、回收站、去重键）。 | 幂等：`dbDelta` + 已存在表升级；不删业务数据。验证：两张表存在、通知 schema 版本正确。 |
+| `interactions@1` | 2026-12-19 | 1.4.0 合并迁移：通知表 `dedup_key` / `in_site`、`maltose_reactions`、自定义表情包表与 `picker_scale`（并归一旧 custom key）、旧 `shuoshuo` → `moment`（含重写规则）、Argon 历史 upvotes 导入。替代开发期 `comment-notifications@2/@3`、`reaction-packs@1/@2`、`moments@1`、`reactions@1`、`argon-upvotes@1`。 | 幂等：单回调依次调用各 installer/migrate，保留原 Argon meta；从 v1.3.1 线上数据状态可直接一次升级。验证：后台只显示该一条本次发布迁移；重复执行 `already=true`；旧开发期 applied key 需从 `maltose_migrations_applied` 清理。 |
+
+## 1.4.0 迁移口径
+
+- 线上默认按上一发布版本（v1.3.1）数据状态升级；开发期间拆分的中间迁移不再作为正式升级步骤。
+- 仅保留基线 `block-client-ids@1`、`comment-notifications@1` 及本次合并迁移 `interactions@1`。
+- 发布时若生产已提前执行过开发期迁移，`interactions@1` 仍幂等可执行；随后将 `maltose_migrations_applied` 规范化为「基线已有记录 + `interactions@1`」并移除开发期 key。
 
 ## 本次（群聊评论区）说明
 

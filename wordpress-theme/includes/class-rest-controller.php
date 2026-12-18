@@ -55,6 +55,31 @@ class MaltoseRestController {
             'permission_callback' => [self::class, 'canManage'],
             'callback'            => [self::class, 'updateSettings'],
         ]);
+        register_rest_route(self::NAMESPACE, '/customization', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'getCustomization'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/customization', [
+            'methods'             => WP_REST_Server::EDITABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'updateCustomization'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/customization/preview', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'saveCustomizationPreview'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/customization/preview', [
+            'methods'             => WP_REST_Server::DELETABLE,
+            'permission_callback' => [self::class, 'canManage'],
+            'callback'            => [self::class, 'deleteCustomizationPreview'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/customization-preview', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => '__return_true',
+            'callback'            => [self::class, 'getCustomizationPreview'],
+        ]);
         register_rest_route(self::NAMESPACE, '/announcements', [
             'methods'             => WP_REST_Server::READABLE,
             'permission_callback' => [self::class, 'canManage'],
@@ -352,6 +377,64 @@ class MaltoseRestController {
         }
 
         return self::getSettings();
+    }
+
+    // ── Theme customization (Head / Footer / Left sidebar) ───────────────
+
+    public static function getCustomization(): WP_REST_Response {
+        return rest_ensure_response(MaltoseCustomization::adminPayload());
+    }
+
+    public static function updateCustomization(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $body = $request->get_json_params();
+        if (!is_array($body)) {
+            return new WP_Error('invalid_body', '请求体必须是 JSON 对象', ['status' => 400]);
+        }
+        $result = MaltoseCustomization::updateAdminOptions($body);
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return rest_ensure_response($result);
+    }
+
+    public static function saveCustomizationPreview(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $body = $request->get_json_params();
+        if (!is_array($body)) {
+            return new WP_Error('invalid_body', '请求体必须是 JSON 对象', ['status' => 400]);
+        }
+        $token = is_string($body['token'] ?? null) ? $body['token'] : '';
+        $values = isset($body['values']) && is_array($body['values']) ? $body['values'] : [];
+        $payload = MaltoseCustomization::savePreviewDraft($token, $values);
+        if ($payload === null) {
+            return new WP_Error('invalid_preview_token', '预览 token 无效。', ['status' => 400]);
+        }
+        return rest_ensure_response(['ok' => true, 'payload' => $payload]);
+    }
+
+    public static function deleteCustomizationPreview(WP_REST_Request $request): WP_REST_Response {
+        $body = $request->get_json_params();
+        $token = is_array($body) && is_string($body['token'] ?? null) ? $body['token'] : '';
+        if ($token === '') {
+            $queryToken = $request->get_param('token');
+            $token = is_string($queryToken) ? $queryToken : '';
+        }
+        MaltoseCustomization::deletePreviewDraft($token);
+        return rest_ensure_response(['ok' => true]);
+    }
+
+    public static function getCustomizationPreview(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        if (!MaltoseCustomization::verifySignedRequest()) {
+            return new WP_Error('forbidden', '签名校验失败。', ['status' => 403]);
+        }
+        $rawToken = $request->get_param('token');
+        $payload = MaltoseCustomization::getPreviewDraft(is_string($rawToken) ? $rawToken : '');
+        if ($payload === null) {
+            return new WP_Error('preview_not_found', '预览草稿不存在或已过期。', ['status' => 404]);
+        }
+        $response = rest_ensure_response($payload);
+        $response->header('Cache-Control', 'private, no-store');
+        $response->header('X-Robots-Tag', 'noindex');
+        return $response;
     }
 
     // ── Announcements (CPT maltose_announcement) ─────────────────────────

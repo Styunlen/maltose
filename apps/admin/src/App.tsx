@@ -8,6 +8,7 @@ import {
   MonitorCog,
   MoonStar,
   Orbit,
+  Palette,
   Settings,
   ShieldCheck,
   Sun,
@@ -18,6 +19,7 @@ import { toast, toastManager } from "./lib/toast";
 import { GeneralPage } from "./pages/GeneralPage";
 import { PreviewPage } from "./pages/PreviewPage";
 import { SiteConfigPage } from "./pages/SiteConfigPage";
+import { CustomizationPage } from "./pages/CustomizationPage";
 import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { DataPage } from "./pages/DataPage";
 import { UninstallPage } from "./pages/UninstallPage";
@@ -30,6 +32,7 @@ const NAV_GROUPS = [
   { id: "general", label: "常规", icon: Settings },
   { id: "preview", label: "阅读增强", icon: MonitorCog },
   { id: "site-config", label: "站点配置", icon: ChartColumnBig },
+  { id: "customization", label: "外观自定义", icon: Palette },
   { id: "announcements", label: "公告", icon: Megaphone },
   { id: "data", label: "数据管理", icon: Database },
   { id: "test-data", label: "测试数据", icon: FlaskConical },
@@ -139,6 +142,7 @@ export function App() {
           {active === "general" && <GeneralPage />}
           {active === "preview" && <PreviewPage />}
           {active === "site-config" && <SiteConfigPage />}
+          {active === "customization" && <CustomizationPage />}
           {active === "announcements" && <AnnouncementsPage />}
           {active === "data" && <DataPage />}
           {active === "test-data" && <TestDataPage />}

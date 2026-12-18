@@ -182,6 +182,24 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const finalize = async (response: Response): Promise<Response> => {
       if (!isPageRequest) return response;
 
+      // WordPress Customizer draft preview: never let a CDN/browser cache an
+      // unsaved draft response, even if a page later overwrites the header.
+      if (context.url.searchParams.has("maltose_customize_preview")) {
+        try {
+          response.headers.set("Cache-Control", "private, no-store");
+          response.headers.set("X-Robots-Tag", "noindex");
+        } catch {
+          const headers = new Headers(response.headers);
+          headers.set("Cache-Control", "private, no-store");
+          headers.set("X-Robots-Tag", "noindex");
+          response = new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers,
+          });
+        }
+      }
+
       // Always declare UTF-8 for HTML. The Node adapter emits `text/html`
       // without a charset, and the WP-injected <title> can precede the
       // <meta charset> tag; without this header some browsers decode the

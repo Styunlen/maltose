@@ -1,5 +1,11 @@
 ---
+interface Props {
+  copyright?: string;
+  customHtml?: string;
+}
 
+const { copyright, customHtml } = Astro.props;
+const hasConfig = typeof copyright === "string" || typeof customHtml === "string";
 ---
 
 <style>
@@ -13,21 +19,6 @@
     color: var(--foreground);
     font-weight: 600;
   }
-  footer div {
-    display: flex;
-    justify-content: center;
-    gap: 0.75rem;
-    margin: 0.5rem 0;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  footer a {
-    color: var(--primary);
-    text-decoration: none;
-  }
-  footer a:hover {
-    text-decoration: underline;
-  }
   .my-face {
     font-size: 1.5rem;
     display: block;
@@ -35,6 +26,36 @@
   }
   .my-face:hover {
     animation: wave 2s infinite;
+  }
+  .footer-copyright {
+    margin: 0.5rem 0;
+  }
+  .footer-custom-html {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  /* Raw footer HTML comes from set:html and has no Astro scope attribute, so
+     style it through :global(); the row class belongs to the default markup. */
+  .footer-custom-html :global(.maltose-footer-row) {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin: 0.5rem 0;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  footer :global(a) {
+    color: var(--primary);
+    text-decoration: none;
+  }
+  footer :global(a:hover) {
+    text-decoration: underline;
+  }
+  footer :global(img) {
+    max-width: 100%;
   }
   @media (prefers-reduced-motion: reduce) {
     .my-face:hover {
@@ -57,34 +78,47 @@
 <hr style="border: none; margin-top: 2rem;" />
 <footer>
   <span class="my-face">(●'◡'●)ﾉ</span>
-  © 2016-2025 九仞 版权所有
-  <div>
-    <a title="无聊湾 🥱 The Boring Bay" href="https://boringbay.com" target="_blank"
-      ><img height="30px" src="https://boringbay.com/api/badge/styunlen.cn" /></a
-    >
-    <a href="https://www.blogsclub.org/rank.html" target="_blank">
-      <img src="https://www.blogsclub.org/badge/styunlen.cn" style="height:30px!important" />
-    </a>
-    <a href="https://www.travellings.cn/go.html" target="_blank" rel="noopener" title="开往-友链接力">
-      <img height="30px" src="https://www.travellings.cn/assets/logo.gif" alt="开往-友链接力" width="120" />
-    </a>
-  </div>
-  <div>
-    <a href="https://www.foreverblog.cn/" target="_blank">
-      <img src="https://foreverblog.cn/assets/logo/logo_en_default.png" alt="" style="width:auto;height:16px;" />
-    </a>
-    <a href="https://bokehub.com/planet-shuttle" target="_blank">
-      <img src="https://bokehub.com/assets/images/sites/logo/planet-shuttle.svg" style="height:30px!important" />
-    </a>
-    <a href="https://blogscn.fun/" title="BLOGS·CN" target="_blank">
-      <img src="https://photo.xiangming.site/img/blogscn.png" alt="本站已加入BLOGS·CN" style="width:auto;height:15px;" />
-    </a>
-    <a href="https://www.blogplanet.cn/" target="_blank">
-      <img src="https://www.blogplanet.cn/img/bkxq.png" style="height:30px!important" />
-    </a>
-  </div>
-  <div>
-    <a href="https://webteleporter.top" target="_blank">WebTeleporter | 独立博客传送门</a>
-  </div>
-  <a href="http://beian.miit.gov.cn">浙ICP备20004752号-1</a>
+  {
+    hasConfig ? (
+      <>
+        {copyright && <div class="footer-copyright">{copyright}</div>}
+        {customHtml && (
+          <div class="footer-custom-html" set:html={customHtml} />
+        )}
+      </>
+    ) : (
+      <div class="footer-custom-html">
+        <div class="maltose-footer-row">
+          <a title="无聊湾 🥱 The Boring Bay" href="https://boringbay.com" target="_blank"
+            ><img height="30px" src="https://boringbay.com/api/badge/styunlen.cn" /></a
+          >
+          <a href="https://www.blogsclub.org/rank.html" target="_blank">
+            <img src="https://www.blogsclub.org/badge/styunlen.cn" style="height:30px!important" />
+          </a>
+          <a href="https://www.travellings.cn/go.html" target="_blank" rel="noopener" title="开往-友链接力">
+            <img height="30px" src="https://www.travellings.cn/assets/logo.gif" alt="开往-友链接力" width="120" />
+          </a>
+        </div>
+        <div class="maltose-footer-row">
+          <a href="https://www.foreverblog.cn/" target="_blank">
+            <img src="https://foreverblog.cn/assets/logo/logo_en_default.png" alt="" style="width:auto;height:16px;" />
+          </a>
+          <a href="https://bokehub.com/planet-shuttle" target="_blank">
+            <img src="https://bokehub.com/assets/images/sites/logo/planet-shuttle.svg" style="height:30px!important" />
+          </a>
+          <a href="https://blogscn.fun/" title="BLOGS·CN" target="_blank">
+            <img src="https://photo.xiangming.site/img/blogscn.png" alt="本站已加入BLOGS·CN" style="width:auto;height:15px;" />
+          </a>
+          <a href="https://www.blogplanet.cn/" target="_blank">
+            <img src="https://www.blogplanet.cn/img/bkxq.png" style="height:30px!important" />
+          </a>
+        </div>
+        <div class="maltose-footer-row">
+          <a href="https://webteleporter.top" target="_blank">WebTeleporter | 独立博客传送门</a>
+        </div>
+        <a href="http://beian.miit.gov.cn">浙ICP备20004752号-1</a>
+        <a href="https://icp.gov.moe/20265281.html" target="_blank">萌ICP备20265281号</a>
+      </div>
+    )
+  }
 </footer>

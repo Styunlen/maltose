@@ -330,6 +330,16 @@ export async function layoutBundleQuery() {
           }
           url
         }
+        customHeadHtml
+        footerCopyright
+        footerHtml
+        leftSidebarModules {
+          id
+          type
+          enabled
+          title
+          html
+        }
       }
       announcements(limit: 30) {
         id
@@ -1511,6 +1521,16 @@ export async function siteConfigQuery() {
             url
           }
           url
+        }
+        customHeadHtml
+        footerCopyright
+        footerHtml
+        leftSidebarModules {
+          id
+          type
+          enabled
+          title
+          html
         }
       }
     }

@@ -6,6 +6,7 @@ import SiteFooter from "../components/SiteFooter.astro";
 import MobileSplash from "../components/MobileSplash.astro";
 import LayoutShell from "./LayoutShell";
 import { getLayoutData } from "@api/api.ts";
+import { getCustomizationPreview } from "@/lib/customization";
 import { logger } from "@/lib/logger";
 import { SITE_NAME } from "@/lib/site-meta";
 import type { DocumentSlots } from "@/lib/document-slots";
@@ -46,6 +47,29 @@ try {
     "Layout data failed, using fallback",
   );
 }
+
+// WordPress Customizer live preview: render unsaved draft values through the
+// tokenized draft endpoint without touching published options or caches.
+const previewToken = Astro.url.searchParams.get("maltose_customize_preview");
+if (previewToken) {
+  const draft = await getCustomizationPreview(previewToken);
+  if (draft) {
+    siteConfig = {
+      ...(siteConfig && typeof siteConfig === "object" ? siteConfig : {}),
+      customHeadHtml: draft.customHeadHtml,
+      footerCopyright: draft.footerCopyright,
+      footerHtml: draft.footerHtml,
+      leftSidebarModules: draft.leftSidebarModules,
+    };
+  }
+  Astro.response.headers.set("Cache-Control", "private, no-store");
+  Astro.response.headers.set("X-Robots-Tag", "noindex");
+}
+
+const customHeadHtml =
+  typeof siteConfig?.customHeadHtml === "string"
+    ? siteConfig.customHeadHtml
+    : "";
 
 const pageTitle = `${title} | ${generalSettings.title}`;
 const bodyClass = (
@@ -230,6 +254,7 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
       })();
     </script>
     <ClientRouter fallback="swap" />
+    {customHeadHtml && <Fragment set:html={customHeadHtml} />}
   </head>
   <body class={bodyClass || undefined}>
     {documentSlots?.document.bodyOpenHtml && (
@@ -257,7 +282,10 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
       client:load
     >
       <slot />
-      <SiteFooter />
+      <SiteFooter
+        copyright={siteConfig?.footerCopyright}
+        customHtml={siteConfig?.footerHtml}
+      />
     </LayoutShell>
     {documentSlots?.document.footerHtml && (
       <Fragment set:html={documentSlots.document.footerHtml} />

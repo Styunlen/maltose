@@ -42,6 +42,15 @@ export interface WpUser {
   name: string;
 }
 
+export interface CustomizationSettings {
+  head_html: string;
+  footer_copyright: string;
+  footer_start_year: string;
+  footer_html: string;
+  can_unfiltered_html: boolean;
+  customize_url: string;
+}
+
 export interface AdminBootConfig {
   restUrl: string;
   nonce: string;
@@ -146,6 +155,19 @@ export const adminApi = {
     request<{ options: MaltoseSettings }>("/settings", {
       method: "PUT",
       body: JSON.stringify(options),
+    }),
+  getCustomization: () => request<CustomizationSettings>("/customization"),
+  saveCustomization: (
+    payload: Partial<
+      Pick<
+        CustomizationSettings,
+        "head_html" | "footer_copyright" | "footer_start_year" | "footer_html"
+      >
+    >,
+  ) =>
+    request<CustomizationSettings>("/customization", {
+      method: "PUT",
+      body: JSON.stringify(payload),
     }),
   listAnnouncements: () =>
     request<{ items: AnnouncementItem[] }>("/announcements"),

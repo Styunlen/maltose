@@ -23,6 +23,10 @@ export const LAYOUT_FIELDS = `
     }
     socialLinks { label url iconType icon }
     owner { name description avatar { url } url }
+    customHeadHtml
+    footerCopyright
+    footerHtml
+    leftSidebarModules { id type enabled title html }
     commentHistoryPublic
     commentGroupTitle
     commentGroupJoinCopy

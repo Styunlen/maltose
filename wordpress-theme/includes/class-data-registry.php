@@ -244,6 +244,35 @@ class MaltoseDataRegistry {
             'exportable' => true,
             'label' => '关于页面地址 (option: maltose_about_page_url)',
         ]);
+        // 主题自定义（Head / 页脚 / 左侧栏模块）：两处编辑共用 options，可导出与清理。
+        self::register([
+            'key' => MaltoseCustomization::OPTION_HEAD_HTML,
+            'medium' => self::MEDIUM_OPTION,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '页首 Head 自定义代码 (option: maltose_head_html)',
+        ]);
+        foreach ([
+            MaltoseCustomization::OPTION_FOOTER_COPYRIGHT => '页脚版权文案 (option: maltose_footer_copyright)',
+            MaltoseCustomization::OPTION_FOOTER_START_YEAR => '页脚起始年份 (option: maltose_footer_start_year)',
+            MaltoseCustomization::OPTION_FOOTER_HTML => '页脚自定义 HTML (option: maltose_footer_html)',
+            MaltoseCustomization::OPTION_LEFT_SIDEBAR => '左侧栏模块配置 (option: maltose_left_sidebar)',
+        ] as $key => $label) {
+            self::register([
+                'key' => $key,
+                'medium' => self::MEDIUM_OPTION,
+                'cleanup' => self::CLEAN_CLEAN,
+                'exportable' => true,
+                'label' => $label,
+            ]);
+        }
+        self::register([
+            'key' => MaltoseCustomization::PREVIEW_TRANSIENT_PREFIX,
+            'medium' => self::MEDIUM_TRANSIENT,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => false,
+            'label' => '主题自定义预览草稿 (transient: maltose_customize_preview_*)',
+        ]);
         self::register([
             'key' => 'maltose_comment_history_public',
             'medium' => self::MEDIUM_OPTION,

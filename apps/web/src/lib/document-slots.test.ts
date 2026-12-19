@@ -2,6 +2,12 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDocumentSlots } from "./document-slots";
 
+const jsonHeaders = { "Content-Type": "application/json" };
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: jsonHeaders });
+}
+
 const payload = {
   cacheVersion: "cache-v1",
   modified: "2026-12-10 00:00:00",
@@ -30,7 +36,7 @@ afterEach(() => {
 describe("getDocumentSlots", () => {
   it("signs the postId request and parses the document slots", async () => {
     process.env.WP_GRAPHQL_SECRET_KEY = "test-secret";
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 }));
+    const fetchMock = vi.fn(async () => jsonResponse(payload));
     vi.stubGlobal("fetch", fetchMock);
 
     const slots = await getDocumentSlots({
@@ -51,6 +57,7 @@ describe("getDocumentSlots", () => {
     expect(url).toContain("/?maltose_document=1863");
     expect(url).not.toContain("wp-json");
     expect(url).toContain("&_=");
+    expect(init.redirect).toBe("manual");
     const headers = init.headers as Record<string, string>;
     const timestamp = headers["X-Maltose-Timestamp"];
     const expected = createHash("sha256")
@@ -61,7 +68,7 @@ describe("getDocumentSlots", () => {
 
   it("requests a URI through the document URI flag", async () => {
     process.env.WP_GRAPHQL_SECRET_KEY = "test-secret";
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 }));
+    const fetchMock = vi.fn(async () => jsonResponse(payload));
     vi.stubGlobal("fetch", fetchMock);
 
     const slots = await getDocumentSlots({ uri: "/archives/notes" });
@@ -69,8 +76,43 @@ describe("getDocumentSlots", () => {
     expect(slots).not.toBeNull();
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain("/archives/notes?maltose_document_uri=1");
+    expect(init.redirect).toBe("manual");
     const headers = init.headers as Record<string, string>;
     expect(headers["X-Maltose-Signature"]).toBeTruthy();
+  });
+
+  it("fails closed on redirects instead of following them", async () => {
+    process.env.WP_GRAPHQL_SECRET_KEY = "test-secret";
+    const fetchMock = vi.fn(async () =>
+      new Response(null, {
+        status: 301,
+        headers: { location: "https://styunlen.cn/archives/redirected" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(
+      await getDocumentSlots({ uri: "/archives/redirected" }),
+    ).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.redirect).toBe("manual");
+  });
+
+  it("rejects non-JSON 200 responses", async () => {
+    process.env.WP_GRAPHQL_SECRET_KEY = "test-secret";
+    const fetchMock = vi.fn(
+      async () =>
+        new Response("<!doctype html><html></html>", {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(
+      await getDocumentSlots({ uri: "/archives/html-body" }),
+    ).toBeNull();
   });
 
   it("returns null when no postId or uri is given", async () => {

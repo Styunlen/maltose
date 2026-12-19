@@ -417,6 +417,22 @@ export async function getNodeByURI(
               }
             }
           }
+          ... on MediaItem {
+            databaseId
+            title
+            uri
+            modified
+            mimeType
+            sourceUrl
+            altText
+            caption
+            description
+            mediaDetails {
+              width
+              height
+              file
+            }
+          }
         }
       }
     `,

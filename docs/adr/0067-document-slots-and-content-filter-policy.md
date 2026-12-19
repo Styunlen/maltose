@@ -220,3 +220,37 @@ add the same footer/analytics behaviour.
 - Public asset/slot payloads no longer return `wpVersion`; clients key their
   caches on `cacheVersion`. Debugging raw versions requires the protected
   admin manifest.
+
+## Addendum (2026-12-19): loop prevention and attachment pages
+
+A production-only SSR feedback loop surfaced when external clients requested
+WordPress attachment permalinks (`/archives/post-*.html/<attachment-slug>`):
+
+- The MediaItem URI reached `[...uri].astro` without a template; the Astro
+  `getNodeByURI` query did not select MediaItem fields, so the page rendered a
+  200 shell with an `undefined` title, and document slots used the URI transport.
+- Internal WordPress loopback requests (`http://127.0.0.1:8082/...`) carried a
+  `127.0.0.1` Host header. For attachment URIs, WordPress' canonical redirect
+  ran before `MaltoseDocumentSlots::maybeServeDocument` and answered 301 to the
+  public domain.
+- `fetch` followed that redirect; the public nginx query whitelist did not send
+  `maltose_document` / `maltose_document_uri` to WordPress, so the request
+  re-entered Astro and recursively called `getDocumentSlots()` until timeouts.
+
+Rules established by the fix:
+
+1. `MaltoseDocumentSlots::maybeServeDocument` runs on `template_redirect`
+   priority 0, before `redirect_canonical`, so signed document-slot requests
+   always return JSON regardless of Host.
+2. The public nginx query whitelist routes `maltose_document` and
+   `maltose_document_uri` to WordPress (same path split as `maltose_head`).
+3. `getDocumentSlots()` uses `redirect: "manual"` and requires an
+   `application/json` response; redirects and HTML responses fail closed instead
+   of self-requesting. It keeps full error stacks for debugging.
+4. `[...uri].astro` recognizes MediaItem and renders `MediaDetail` (image /
+   video / audio / file). MediaItem document slots use the postId transport
+   (`/?maltose_document=<id>`), so `forPost()` accepts `attachment` rows in
+   `inherit` status as well as published posts/pages. Unknown or missing node
+   types return HTTP 404 without a document-slots fetch.
+5. Catch-all route kinds (`single` / `archive` / `media`) live in
+   `apps/web/src/lib/catch-all-route.ts` and are unit-tested.

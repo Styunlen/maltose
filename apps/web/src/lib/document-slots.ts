@@ -105,9 +105,16 @@ export async function getDocumentSlots(
         "X-Maltose-Timestamp": timestamp,
         "X-Maltose-Signature": sig,
       },
+      // Never follow redirects: a canonical redirect to the public domain
+      // used to re-enter Astro SSR and recursively call getDocumentSlots().
+      redirect: "manual",
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) throw new Error(`document-slots ${res.status}`);
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("application/json")) {
+      throw new Error(`document-slots non-json ${res.status}`);
+    }
     const data = (await res.json()) as Partial<DocumentSlots>;
     const doc = data.document;
     if (!doc || typeof doc !== "object") throw new Error("invalid document slots");

@@ -126,7 +126,10 @@ add_action('init', [MaltoseAdminApp::class, 'init']);
 add_action('rest_api_init', [MaltoseRestController::class, 'registerRoutes']);
 // Single document-slot capture (ADR-0067): head + body_open + footer, including
 // block CSS WordPress hoists into the head at the end of a front-end request.
-add_action('template_redirect', [MaltoseDocumentSlots::class, 'maybeServeDocument']);
+// Priority 0 runs before redirect_canonical (priority 10): internal loopback
+// requests use Host 127.0.0.1:8082, which would otherwise trigger a canonical
+// 301 to the public domain and re-enter Astro SSR.
+add_action('template_redirect', [MaltoseDocumentSlots::class, 'maybeServeDocument'], 0);
 add_action('init', [MaltoseDataRegistry::class, 'init']);
 add_action('init', [MaltoseMoments::class, 'init']);
 add_action('init', [MaltoseAnnouncements::class, 'init']);

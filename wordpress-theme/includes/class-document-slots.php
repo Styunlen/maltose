@@ -62,7 +62,14 @@ class MaltoseDocumentSlots {
 
     public static function forPost(int $postId): ?array {
         $post = $postId > 0 ? get_post($postId) : null;
-        if (!$post || 'publish' !== $post->post_status) {
+        if (!$post) {
+            return null;
+        }
+        // Attachments use post_status=inherit; MediaItem pages pass their
+        // attachment id through the postId transport.
+        $isPublished = 'publish' === $post->post_status;
+        $isAttachment = 'attachment' === $post->post_type && 'inherit' === $post->post_status;
+        if (!$isPublished && !$isAttachment) {
             return null;
         }
 
@@ -124,7 +131,7 @@ class MaltoseDocumentSlots {
         $query = new WP_Query([
             'p' => $post->ID,
             'post_type' => $post->post_type,
-            'post_status' => 'publish',
+            'post_status' => 'attachment' === $post->post_type ? 'inherit' : 'publish',
             'posts_per_page' => 1,
             'no_found_rows' => true,
         ]);

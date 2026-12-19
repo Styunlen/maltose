@@ -2,7 +2,7 @@
 import PostCard from "@/components/PostCard.astro";
 import Hero from "@/components/Hero.astro";
 import PopularPosts from "@/components/PopularPosts.astro";
-import StickyCarousel from "@/components/StickyCarousel.astro";
+import StickyCarousel from "@/components/StickyCarousel";
 import Pagination from "@/components/Pagination.astro";
 import CategoryTabs from "@/components/CategoryTabs.astro";
 import MobileCategoryFilter from "@/components/MobileCategoryFilter.astro";
@@ -121,7 +121,7 @@ const documentSlots = await getDocumentSlots({ uri: Astro.url.pathname });
       <div class="home-page">
         {/* Sticky carousel is shown on both mobile and desktop. */}
         {currentPage === 1 && (
-          <StickyCarousel posts={stickyPosts} />
+          <StickyCarousel posts={stickyPosts} client:visible />
         )}
 
         {currentPage === 1 && popularPosts.length > 0 && (

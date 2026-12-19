@@ -1,0 +1,260 @@
+---
+import { formatPostDate } from "@maltose/core/time";
+
+const { node } = Astro.props;
+
+const sourceUrl = typeof node.sourceUrl === "string" ? node.sourceUrl : "";
+const mimeType = typeof node.mimeType === "string" ? node.mimeType : "";
+const title = node.title || "媒体文件";
+const altText = node.altText || title;
+const width = Number(node.mediaDetails?.width) || undefined;
+const height = Number(node.mediaDetails?.height) || undefined;
+const modifiedLabel = node.modified ? formatPostDate(node.modified, true) : "";
+const caption = typeof node.caption === "string" ? node.caption.trim() : "";
+const description =
+  typeof node.description === "string" ? node.description.trim() : "";
+const fileName =
+  typeof node.mediaDetails?.file === "string" ? node.mediaDetails.file : "";
+
+const mediaKind = mimeType.startsWith("image/")
+  ? "image"
+  : mimeType.startsWith("video/")
+    ? "video"
+    : mimeType.startsWith("audio/")
+      ? "audio"
+      : "file";
+
+const kindLabel =
+  mediaKind === "image"
+    ? "图片"
+    : mediaKind === "video"
+      ? "视频"
+      : mediaKind === "audio"
+        ? "音频"
+        : "文件";
+---
+
+<article class="media-detail">
+  <header class="media-head">
+    <span class="media-kind">{kindLabel}</span>
+    <h1 class="media-title font-display">{title}</h1>
+    <div class="media-meta">
+      {mimeType && <span>{mimeType}</span>}
+      {width && height && <span>{width} × {height}</span>}
+      {fileName && <span class="media-filename">{fileName}</span>}
+      {modifiedLabel && <span>更新于 {modifiedLabel}</span>}
+    </div>
+  </header>
+
+  {
+    sourceUrl && (
+      <figure class="media-stage">
+        {mediaKind === "image" && (
+          <img
+            class="media-asset media-asset--image"
+            src={sourceUrl}
+            alt={altText}
+            width={width}
+            height={height}
+            loading="eager"
+            decoding="async"
+          />
+        )}
+        {mediaKind === "video" && (
+          <video
+            class="media-asset media-asset--video"
+            src={sourceUrl}
+            controls
+            playsinline
+            preload="metadata"
+            aria-label={title}
+          />
+        )}
+        {mediaKind === "audio" && (
+          <audio
+            class="media-asset media-asset--audio"
+            src={sourceUrl}
+            controls
+            preload="metadata"
+            aria-label={title}
+          />
+        )}
+        {mediaKind === "file" && (
+          <div class="media-file-card">
+            <a href={sourceUrl} download={fileName || undefined} rel="noopener">
+              下载 / 查看原文件
+            </a>
+          </div>
+        )}
+        {(caption || description) && (
+          <figcaption class="media-caption">
+            {caption && <Fragment set:html={caption} />}
+            {description && <Fragment set:html={description} />}
+          </figcaption>
+        )}
+      </figure>
+    )
+  }
+
+  {
+    sourceUrl && (
+      <p class="media-original">
+        <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
+          打开原文件 ↗
+        </a>
+      </p>
+    )
+  }
+</article>
+
+<style>
+  .media-detail {
+    width: 100%;
+    margin-top: 1rem;
+  }
+
+  .media-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.55rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .media-kind {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklch, var(--primary) 30%, transparent);
+    background: color-mix(in oklch, var(--primary) 10%, transparent);
+    color: var(--primary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .media-title {
+    margin: 0;
+    max-width: 56rem;
+    color: var(--foreground);
+    font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+    font-weight: 800;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .media-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem 0.9rem;
+    color: var(--muted-foreground);
+    font-size: 0.8rem;
+    line-height: 1.6;
+  }
+
+  .media-filename {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    overflow-wrap: anywhere;
+  }
+
+  .media-stage {
+    margin: 0;
+    overflow: hidden;
+    border-radius: calc(var(--radius) + 4px);
+    border: 1px solid var(--border);
+    background: color-mix(in oklch, var(--muted) 65%, transparent);
+    box-shadow: 0 12px 32px color-mix(in oklch, var(--foreground) 8%, transparent);
+  }
+
+  .media-asset--image {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 78vh;
+    object-fit: contain;
+    background:
+      linear-gradient(45deg, color-mix(in oklch, var(--border) 28%, transparent) 25%, transparent 25%),
+      linear-gradient(-45deg, color-mix(in oklch, var(--border) 28%, transparent) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, color-mix(in oklch, var(--border) 28%, transparent) 75%),
+      linear-gradient(-45deg, transparent 75%, color-mix(in oklch, var(--border) 28%, transparent) 75%);
+    background-size: 18px 18px;
+    background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+  }
+
+  .media-asset--video {
+    display: block;
+    width: 100%;
+    max-height: 78vh;
+    background: #000;
+  }
+
+  .media-asset--audio {
+    display: block;
+    width: 100%;
+    padding: 1.5rem;
+  }
+
+  .media-file-card {
+    padding: 2.5rem 1rem;
+    text-align: center;
+  }
+
+  .media-file-card a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.55rem 1rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 160ms ease, color 160ms ease;
+  }
+
+  .media-file-card a:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  .media-caption {
+    padding: 0.9rem 1.15rem;
+    border-top: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font-size: 0.86rem;
+    line-height: 1.7;
+  }
+
+  .media-caption :global(p) {
+    margin: 0.3rem 0;
+  }
+
+  .media-caption :global(p:first-child) {
+    margin-top: 0;
+  }
+
+  .media-caption :global(p:last-child) {
+    margin-bottom: 0;
+  }
+
+  .media-original {
+    margin: 1rem 0 0;
+    text-align: center;
+    font-size: 0.8rem;
+  }
+
+  .media-original a {
+    color: var(--muted-foreground);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transition: color 160ms ease;
+  }
+
+  .media-original a:hover {
+    color: var(--primary);
+  }
+</style>

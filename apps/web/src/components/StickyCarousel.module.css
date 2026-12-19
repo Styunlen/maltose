@@ -1,0 +1,225 @@
+.carouselSection {
+  margin-bottom: 2.5rem;
+}
+
+.carouselHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.pinBadge {
+  font-size: 1.1rem;
+}
+
+.carouselTitle {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--foreground);
+  margin: 0;
+}
+
+.carouselViewport {
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.carouselTrack {
+  display: flex;
+}
+
+.carouselSlide {
+  flex: 0 0 100%;
+  min-width: 100%;
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  position: relative;
+}
+
+/* ─── Image ─── */
+.carouselImageWrap {
+  position: relative;
+  aspect-ratio: 21 / 9;
+  overflow: hidden;
+  background: var(--muted);
+}
+
+.carouselImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.4s ease;
+}
+
+.carouselSlide:hover .carouselImage {
+  transform: scale(1.05);
+}
+
+.carouselPlaceholder {
+  width: 100%;
+  height: 100%;
+  background: var(--bg-gradient);
+}
+
+/* ─── Static overlay (title/category/date) ─── */
+.carouselOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.75) 0%,
+    rgba(0, 0, 0, 0.35) 50%,
+    rgba(0, 0, 0, 0.1) 100%
+  );
+  display: flex;
+  align-items: flex-end;
+  padding: 1.5rem;
+  transition: opacity 0.5s ease;
+}
+
+.carouselSlide:hover .carouselOverlay {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.carouselContent {
+  max-width: 80%;
+}
+
+.carouselCat {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: var(--primary);
+  color: #000;
+  border-radius: 9999px;
+  margin-bottom: 0.5rem;
+}
+
+.carouselSlideTitle {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.3;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.carouselDate {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* ─── Hover overlay (comment count + tags, appears on hover) ─── */
+.hoverOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.4) 60%,
+    rgba(0, 0, 0, 0.15) 100%
+  );
+  display: flex;
+  align-items: flex-end;
+  padding: 1.5rem;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.carouselSlide:hover .hoverOverlay {
+  opacity: 1;
+}
+
+.hoverContent {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.hoverStats {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.hoverStat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #fff;
+}
+
+.statIcon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex-shrink: 0;
+}
+
+.hoverTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tagPill {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+}
+
+/* ─── Dots ─── */
+.carouselDots {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.carouselDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--border);
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.3s;
+}
+
+.carouselDot.active {
+  background: var(--primary);
+  width: 24px;
+}
+
+.carouselDot:hover {
+  background: var(--primary-color-60);
+}
+
+@media (max-width: 640px) {
+  .carouselSlideTitle {
+    font-size: 1.1rem;
+  }
+
+  .carouselOverlay,
+  .hoverOverlay {
+    padding: 1rem;
+  }
+
+  .carouselImageWrap {
+    aspect-ratio: 16 / 9;
+  }
+}

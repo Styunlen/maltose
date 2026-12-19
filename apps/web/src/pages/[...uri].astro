@@ -3,10 +3,12 @@ export const prerender = false;
 import MainLayout from "@/layouts/MainLayout.astro";
 import Archive from "@/components/wp-templates/Archive.astro";
 import Single from "@/components/wp-templates/Single.astro";
+import MediaDetail from "@/components/wp-templates/MediaDetail.astro";
 import { getNodeByURI, getAllUris } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 import { getDocumentSlots } from "@/lib/document-slots";
 import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";
+import { catchAllKindFor, isCatchAllSingular } from "@/lib/catch-all-route";
 
 const rawUri = `/${Astro.params.uri}`;
 // 路径式分页：/archives/xxx/page/2 → uri=/archives/xxx, page=2
@@ -50,44 +52,29 @@ try {
 //   return allUris;
 // }
 
-function resolveContentTemplate(node) {
-  let template;
-  if (node == null) {
-    return;
-  }
-  switch (node?.__typename) {
-    case "Post":
-      template = Single;
-      break;
-    case "Page":
-      template = Single;
-      break;
-    case "Category":
-      template = Archive;
-      break;
-    case "Tag":
-      template = Archive;
-      break;
-    default:
-      template = Single;
-  }
-  return template;
-}
-
-const Template = resolveContentTemplate(node);
+const routeKind = catchAllKindFor(node);
+const Template =
+  routeKind === "single"
+    ? Single
+    : routeKind === "archive"
+      ? Archive
+      : routeKind === "media"
+        ? MediaDetail
+        : null;
 
 // Document shell slots (head tags, body classes/open, footer) come from the
-// single WordPress document-slots endpoint: singular content asks by postId,
-// everything else (archives, taxonomies) asks by browser URI.
-const isSingular =
-  node?.__typename === "Post" || node?.__typename === "Page";
-const documentSlots = node
-  ? await getDocumentSlots({
-      postId: isSingular ? Number(node?.databaseId) || 0 : undefined,
-      uri: isSingular ? undefined : rawUri,
-      modified: node?.modified,
-    })
-  : null;
+// single WordPress document-slots endpoint: singular content (Post/Page/
+// MediaItem) asks by postId, everything else (archives, taxonomies) asks by
+// browser URI. Unsupported nodes must not trigger a document-slots request.
+const isSingular = isCatchAllSingular(node);
+const documentSlots =
+  node && Template
+    ? await getDocumentSlots({
+        postId: isSingular ? Number(node?.databaseId) || 0 : undefined,
+        uri: isSingular ? undefined : rawUri,
+        modified: node?.modified,
+      })
+    : null;
 
 // The WordPress test page (`MaltoseTestData`) exists only for pagination QA.
 // `wp_robots` only affects WP-native templates, so Astro must emit its own
@@ -103,15 +90,15 @@ const isTestPage =
   node?.__typename === "Page" &&
   (decodedUri === "/分页测试" || decodedUri === "/分页测试/");
 
+// Unsupported content nodes (e.g. attachments before MediaDetail support,
+// unknown GraphQL types) and missing nodes are real 404s, never a 200 shell.
+if (!fetchError && (!node || !Template)) {
+  Astro.response.status = 404;
+}
+
 // Public content pages follow the admin cache policy; the pagination test page
 // stays no-cache so QA always sees the current fixture.
-if (
-  !isTestPage &&
-  (node?.__typename === "Post" ||
-    node?.__typename === "Page" ||
-    node?.__typename === "Category" ||
-    node?.__typename === "Tag")
-) {
+if (!isTestPage && node && Template) {
   applyHtmlCacheHeaders(Astro, await getHtmlCachePolicy());
 } else if (isTestPage) {
   Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
@@ -134,14 +121,14 @@ if (
         )}
       </div>
     </MainLayout>
-  ) : node == null ? (
+  ) : !node || !Template ? (
     <MainLayout title="not found">
       <h1>404 - not found</h1>
       <p>the requested content could not be found.</p>
     </MainLayout>
   ) : (
     <MainLayout
-      title={node.title || node.name}
+      title={node.title || node.name || "未命名"}
       description={node.excerpt}
       robots={isTestPage ? "noindex, nofollow" : undefined}
       documentSlots={documentSlots}

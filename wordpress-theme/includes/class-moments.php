@@ -143,6 +143,43 @@ class MaltoseMoments {
     }
 
     /**
+     * Repair stale `posts` object-cache entries left over from the legacy
+     * `shuoshuo` → `moment` conversion. The persistent object cache may still
+     * hold a pre-migration object whose post_type is `shuoshuo`, which makes
+     * get_post()/admin/REST/GraphQL treat a valid moment as the unregistered
+     * legacy type. Delete by ID first, then clean the related caches; do not
+     * call get_post() before removing the stale entry.
+     *
+     * @return array{checked:int,deleted:int}
+     */
+    public static function repairCachedPostTypes(): array {
+        global $wpdb;
+        $ids = $wpdb->get_col(
+            $wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_type = %s", self::POST_TYPE)
+        );
+        $checked = 0;
+        $deleted = 0;
+        foreach (is_array($ids) ? $ids : [] as $rawId) {
+            $id = (int) $rawId;
+            if ($id <= 0) {
+                continue;
+            }
+            $checked++;
+            $cached = wp_cache_get($id, 'posts');
+            if ($cached === false) {
+                continue;
+            }
+            $cachedType = is_object($cached) ? (string) ($cached->post_type ?? '') : '';
+            if ($cachedType !== self::POST_TYPE) {
+                wp_cache_delete($id, 'posts');
+                clean_post_cache($id);
+                $deleted++;
+            }
+        }
+        return ['checked' => $checked, 'deleted' => $deleted];
+    }
+
+    /**
      * Migration `moments@1`: merge legacy `shuoshuo` posts into `moment`.
      * Idempotent; preserves IDs, comments and all meta.
      *
@@ -150,13 +187,21 @@ class MaltoseMoments {
      */
     public static function migrateLegacy(): array {
         global $wpdb;
-        $legacy = (int) $wpdb->get_var(
-            $wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s", 'shuoshuo')
+        $legacyIds = $wpdb->get_col(
+            $wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_type = %s", 'shuoshuo')
         );
+        $legacy = is_array($legacyIds) ? count($legacyIds) : 0;
         if ($legacy > 0) {
             $wpdb->query(
                 $wpdb->prepare("UPDATE {$wpdb->posts} SET post_type = %s WHERE post_type = %s", self::POST_TYPE, 'shuoshuo')
             );
+            foreach ($legacyIds as $rawId) {
+                $id = (int) $rawId;
+                if ($id > 0) {
+                    wp_cache_delete($id, 'posts');
+                    clean_post_cache($id);
+                }
+            }
             wp_cache_flush();
         }
         $remaining = (int) $wpdb->get_var(

@@ -62,6 +62,14 @@ class MaltoseMigrations {
                 ];
             },
         ]);
+
+        self::register([
+            'id'          => 'moments-cache',
+            'version'     => 1,
+            'label'       => '清理说说过期对象缓存',
+            'description' => '清理旧 shuoshuo→moment 转换后残留在 posts 组的过期缓存对象（如 1593 仍被缓存为 shuoshuo），幂等，无数据改动。',
+            'callback'    => static fn() => MaltoseMoments::repairCachedPostTypes(),
+        ]);
     }
 
     public static function register(array $def): void {

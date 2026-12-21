@@ -11,6 +11,9 @@ import {
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationBell from "@/components/NotificationBell";
+import DevSiteNotice from "@/components/DevSiteNotice";
+import VersionLogButton from "@/components/VersionLogButton";
+import type { ChangelogVersion } from "@/lib/changelog";
 
 /**
  * Mobile WebApp chrome (ADR-0045): fixed AppBar + bottom Tabbar. Rendered only
@@ -67,10 +70,16 @@ export default function MobileChrome({
   pathname = "/",
   siteName = "Blog",
   siteDescription = "",
+  isDevSite = false,
+  latestChangelog = null,
+  inProgressHtml = "",
 }: {
   pathname?: string;
   siteName?: string;
   siteDescription?: string;
+  isDevSite?: boolean;
+  latestChangelog?: ChangelogVersion | null;
+  inProgressHtml?: string;
 }) {
   const current = activeTab(pathname);
   const subPage = isSubPage(pathname);
@@ -96,16 +105,28 @@ export default function MobileChrome({
             </button>
           )}
           <div className="min-w-0 flex-1">
+            {isDevSite && (
+              <DevSiteNotice
+                inProgressHtml={inProgressHtml}
+                className="block text-left text-[0.62rem] leading-tight"
+              />
+            )}
             <div className="truncate font-display text-base font-bold tracking-tight">
               {title}
             </div>
-            {!subPage && current === "home" && siteDescription && (
+            {!isDevSite && !subPage && current === "home" && siteDescription && (
               <div className="truncate text-[0.65rem] text-muted-foreground">
                 {siteDescription}
               </div>
             )}
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-1">
+            {isDevSite && (
+              <VersionLogButton
+                latest={latestChangelog}
+                className="px-1 text-[0.68rem]"
+              />
+            )}
             <NotificationBell />
             <ThemeToggle />
           </div>

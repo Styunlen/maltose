@@ -31,6 +31,7 @@ import {
   BreadcrumbPage,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
+import type { ChangelogVersion } from "@/lib/changelog";
 
 interface LayoutShellProps {
   menu?: {
@@ -58,6 +59,9 @@ interface LayoutShellProps {
   } | null;
   pathname?: string;
   sidebarStartsAfterIntro?: boolean;
+  isDevSite?: boolean;
+  latestChangelog?: ChangelogVersion | null;
+  inProgressHtml?: string;
   children: React.ReactNode;
 }
 
@@ -70,6 +74,9 @@ export default function LayoutShell({
   initialUser = null,
   pathname,
   sidebarStartsAfterIntro = false,
+  isDevSite = false,
+  latestChangelog = null,
+  inProgressHtml = "",
   children,
 }: LayoutShellProps) {
   const railRootRef = React.useRef<HTMLDivElement>(null);
@@ -114,11 +121,17 @@ export default function LayoutShell({
               pathname={pathname}
               siteName={generalSettings?.title || "Blog"}
               siteDescription={generalSettings?.description || ""}
+              isDevSite={isDevSite}
+              latestChangelog={latestChangelog}
+              inProgressHtml={inProgressHtml}
             />
             <SiteHeader
               menu={menu}
               generalSettings={generalSettings}
               homepageIntroChrome={sidebarStartsAfterIntro}
+              isDevSite={isDevSite}
+              latestChangelog={latestChangelog}
+              inProgressHtml={inProgressHtml}
             />
             <SidebarProvider>
               <SidebarLeft

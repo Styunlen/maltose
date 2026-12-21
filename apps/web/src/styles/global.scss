@@ -2331,3 +2331,67 @@ html[data-maltose-scrolling="true"] :is(
   backdrop-filter: none !important;
   transition: none !important;
 }
+
+/* ─── Changelog (version log) content ─────────────────────────────────── */
+.changelog-prose {
+  font-size: 0.875rem;
+  line-height: 1.75;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.changelog-prose h2 {
+  margin: 1.1rem 0 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--primary);
+}
+.changelog-prose h2:first-child {
+  margin-top: 0;
+}
+.changelog-prose h3 {
+  margin: 0.9rem 0 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--foreground);
+}
+.changelog-prose p {
+  margin: 0.5rem 0;
+}
+.changelog-prose ul,
+.changelog-prose ol {
+  margin: 0.4rem 0;
+  padding-left: 1.25rem;
+}
+.changelog-prose ul {
+  list-style: disc;
+}
+.changelog-prose ol {
+  list-style: decimal;
+}
+.changelog-prose li {
+  margin: 0.3rem 0;
+}
+.changelog-prose li::marker {
+  color: var(--primary);
+}
+.changelog-prose strong {
+  font-weight: 700;
+  color: var(--foreground);
+}
+.changelog-prose code {
+  padding: 0.1rem 0.35rem;
+  border-radius: calc(var(--radius) - 6px);
+  background: var(--muted);
+  font-size: 0.82em;
+}
+.changelog-prose a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.changelog-prose blockquote {
+  margin: 0.6rem 0;
+  padding-left: 0.85rem;
+  border-left: 3px solid var(--border);
+  color: var(--muted-foreground);
+}

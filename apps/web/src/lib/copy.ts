@@ -47,6 +47,19 @@ const zh = {
   "comments.newCount": "{count} 条新评论，点击查看",
   "comments.newOne": "有 1 条新评论，点击查看",
   "comments.newMany": "有 {count} 条新评论，点击查看",
+
+  "dev.siteNotice": "这里是开发站点",
+  "dev.inProgressTitle": "正在开发的功能",
+  "dev.inProgressEmpty": "暂无正在开发的功能",
+
+  "changelog.entry": "版本日志",
+  "changelog.title": "版本日志",
+  "changelog.kicker": "Changelog",
+  "changelog.viewAll": "查看全部",
+  "changelog.empty": "暂无版本日志",
+  "changelog.pageDescription": "主题版本更新记录",
+  "changelog.settingsTitle": "关于",
+  "changelog.settingsDescription": "查看主题版本更新记录。",
 } as const;
 
 export type CopyKey = keyof typeof zh;

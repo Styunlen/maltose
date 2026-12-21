@@ -7,7 +7,10 @@ import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationBell from "@/components/NotificationBell";
 import SettingsDrawer from "@/components/SettingsDrawer";
+import DevSiteNotice from "@/components/DevSiteNotice";
+import VersionLogButton from "@/components/VersionLogButton";
 import { toggleRightRail } from "@/lib/right-rail-store";
+import type { ChangelogVersion } from "@/lib/changelog";
 
 interface SiteHeaderProps {
   menu?: {
@@ -26,6 +29,9 @@ interface SiteHeaderProps {
     description: string;
   };
   homepageIntroChrome?: boolean;
+  isDevSite?: boolean;
+  latestChangelog?: ChangelogVersion | null;
+  inProgressHtml?: string;
 }
 
 export const CONTENT_HEADER_HEIGHT = 64;
@@ -85,6 +91,9 @@ export default function SiteHeader({
   menu,
   generalSettings,
   homepageIntroChrome = false,
+  isDevSite = false,
+  latestChangelog = null,
+  inProgressHtml = "",
 }: SiteHeaderProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [headerModel, setHeaderModel] = React.useState<SiteHeaderScrollModel>({
@@ -173,6 +182,10 @@ export default function SiteHeader({
             {generalSettings?.title || "Blog"}
           </a>
 
+          {isDevSite && (
+            <DevSiteNotice inProgressHtml={inProgressHtml} className="ml-2" />
+          )}
+
           {/* Desktop navigation */}
           <nav className="hidden md:flex items-center gap-0.5 ml-6">
             {menu?.menuItems?.nodes
@@ -189,6 +202,12 @@ export default function SiteHeader({
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
+            {isDevSite && (
+              <VersionLogButton
+                latest={latestChangelog}
+                className="mr-1 px-1.5"
+              />
+            )}
             <ThemeToggle />
             <NotificationBell />
             {/* Right-rail toggle for 1280–1536px where the fixed right rail is
@@ -214,7 +233,10 @@ export default function SiteHeader({
                 <Search data-icon="inline-start" />
               </a>
             </Button>
-            <SettingsDrawer />
+            <SettingsDrawer
+              latestChangelog={latestChangelog}
+              showVersionLog={!isDevSite}
+            />
 
             {/* Mobile hamburger */}
             <Button

@@ -7,6 +7,8 @@ import MobileSplash from "../components/MobileSplash.astro";
 import LayoutShell from "./LayoutShell";
 import { getLayoutData } from "@/api/ssr";
 import { getCustomizationPreview } from "@/lib/customization";
+import { getChangelog } from "@/lib/changelog";
+import { isDevSite as detectDevSite } from "@/lib/site-env";
 import { logger } from "@/lib/logger";
 import { SITE_NAME } from "@/lib/site-meta";
 import type { DocumentSlots } from "@/lib/document-slots";
@@ -65,6 +67,9 @@ if (previewToken) {
   Astro.response.headers.set("Cache-Control", "private, no-store");
   Astro.response.headers.set("X-Robots-Tag", "noindex");
 }
+
+const changelog = getChangelog();
+const devSite = detectDevSite(Astro.url.hostname);
 
 const customHeadHtml =
   typeof siteConfig?.customHeadHtml === "string"
@@ -279,6 +284,9 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
       sidebarStartsAfterIntro={sidebarStartsAfterIntro}
       initialUser={Astro.locals.user ?? null}
       pathname={Astro.url.pathname}
+      isDevSite={devSite}
+      latestChangelog={changelog.latest}
+      inProgressHtml={changelog.inProgressHtml}
       client:load
     >
       <slot />

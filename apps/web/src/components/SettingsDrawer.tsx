@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Settings2 } from "lucide-react";
+import { ChevronRight, Settings2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +17,9 @@ import {
 import { useMcAvatarVisibility } from "@/hooks/useMcAvatarVisibility";
 import { useHomeEffects } from "@/hooks/useHomeEffects";
 import ReadingSettingsPanel from "@/components/ReadingSettingsPanel";
+import ChangelogDialog from "@/components/ChangelogDialog";
+import { t } from "@/lib/copy";
+import type { ChangelogVersion } from "@/lib/changelog";
 import { cn } from "@/lib/utils";
 
 function SettingsSection({
@@ -119,8 +122,15 @@ function HomeEffectsSwitch() {
   );
 }
 
-export default function SettingsDrawer() {
+export default function SettingsDrawer({
+  latestChangelog = null,
+  showVersionLog = false,
+}: {
+  latestChangelog?: ChangelogVersion | null;
+  showVersionLog?: boolean;
+}) {
   const [open, setOpen] = React.useState(false);
+  const [changelogOpen, setChangelogOpen] = React.useState(false);
 
   // The left-rail "设置" entry opens this drawer via a window event
   // (the drawer lives in SiteHeader, the trigger lives in SidebarLeft).
@@ -131,6 +141,7 @@ export default function SettingsDrawer() {
   }, []);
 
   return (
+    <>
     <Drawer open={open} onOpenChange={setOpen} swipeDirection="right">
       <DrawerTrigger
         render={
@@ -178,8 +189,34 @@ export default function SettingsDrawer() {
               <McAvatarVisibilitySwitch />
             </SettingsRow>
           </SettingsSection>
+          {showVersionLog && (
+            <SettingsSection
+              title={t("changelog.settingsTitle")}
+              description={t("changelog.settingsDescription")}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setChangelogOpen(true);
+                }}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-muted/60 p-3 text-left transition-colors hover:bg-primary/10"
+              >
+                <span className="text-sm font-bold text-foreground">
+                  {t("changelog.entry")}
+                </span>
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </button>
+            </SettingsSection>
+          )}
         </DrawerBody>
       </DrawerContent>
     </Drawer>
+    <ChangelogDialog
+      open={changelogOpen}
+      onClose={() => setChangelogOpen(false)}
+      latest={latestChangelog}
+    />
+    </>
   );
 }

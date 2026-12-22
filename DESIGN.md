@@ -34,6 +34,15 @@ semantic variables rather than new literal colors.
   ramps. Do not add a second primary accent.
 - Aceternity demo colors are not copied into the brand surface. Theme values
   are supplied through wrapper props or CSS variables.
+- **Seasonal decoration pack exception**: an explicitly enabled decoration pack
+  (ADR-0070) may temporarily override semantic palette tokens for its active
+  display segment (the first pack uses audited 晴雪 light / 雪夜 dark palettes:
+  ice-blue `--primary-color` and cold surfaces while preserving semantic
+  warning/destructive colors, typography, layout and the hero illustration).
+  The override uses CSS variables, never edits the saved reading preference,
+  and a personal color chosen during the segment becomes visible after it ends.
+  Packs are code-defined and server-validated; arbitrary admin CSS colors are
+  not accepted.
 - Decorative effect layers never carry meaning and are `aria-hidden`.
 
 ## 3. Typography
@@ -252,7 +261,15 @@ mechanics rather than new spacing tokens.
 ### Rules
 
 - Motion serves the scroll transition or a real control state; no decorative
-  local loops remain outside the approved Aceternity components.
+  local loops remain outside the approved Aceternity components and the active
+  seasonal pack's snowfall layer (ADR-0070). The snowfall layer is a single
+  fixed, pointer-transparent canvas capped at 30–32fps, pauses on hidden tabs,
+  reduces density off the homepage and on mobile, skips visible input/dialog
+  regions, is never mounted under `prefers-reduced-motion: reduce` and is
+  unmounted when the visitor opts out. Static snowcaps are hand-drawn overlays
+  with no animation; they only attach to the site title, post cards and some
+  sidebar/mobile-title chrome, never to article bodies, comments, form fields
+  or bottom navigation.
 - `prefers-reduced-motion: reduce` takes precedence over the settings toggle.
 - Effect loops are not mounted when effects are disabled, reduced motion is
   active, or the banner is scrolled out of view. Decorative layers do not

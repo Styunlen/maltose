@@ -16,8 +16,8 @@
 | 阶段 4：说说独立标签、归档页与搜索 | pending | 未开始 |
 | 阶段 5：SSE 稳定性修复 | pending | 未开始 |
 | 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
-| 追加批次 B（2026-12-22）：`/分页测试` 插件区块修复 | in progress | 本地实现完成且本地 Playwright 验证通过；待部署 dev 验收 |
-| 追加批次 C（2026-12-22）：表情包尺寸设置与原图查看 | in progress | 本地实现完成；生产 WP 主题已备份同步并执行迁移（备份 `/root/maltose-size-backup-20261222-221259/`）；本地真实数据验收通过；待部署 dev 验收 |
+| 追加批次 B（2026-12-22）：`/分页测试` 插件区块修复 | done | 已合并 `develop`（`9d6471e`）并部署 `dev.styunlen.cn`；Playwright 直接/ClientRouter/重复进入验证通过（NextGEN 幻灯片 500px/11 slides；Kadence Posts 3 个 `.loop-entry`、缩略图 219×146）；待你本人验收后统一发版 |
+| 追加批次 C（2026-12-22）：表情包尺寸设置与原图查看 | done | 已合并 `develop`（`9d6471e`、`4d7e572`）并部署 dev；WP 主题已同步并执行迁移（备份 `/root/maltose-size-backup-20261222-221259/`）；dev Playwright 验证尺寸/原图/长按/Escape 保留选择器；待你本人验收后统一发版 |
 | 跨阶段：dev 验收、用户审核、统一发版 | pending | 等待后续阶段完成 |
 
 ### 当前工作区状态（2026-12-22）
@@ -47,6 +47,8 @@
 - 2026-12-22：排查线上自定义表情加载失败事故；记录 proxy 缓存评估（未实施）。
 - 2026-12-22：按全局 AGENTS.md 新流程补录本计划与实时进度到仓库；提交 `be2a35c`（本文件）；dotfiles 提交 `6f48cb2` 同步全局工作流规则。
 - 2026-12-22：用户追加 3 项需求（dev nginx 限制 IP、`/分页测试` 插件区块显示异常、表情包自定义像素与原图查看），经澄清后批准追加批次方案；更新本文件进度与 §8 记录，开始本地实现。
+- 2026-12-22：dev nginx 备份 `~/nginx.conf.bak-20261222-221058` 后写回补丁并经 ops tmux root reload 验证；生产 WP 主题备份 `/root/maltose-size-backup-20261222-221259/` 后同步 4 个文件并执行 `reaction-packs-picker-size@1`；提交 `0f1238e`/`bb4c95e`/`11c797c` 合并 `9d6471e` 推送 develop，Deploy Staging 成功，dev 验收通过。
+- 2026-12-22：修复原图灯箱 Escape 同时关闭选择器：`175c3c1` 合并 `4d7e572` 推送 develop，Deploy Staging 成功，dev 复验通过。用户指示开发期 WP 侧变更与数据迁移在最终发版时统一整合为一个数据迁移（已登记 §8 WP 变更台账）。
 
 ---
 
@@ -252,6 +254,14 @@
 - dev nginx 已写回并 reload（经用户创建的 ops tmux root）：备份 `/home/styunlen/nginx.conf.bak-20261222-221058`；验证 `https://dev.styunlen.cn/` 与 `/api/health` 200；直接 IP（无 SNI）TLS 握手拒绝；`--resolve dev.styunlen.cn:443:<dev-ip>` 200；SNI 为 dev 但 Host 伪造为 IP/attacker.example 返回 444（空响应）；`nginx -t` 通过。
 - 生产 WordPress 主题已备份到 `/root/maltose-size-backup-20261222-221259/` 并同步 4 个文件（`class-reaction-packs.php`、`class-migrations.php`、`assets/admin/admin.js`、`assets/admin/admin.css`，md5 与本地一致）；执行迁移 `reaction-packs-picker-size@1`：`applied=true, ok=true, schema=3`，重复执行返回 `already=true`；`wp_maltose_reaction_packs.picker_size_px smallint(5) NULL` 列已添加；现有表情包 id=6 仍为 `picker_scale=200, picker_size_px=NULL`，表情/互动数据无改动。
 - 本地生产构建（真实 WordPress 数据）复验：表情选择器 `pickerScale=200` 时图片 46.4px、网格 `calc(2.15rem * 2)`；预览灯箱加载 `originalUrl` 640×640 原图；`/分页测试` 生产构建 NextGEN 幻灯片可见 500px/11 slides、Kadence Posts 3 个 `.loop-entry`、缩略图 219×146。
+
+### dev 部署与验收结果（2026-12-22）
+- 提交：`0f1238e`（WordPress 内容原样渲染 + 通用脚本 rerun）、`bb4c95e`（表情包像素尺寸与原图预览，含 admin media picker 基线修复）、`11c797c`（计划记录/WP 变更台账）；合并 `9d6471e` 推送 `develop`，Deploy Staging 成功；`dev.styunlen.cn/api/health` commit `9d6471e`。
+- dev Playwright 验收：
+  - `/分页测试` 直接打开、ClientRouter 首次与再次进入：NextGEN 幻灯片 `visibility:visible`、500px、11 slides；Kadence Posts `.loop-entry`=3、缩略图 219×146。
+  - 表情选择器（真实生产 WP 数据，`小栗子` `pickerScale=200`）：图片 46.4px、网格 `calc(2.15rem * 2)`；预览打开 640×640 原图并显示名称；触屏长按打开同一灯箱且不触发回复/选择；Escape 仅关闭灯箱并保留选择器。
+- Escape 交互修复：`175c3c1`（`EmojiOriginalLightbox` 捕获阶段处理 Escape），合并 `4d7e572` 推送 `develop`，Deploy Staging 成功；dev `/api/health` commit `4d7e572`，复验通过（灯箱关闭、选择器仍打开）。
+- dev nginx 限制复验：域名 200；直接 IP 无 SNI 握手拒绝；伪造 Host 返回 444。
 
 ### WP 侧开发期变更登记（发版时统一整合为一个数据迁移）
 

@@ -76,6 +76,28 @@ describe("shared SSE client", () => {
     expect(FakeEventSource.instances[0].closed).toBe(true);
   });
 
+  it("subscribes to the public decorations channel and dispatches version events", () => {
+    const received: Array<{ event: string; data: unknown }> = [];
+    const off = subscribeSSE(["decorations"], (event, data) => {
+      received.push({ event, data });
+    });
+    const source = FakeEventSource.instances[0];
+    expect(source.url).toBe("/api/events/stream?channels=decorations");
+    source.emit("decoration", {
+      env: "production",
+      revision: 2,
+      fingerprint: "abc",
+    });
+    expect(received).toEqual([
+      {
+        event: "decoration",
+        data: { env: "production", revision: 2, fingerprint: "abc" },
+      },
+    ]);
+    off();
+    expect(source.closed).toBe(true);
+  });
+
   it("reconnects when the signed-in user changes so the old user channel drops", () => {
     syncSSEAuth(null);
     const off = subscribeSSE(["post:1469"], () => undefined);

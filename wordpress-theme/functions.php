@@ -71,6 +71,7 @@ require_once $theme_dir . '/includes/class-moments.php';
 require_once $theme_dir . '/includes/class-announcements.php';
 require_once $theme_dir . '/includes/class-site-config.php';
 require_once $theme_dir . '/includes/class-customization.php';
+require_once $theme_dir . '/includes/class-decorations.php';
 require_once $theme_dir . '/includes/class-comment-history.php';
 require_once $theme_dir . '/includes/class-rest-controller.php';
 require_once $theme_dir . '/includes/class-admin-app.php';
@@ -98,6 +99,7 @@ add_action('graphql_register_types', [MaltoseBlockReference::class, 'registerReb
 add_action('graphql_register_types', [MaltoseAnnouncements::class, 'register']);
 add_action('graphql_register_types', [MaltoseSiteConfig::class, 'register']);
 MaltoseCustomization::init();
+MaltoseDecorations::init();
 add_action('graphql_register_types', [MaltoseCommentHistory::class, 'register']);
 add_action('init', [MaltoseCommentHistory::class, 'init']);
 add_action('graphql_register_types', [MaltoseCommentGroup::class, 'register']);

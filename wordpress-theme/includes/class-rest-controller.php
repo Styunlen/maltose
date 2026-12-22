@@ -80,6 +80,39 @@ class MaltoseRestController {
             'permission_callback' => '__return_true',
             'callback'            => [self::class, 'getCustomizationPreview'],
         ]);
+        // Seasonal decorations: admin config/preview writes plus signed
+        // reads for the Astro front end. Dev and production configs are
+        // separate options; preview drafts are bound to one environment.
+        register_rest_route(self::NAMESPACE, '/decorations/(?P<env>dev|production)', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canManageDecoration'],
+            'callback'            => [self::class, 'getDecorationConfig'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/decorations/(?P<env>dev|production)', [
+            'methods'             => WP_REST_Server::EDITABLE,
+            'permission_callback' => [self::class, 'canManageDecoration'],
+            'callback'            => [self::class, 'updateDecorationConfig'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/decorations/preview', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'canManageDecoration'],
+            'callback'            => [self::class, 'saveDecorationPreview'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/decorations/preview', [
+            'methods'             => WP_REST_Server::DELETABLE,
+            'permission_callback' => [self::class, 'canManageDecoration'],
+            'callback'            => [self::class, 'deleteDecorationPreview'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/decorations/preview', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canReadSigned'],
+            'callback'            => [self::class, 'getDecorationPreview'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/decorations/published/(?P<env>dev|production)', [
+            'methods'             => WP_REST_Server::READABLE,
+            'permission_callback' => [self::class, 'canReadSigned'],
+            'callback'            => [self::class, 'getPublishedDecorations'],
+        ]);
         register_rest_route(self::NAMESPACE, '/announcements', [
             'methods'             => WP_REST_Server::READABLE,
             'permission_callback' => [self::class, 'canManage'],
@@ -856,6 +889,95 @@ class MaltoseRestController {
             return $result;
         }
         return rest_ensure_response(['ok' => true]);
+    }
+
+    // ── 节日限定装饰（Holiday Decorations）────────────────────────────────
+
+    public static function canManageDecoration(WP_REST_Request $request): bool {
+        if (!is_user_logged_in() || !current_user_can('manage_options')) {
+            return false;
+        }
+        $nonce = $request->get_header('X-WP-Nonce');
+        return is_string($nonce) && $nonce !== '' && (bool) wp_verify_nonce($nonce, 'wp_rest');
+    }
+
+    public static function canReadSigned(): bool {
+        return MaltoseCustomization::verifySignedRequest();
+    }
+
+    public static function getDecorationConfig(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $env = (string) $request['env'];
+        if (!in_array($env, ['dev', 'production'], true)) {
+            return new WP_Error('invalid_env', '未知装饰环境。', ['status' => 400]);
+        }
+        $payload = MaltoseDecorations::adminPayload($env);
+        $response = rest_ensure_response(['ok' => true] + $payload);
+        $response->header('Cache-Control', 'private, no-store');
+        return $response;
+    }
+
+    public static function updateDecorationConfig(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $env = (string) $request['env'];
+        if (!in_array($env, ['dev', 'production'], true)) {
+            return new WP_Error('invalid_env', '未知装饰环境。', ['status' => 400]);
+        }
+        $result = MaltoseDecorations::saveAdminConfig($env, self::requestBody($request));
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        $response = rest_ensure_response([
+            'ok'        => true,
+            'unchanged' => !empty($result['unchanged']),
+        ] + $result['payload']);
+        $response->header('Cache-Control', 'private, no-store');
+        return $response;
+    }
+
+    public static function saveDecorationPreview(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $body = self::requestBody($request);
+        $env = isset($body['env']) && is_string($body['env']) ? $body['env'] : '';
+        $result = MaltoseDecorations::savePreview($env, $body);
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        $response = rest_ensure_response($result);
+        $response->header('Cache-Control', 'private, no-store');
+        return $response;
+    }
+
+    public static function deleteDecorationPreview(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $result = MaltoseDecorations::deletePreview(self::requestBody($request));
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return rest_ensure_response($result);
+    }
+
+    public static function getDecorationPreview(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $env = $request->get_param('env');
+        $token = $request->get_param('token');
+        $result = MaltoseDecorations::previewPayload(
+            is_string($env) ? $env : '',
+            is_string($token) ? $token : ''
+        );
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        $response = rest_ensure_response($result);
+        $response->header('Cache-Control', 'private, no-store');
+        $response->header('X-Robots-Tag', 'noindex');
+        return $response;
+    }
+
+    public static function getPublishedDecorations(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $env = (string) $request['env'];
+        if (!in_array($env, ['dev', 'production'], true)) {
+            return new WP_Error('invalid_env', '未知装饰环境。', ['status' => 400]);
+        }
+        $response = rest_ensure_response(MaltoseDecorations::publishedPayload($env));
+        $response->header('Cache-Control', 'private, no-store');
+        $response->header('X-Robots-Tag', 'noindex');
+        return $response;
     }
 
     // ── 测试数据（/分页测试，ADR-0051） ─────────────────────────────────────

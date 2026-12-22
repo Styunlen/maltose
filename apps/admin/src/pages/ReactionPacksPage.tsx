@@ -47,6 +47,23 @@ function pickMediaImage(): Promise<{ id: number; url: string } | null> {
       library: { type: "image" },
       multiple: false,
     });
+    // Kadence Blocks injects a higher-priority Pexels tab into the Select
+    // frame's router. If that tab becomes active on open, the WordPress media
+    // library grid and its confirm toolbar are hidden; always land on the
+    // built-in library so the "使用这张图片" button is visible.
+    frame.on("open", () => {
+      try {
+        const root = (frame.$el?.[0] ?? document) as ParentNode;
+        const browseTab = root.querySelector?.(
+          ".media-router #menu-item-browse",
+        ) as HTMLElement | null;
+        if (browseTab && !browseTab.classList.contains("active")) {
+          browseTab.click();
+        }
+      } catch {
+        // Best-effort tab switch; the library grid remains usable manually.
+      }
+    });
     frame.on("select", () => {
       const attachment = frame.state().get("selection").first()?.toJSON();
       if (attachment?.id) {
@@ -63,7 +80,11 @@ function pickMediaImage(): Promise<{ id: number; url: string } | null> {
         finish(null);
       }
     });
-    frame.on("close", () => finish(null));
+    frame.on("close", () => {
+      // WordPress fires `close` before `select` when the toolbar confirm
+      // button is clicked; defer the cancel path so a selection can win.
+      window.setTimeout(() => finish(null), 0);
+    });
     frame.open();
   });
 }
@@ -84,19 +105,26 @@ function PackCard({
   const [pickerScale, setPickerScale] = React.useState(
     String(pack.pickerScale ?? 100),
   );
+  const [pickerSizePx, setPickerSizePx] = React.useState(
+    pack.pickerSizePx == null ? "" : String(pack.pickerSizePx),
+  );
   const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
     setName(pack.name);
     setSort(String(pack.sortOrder));
     setPickerScale(String(pack.pickerScale ?? 100));
-  }, [pack.name, pack.sortOrder, pack.pickerScale]);
+    setPickerSizePx(
+      pack.pickerSizePx == null ? "" : String(pack.pickerSizePx),
+    );
+  }, [pack.name, pack.sortOrder, pack.pickerScale, pack.pickerSizePx]);
 
   const savePack = async (payload: {
     name?: string;
     enabled?: boolean;
     sortOrder?: number;
     pickerScale?: number;
+    pickerSizePx?: number | null;
   }) => {
     setBusy(true);
     try {
@@ -107,6 +135,9 @@ function PackCard({
       setName(pack.name);
       setSort(String(pack.sortOrder));
       setPickerScale(String(pack.pickerScale ?? 100));
+      setPickerSizePx(
+        pack.pickerSizePx == null ? "" : String(pack.pickerSizePx),
+      );
     } finally {
       setBusy(false);
     }
@@ -118,10 +149,31 @@ function PackCard({
       setPickerScale(String(pack.pickerScale ?? 100));
       return;
     }
-    const value = Math.min(200, Math.max(80, Math.round(raw)));
+    const value = Math.min(400, Math.max(80, Math.round(raw)));
     setPickerScale(String(value));
     if (value === (pack.pickerScale ?? 100)) return;
     void savePack({ pickerScale: value });
+  };
+
+  const commitPickerSizePx = () => {
+    const trimmed = pickerSizePx.trim();
+    if (trimmed === "") {
+      setPickerSizePx("");
+      if (pack.pickerSizePx == null) return;
+      void savePack({ pickerSizePx: null });
+      return;
+    }
+    const raw = Number(trimmed);
+    if (!Number.isFinite(raw)) {
+      setPickerSizePx(
+        pack.pickerSizePx == null ? "" : String(pack.pickerSizePx),
+      );
+      return;
+    }
+    const value = Math.min(200, Math.max(16, Math.round(raw)));
+    setPickerSizePx(String(value));
+    if (value === pack.pickerSizePx) return;
+    void savePack({ pickerSizePx: value });
   };
 
   const commitName = () => {
@@ -203,13 +255,13 @@ function PackCard({
         </label>
         <label
           className="flex items-center gap-2 text-xs text-muted-foreground"
-          title="仅影响表情选择器网格，不影响 reaction 胶囊；范围 80–200%"
+          title="控制表情选择器网格密度（每列最小宽度）；未填固定像素时也联动图片大小；范围 80–400%"
         >
           网格缩放
           <TextInput
             type="number"
             min={80}
-            max={200}
+            max={400}
             step={5}
             value={pickerScale}
             onChange={(event) => setPickerScale(event.target.value)}
@@ -225,6 +277,31 @@ function PackCard({
           />
           <span>%</span>
         </label>
+        <label
+          className="flex items-center gap-2 text-xs text-muted-foreground"
+          title="固定表情选择器内图片的显示尺寸；范围 16–200 px，留空则跟随网格缩放；图片大于网格单元时会自动撑开网格"
+        >
+          表情像素
+          <TextInput
+            type="number"
+            min={16}
+            max={200}
+            step={4}
+            placeholder="跟随缩放"
+            value={pickerSizePx}
+            onChange={(event) => setPickerSizePx(event.target.value)}
+            onBlur={commitPickerSizePx}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.currentTarget.blur();
+              }
+            }}
+            disabled={busy}
+            className="w-24"
+            aria-label="表情包固定像素大小"
+          />
+          <span>px</span>
+        </label>
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           启用
           <Switch
@@ -238,6 +315,13 @@ function PackCard({
             <Trash2 className="size-4" />
           </Button>
         </div>
+      </div>
+
+      <div className="mb-4 rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+        <span className="font-medium text-foreground">网格缩放</span>{" "}
+        调整表情选择器网格密度与列数（80–400%）；{" "}
+        <span className="font-medium text-foreground">表情像素</span>{" "}
+        固定图片显示大小（16–200 px，留空跟随缩放）；图片大于网格单元时会自动撑开网格。
       </div>
 
       {pack.emojis.length === 0 ? (
@@ -435,7 +519,7 @@ export function ReactionPacksPage() {
     <>
       <PageHeader
         title="互动表情"
-        description="管理自定义 reaction 表情包：前台按表情包分组展示，支持后台增删改、启停与排序。每个表情包可单独设置选择器网格缩放（80–200%），不影响 reaction 胶囊。"
+        description="管理自定义 reaction 表情包：前台按表情包分组展示，支持后台增删改、启停与排序。每个表情包可分别设置选择器网格缩放（80–400%）与可选固定像素大小（16–200 px），不影响 reaction 胶囊。"
         actions={
           <Button onClick={() => setCreatingPack(true)} disabled={creatingPack}>
             <Plus className="size-4" />

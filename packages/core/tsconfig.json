@@ -9,7 +9,8 @@
       "ES2022"
     ],
     "types": [],
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "resolveJsonModule": true
   },
   "include": [
     "src"

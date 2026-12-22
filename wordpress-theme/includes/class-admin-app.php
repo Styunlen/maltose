@@ -45,11 +45,19 @@ class MaltoseAdminApp {
         $js  = get_theme_file_path(self::ASSET_DIR . '/admin.js');
         $css = get_theme_file_path(self::ASSET_DIR . '/admin.css');
 
+        // Media scripts must be enqueued (and localized) before the admin app
+        // so `wp.media` / `_wpMediaViewsL10n` are fully available when the
+        // React bundle runs. The handle also declares media-editor as a
+        // dependency so WordPress prints the media stack first.
+        if (function_exists('wp_enqueue_media')) {
+            wp_enqueue_media();
+        }
+
         if (file_exists($js)) {
             wp_enqueue_script(
                 self::HANDLE_JS,
                 get_theme_file_uri(self::ASSET_DIR . '/admin.js'),
-                [],
+                ['media-editor'],
                 (string) filemtime($js),
                 true
             );
@@ -61,10 +69,6 @@ class MaltoseAdminApp {
                 [],
                 (string) filemtime($css)
             );
-        }
-
-        if (function_exists('wp_enqueue_media')) {
-            wp_enqueue_media();
         }
 
         wp_localize_script(self::HANDLE_JS, 'MaltoseAdminConfig', [

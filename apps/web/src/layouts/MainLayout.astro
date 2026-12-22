@@ -1,12 +1,16 @@
 ---
 import "@/styles/tailwind.css";
 import "@/styles/global.scss";
+import "@/styles/decorations.css";
 import { ClientRouter } from "astro:transitions";
 import SiteFooter from "../components/SiteFooter.astro";
 import MobileSplash from "../components/MobileSplash.astro";
 import LayoutShell from "./LayoutShell";
 import { getLayoutData } from "@/api/ssr";
 import { getCustomizationPreview } from "@/lib/customization";
+import { getDecorationEnvironment } from "@/lib/decorations-env";
+import { getDecorationPreviewSnapshot } from "@/lib/decorations-server";
+import type { DecorationPreviewInput } from "@/components/DecorationHost";
 import { logger } from "@/lib/logger";
 import { SITE_NAME } from "@/lib/site-meta";
 import type { DocumentSlots } from "@/lib/document-slots";
@@ -64,6 +68,41 @@ if (previewToken) {
   }
   Astro.response.headers.set("Cache-Control", "private, no-store");
   Astro.response.headers.set("X-Robots-Tag", "noindex");
+}
+
+// Admin seasonal-decoration preview: private env-scoped draft rendered through
+// a signed token. Never cached; expired tokens show an explicit notice rather
+// than pretending the published site is the draft.
+const decorationPreviewToken = Astro.url.searchParams.get("maltose_decoration_preview");
+let decorationPreview: DecorationPreviewInput | null = null;
+if (decorationPreviewToken) {
+  Astro.response.headers.set("Cache-Control", "private, no-store");
+  Astro.response.headers.set("X-Robots-Tag", "noindex");
+  const decorationEnv = getDecorationEnvironment(Astro.url.hostname);
+  const previewResult = await getDecorationPreviewSnapshot(
+    decorationPreviewToken,
+    decorationEnv,
+    {
+      sim: Astro.url.searchParams.get("decor_sim"),
+      pack: Astro.url.searchParams.get("decor_pack"),
+    },
+  );
+  if (previewResult.status === "ok" && previewResult.snapshot) {
+    decorationPreview = {
+      status: "ok",
+      snapshot: previewResult.snapshot,
+      environment: previewResult.environment,
+      evaluatedAt: previewResult.evaluatedAt,
+      simulated: previewResult.simulated,
+      forcedPackId: previewResult.forcedPackId,
+    };
+  } else {
+    decorationPreview = {
+      status: previewResult.status,
+      environment: previewResult.environment,
+      details: previewResult.details,
+    };
+  }
 }
 
 const customHeadHtml =
@@ -279,6 +318,7 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
       sidebarStartsAfterIntro={sidebarStartsAfterIntro}
       initialUser={Astro.locals.user ?? null}
       pathname={Astro.url.pathname}
+      decorationPreview={decorationPreview}
       client:load
     >
       <slot />

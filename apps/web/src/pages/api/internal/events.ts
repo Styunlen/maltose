@@ -1,7 +1,12 @@
 import type { APIRoute } from "astro";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getSafeClientAddress } from "@/lib/client-address";
-import { publishMany, publishPostEvent } from "@/lib/event-bus";
+import { publish, publishMany, publishPostEvent } from "@/lib/event-bus";
+import {
+  DECORATIONS_CHANNEL,
+  DECORATIONS_EVENT,
+  invalidateDecorationSource,
+} from "@/lib/decorations-server";
 
 export const prerender = false;
 
@@ -59,10 +64,43 @@ export const POST: APIRoute = async (context) => {
       event?: unknown;
       eventId?: unknown;
       data?: unknown;
+      env?: unknown;
+      revision?: unknown;
+      fingerprint?: unknown;
+      at?: unknown;
     }
     const body = (await context.request.json().catch(() => null)) as
       | EventBody
       | null;
+
+    if (body?.type === "decoration") {
+      const env = body.env;
+      const revision = Number(body.revision);
+      const fingerprint = body.fingerprint;
+      if (
+        env !== "production" ||
+        !Number.isInteger(revision) ||
+        revision < 0 ||
+        typeof fingerprint !== "string" ||
+        !/^[a-f0-9]{16,64}$/.test(fingerprint)
+      ) {
+        return new Response(JSON.stringify({ error: "invalid decoration event" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      invalidateDecorationSource("production");
+      publish(DECORATIONS_CHANNEL, DECORATIONS_EVENT, {
+        env: "production",
+        revision,
+        fingerprint,
+        at: typeof body.at === "number" && Number.isFinite(body.at) ? body.at : Date.now(),
+      });
+      return new Response(JSON.stringify({ ok: true, delivered: 1 }), {
+        status: 202,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
 
     if (body?.type === "post-event") {
       const postId = Number(body.postId);

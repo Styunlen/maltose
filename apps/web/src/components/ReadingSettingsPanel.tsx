@@ -6,6 +6,11 @@ import { Moon, RotateCcw, Sun } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import {
+  decorationStore,
+  setVisitorDecorationChoice,
+  type VisitorDecorationChoice,
+} from "@/stores/decoration-store";
+import {
   initTheme,
   themeStore,
   toggleTheme,
@@ -156,6 +161,7 @@ export default function ReadingSettingsPanel({
 }) {
   const settings = useStore(readingSettingsStore);
   const theme = useStore(themeStore);
+  const decoration = useStore(decorationStore);
   const dark = theme === "dark";
 
   React.useEffect(() => {
@@ -269,7 +275,42 @@ export default function ReadingSettingsPanel({
             );
           })}
         </div>
+        {decoration.effective.palette && (
+          <p
+            role="status"
+            className="rounded-lg border border-primary/25 bg-primary/10 px-2.5 py-2 text-[0.68rem] leading-relaxed text-foreground/75"
+          >
+            本次节日配色生效中；新选择的个人色将在本次装饰结束后生效。
+          </p>
+        )}
       </PanelRow>
+
+      {decoration.snapshot?.current && (
+        <PanelRow
+          label={`节日装饰 · ${decoration.snapshot.current.name}`}
+          hint={
+            <span className="text-[0.68rem] text-muted-foreground">
+              仅本次展示
+            </span>
+          }
+        >
+          <Segmented<VisitorDecorationChoice>
+            label="节日装饰偏好"
+            value={decoration.choice}
+            options={[
+              { value: "follow", label: "跟随站点" },
+              { value: "static", label: "仅静态" },
+              { value: "off", label: "关闭" },
+            ]}
+            columns={3}
+            onChange={(choice) => setVisitorDecorationChoice(choice)}
+          />
+          <p className="text-[0.68rem] leading-relaxed text-muted-foreground">
+            只记到本次展示结束；下一轮开始会重新跟随站点。仅静态会停下飘雪，保留积雪和配色；关闭会退出本次全部节日装饰。
+            {decoration.preview ? "（预览模式不会保存访客偏好）" : ""}
+          </p>
+        </PanelRow>
+      )}
 
       <PanelRow
         label="滚动帧率上限"

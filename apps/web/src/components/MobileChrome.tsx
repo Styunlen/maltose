@@ -95,7 +95,7 @@ export default function MobileChrome({
               <ArrowLeft className="size-5" />
             </button>
           )}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1" data-decoration-cap="mobile-title">
             <div className="truncate font-display text-base font-bold tracking-tight">
               {title}
             </div>

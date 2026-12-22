@@ -2,7 +2,7 @@
 
 - 状态：执行中（in progress）
 - 计划批准：2026-12-21（经用户审核批准）
-- 最近同步：2026-12-22
+- 最近同步：2026-12-23
 - 验收/发版约定：各阶段先合入 `develop` 并部署 `dev.styunlen.cn` 验收；全部阶段经用户本人验收审核批准后，统一发版到生产。
 
 ## 进度总览
@@ -14,10 +14,11 @@
 | 阶段 2：i18n 一期（中文默认 + 英文） | pending | 未开始 |
 | 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | pending | 未开始 |
 | 阶段 4：说说独立标签、归档页与搜索 | pending | 未开始 |
-| 阶段 5：SSE 稳定性修复 | pending | 未开始 |
+| 阶段 5：SSE 稳定性修复 | pending（部分必要项已提前完成） | 为全站匿名装饰频道提前完成 10s 心跳、断线/中断清理、公开频道校验与单测；nginx 真机与生产长连接复验仍待阶段 5 |
 | 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
 | 追加批次 B（2026-12-22）：`/分页测试` 插件区块修复 | done | 已合并 `develop`（`9d6471e`）并部署 `dev.styunlen.cn`；Playwright 直接/ClientRouter/重复进入验证通过（NextGEN 幻灯片 500px/11 slides；Kadence Posts 3 个 `.loop-entry`、缩略图 219×146）；待你本人验收后统一发版 |
 | 追加批次 C（2026-12-22）：表情包尺寸设置与原图查看 | done | 已合并 `develop`（`9d6471e`、`4d7e572`）并部署 dev；WP 主题已同步并执行迁移（备份 `/root/maltose-size-backup-20261222-221259/`）；dev Playwright 验证尺寸/原图/长按/Escape 保留选择器；待你本人验收后统一发版 |
+| 独立加急功能（2026-12-23）：节日限定装饰「冰雪」 | in progress（已合并 `develop`，部署 dev 验收） | 独立基线 `40e07a2` → `feature/holiday-decoration`；已合入 `develop`（`2d1baf6`）；WP 主题准备同步（不执行迁移）；等 dev 验收后按独立 release 路径另审生产发布 |
 | 跨阶段：dev 验收、用户审核、统一发版 | pending | 等待后续阶段完成 |
 
 ### 当前工作区状态（2026-12-22）
@@ -263,6 +264,14 @@
 - Escape 交互修复：`175c3c1`（`EmojiOriginalLightbox` 捕获阶段处理 Escape），合并 `4d7e572` 推送 `develop`，Deploy Staging 成功；dev `/api/health` commit `4d7e572`，复验通过（灯箱关闭、选择器仍打开）。
 - dev nginx 限制复验：域名 200；直接 IP 无 SNI 握手拒绝；伪造 Host 返回 444。
 
+### 独立加急功能：节日限定装饰（冰雪）（2026-12-23）
+
+- **批准与范围**：用户批准从历史基线 `develop@40e07a2`（与 `main@1f27811`/`v1.4.1` tree 相同）独立开发并按独立 release 路径交付，不携带当前 develop 的其他待验收 Web 功能；首包 `ice-snow` 含飘雪、积雪、晴雪/雪夜配色；全站统一模式（关闭/手动/按日程）、优先级、WordPress 站点时区、分钟边界、一次性/公历每年/农历每年/每 N 天重复、农历起止独立闰月选择；访客偏好只记当前展示段，新段恢复跟随；节日配色期间新选个人色在本次结束后生效；真页面预览与模拟时间；开发试运行与正式发布配置隔离。
+- **提前完成的 SSE 必要子项**：新增匿名公开 `decorations` SSE 频道（复用每页唯一 EventSource，20 频道上限与 `post:<id>` 校验保留）；心跳 25s→10s；请求 abort/stream cancel 时清理心跳、订阅与 dev 轮询；生产保存由 WP 签名事件推送，dev 由服务端 10s 轮询版本后广播；客户端断流 30s 状态检查兜底；新增 stream/internal event 单测。真实 EdgeOne/nginx 长连接与生产复验仍按阶段 5 记录。
+- **独立发布例外**：本功能不随原路线阶段统一发生产；dev 验收通过后需你本人验收审核批准，另从同一 `40e07a2` 基线切 release 分支，合入已验收功能与明确列出的 WP 兼容基线，验证候选树与 `main` 差异后单独发布；随后按 Git Flow 立即回合并 `develop`，不得吞掉本路线其他待验收改动。
+- **文档**：`docs/plans/holiday-decoration.md`（实施记录/验收证据/WP 台账）、`docs/adr/0070-seasonal-decoration-packs.md`、`docs/glossary/decorations.md`、`CONTEXT.md`、`DESIGN.md`。
+- **合并与验证**：`feature/holiday-decoration` 已提交并合并 `develop`（`2d1baf6`）；合并后本地 `bun --bun run test`（web 50 files / 255 tests、core 11 files / 63 tests、blocks 3 files / 12 tests）、`bun run check:php`（46 files）、`bun run build`、`bun run build:admin` 全通过；保留 `develop` 的开发站点提示/版本日志与装饰功能。本地 mock WordPress 已验证实时切换/访客偏好/展示段/定时器/预览/后台流程（详见 `docs/plans/holiday-decoration.md`）；本地无 PHP 运行时，真实 WordPress REST/事件与生产主题同步行为待 dev 同步验收。
+
 ### WP 侧开发期变更登记（发版时统一整合为一个数据迁移）
 
 > 用户要求（2026-12-22）：当前开发期在 WordPress 侧做的文件与数据变更必须持续登记，等到最终发版时统一整合为一个数据迁移，不按零散增量迁移发布。
@@ -270,6 +279,7 @@
 开发期 WP 侧文件变更（自 `v1.4.1` 基线以来已在生产 WordPress 验证/同步）：
 - 阶段 0 已有变更：`wordpress-theme/includes/class-admin-app.php`（`wp_enqueue_media()` 先行 + `media-editor` 依赖）、`wordpress-theme/includes/class-moments.php`（`repairCachedPostTypes()`）、`wordpress-theme/includes/class-migrations.php`、`wordpress-theme/assets/admin/admin.js`；
 - 追加批次 C（2026-12-22）：`wordpress-theme/includes/class-reaction-packs.php`（`picker_scale` 上限 400、`picker_size_px`、`originalUrl`）、`wordpress-theme/includes/class-migrations.php`（`reaction-packs-picker-size@1`）、`wordpress-theme/assets/admin/admin.js`、`wordpress-theme/assets/admin/admin.css`；
+- 独立加急功能「节日限定装饰」（2026-12-23）：新增 `wordpress-theme/includes/class-decorations.php`、`wordpress-theme/includes/decorations-packs.json`；修改 `wordpress-theme/functions.php`、`wordpress-theme/includes/class-rest-controller.php`（decorations 管理/签名/预览路由）、`wordpress-theme/includes/class-data-registry.php`（登记选项/预览 transient）、`wordpress-theme/assets/admin/admin.{js,css}`（重建，含线上兼容基线）；无新表/无新迁移。新增 WP option `maltose_decorations_dev`、`maltose_decorations_production`（缺省关闭，保存时才产生）与 transient 前缀 `maltose_decoration_preview_`（1 小时）。
 - 后续阶段 2–5 若继续修改 WordPress 主题 PHP/JS/CSS 或新增数据字段/迁移，也必须追加登记到本节。
 
 开发期已执行或待执行的数据/缓存迁移：

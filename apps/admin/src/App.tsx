@@ -12,6 +12,7 @@ import {
   Settings,
   ShieldCheck,
   SmilePlus,
+  Sparkles,
   Sun,
 } from "lucide-react";
 import { Toast } from "@animate-ui/react/primitives/base-ui/toast";
@@ -21,6 +22,7 @@ import { GeneralPage } from "./pages/GeneralPage";
 import { PreviewPage } from "./pages/PreviewPage";
 import { SiteConfigPage } from "./pages/SiteConfigPage";
 import { CustomizationPage } from "./pages/CustomizationPage";
+import { DecorationsPage } from "./pages/DecorationsPage";
 import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { ReactionPacksPage } from "./pages/ReactionPacksPage";
 import { DataPage } from "./pages/DataPage";
@@ -35,6 +37,7 @@ const NAV_GROUPS = [
   { id: "preview", label: "阅读增强", icon: MonitorCog },
   { id: "site-config", label: "站点配置", icon: ChartColumnBig },
   { id: "customization", label: "外观自定义", icon: Palette },
+  { id: "decorations", label: "节日装饰", icon: Sparkles },
   { id: "announcements", label: "公告", icon: Megaphone },
   { id: "reaction-packs", label: "互动表情", icon: SmilePlus },
   { id: "data", label: "数据管理", icon: Database },
@@ -146,6 +149,7 @@ export function App() {
           {active === "preview" && <PreviewPage />}
           {active === "site-config" && <SiteConfigPage />}
           {active === "customization" && <CustomizationPage />}
+          {active === "decorations" && <DecorationsPage />}
           {active === "announcements" && <AnnouncementsPage />}
           {active === "reaction-packs" && <ReactionPacksPage />}
           {active === "data" && <DataPage />}

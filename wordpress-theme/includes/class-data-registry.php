@@ -273,6 +273,28 @@ class MaltoseDataRegistry {
             'exportable' => false,
             'label' => '主题自定义预览草稿 (transient: maltose_customize_preview_*)',
         ]);
+        // 节日限定装饰：开发站试运行与正式站发布分开保存；试运行不进入正式导出。
+        self::register([
+            'key' => MaltoseDecorations::OPTION_PRODUCTION,
+            'medium' => self::MEDIUM_OPTION,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => true,
+            'label' => '节日装饰正式配置 (option: maltose_decorations_production)',
+        ]);
+        self::register([
+            'key' => MaltoseDecorations::OPTION_DEV,
+            'medium' => self::MEDIUM_OPTION,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => false,
+            'label' => '节日装饰开发试运行配置 (option: maltose_decorations_dev)',
+        ]);
+        self::register([
+            'key' => MaltoseDecorations::PREVIEW_PREFIX,
+            'medium' => self::MEDIUM_TRANSIENT,
+            'cleanup' => self::CLEAN_CLEAN,
+            'exportable' => false,
+            'label' => '节日装饰预览草稿 (transient: maltose_decoration_preview_*)',
+        ]);
         self::register([
             'key' => 'maltose_comment_history_public',
             'medium' => self::MEDIUM_OPTION,

@@ -8,6 +8,7 @@ import SiteHeader from "@/components/SiteHeader";
 import AuthProvider from "@/components/AuthProvider";
 import AuthToasts from "@/components/AuthToasts";
 import NotificationStream from "@/components/NotificationStream";
+import DecorationHost, { type DecorationPreviewInput } from "@/components/DecorationHost";
 import ToastProvider from "@/components/ToastProvider";
 import ExternalLinkGuard from "@/components/ExternalLinkGuard";
 import HoverPreviewProvider from "@/components/HoverPreviewProvider";
@@ -62,6 +63,7 @@ interface LayoutShellProps {
   isDevSite?: boolean;
   latestChangelog?: ChangelogVersion | null;
   inProgressHtml?: string;
+  decorationPreview?: DecorationPreviewInput | null;
   children: React.ReactNode;
 }
 
@@ -77,6 +79,7 @@ export default function LayoutShell({
   isDevSite = false,
   latestChangelog = null,
   inProgressHtml = "",
+  decorationPreview = null,
   children,
 }: LayoutShellProps) {
   const railRootRef = React.useRef<HTMLDivElement>(null);
@@ -95,6 +98,7 @@ export default function LayoutShell({
         <AuthProvider initialUser={initialUser}>
           <AuthToasts />
           <NotificationStream />
+          <DecorationHost preview={decorationPreview} />
           <ExternalLinkGuard />
           <HoverPreviewProvider />
           {/* MC 皮肤 3D 看板娘（ADR-0027）：可在设置里关闭，关闭时不加载 3D viewer。 */}

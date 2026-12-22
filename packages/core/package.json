@@ -14,13 +14,15 @@
     "./wpautop": "./src/wpautop.ts",
     "./shortcodes": "./src/shortcodes/index.ts",
     "./design": "./src/design/index.ts",
-    "./text": "./src/text.ts"
+    "./text": "./src/text.ts",
+    "./decorations": "./src/decorations/index.ts"
   },
   "scripts": {
     "test": "vitest run"
   },
   "dependencies": {
-    "dayjs": "^1.11.20"
+    "dayjs": "^1.11.20",
+    "tyme4ts": "1.5.7"
   },
   "devDependencies": {
     "vitest": "^4.1.10"

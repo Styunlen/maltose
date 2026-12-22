@@ -177,6 +177,7 @@ export default function SiteHeader({
         >
           <a
             href="/"
+            data-decoration-cap="desktop-title"
             className="font-extrabold text-lg tracking-tight text-primary shrink-0 px-1"
           >
             {generalSettings?.title || "Blog"}

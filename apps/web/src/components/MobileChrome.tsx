@@ -104,7 +104,7 @@ export default function MobileChrome({
               <ArrowLeft className="size-5" />
             </button>
           )}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1" data-decoration-cap="mobile-title">
             {isDevSite && (
               <DevSiteNotice
                 inProgressHtml={inProgressHtml}

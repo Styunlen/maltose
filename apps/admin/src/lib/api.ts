@@ -1,5 +1,11 @@
 // Typed bridge between the admin app and the WP REST controller
 // (wordpress-theme/includes/class-rest-controller.php, ADR-0044).
+import type {
+  DecorationConfig,
+  DecorationEnvironment,
+  DecorationManifest,
+  DecorationTimezone,
+} from "@maltose/core/decorations";
 
 export interface MaltoseSettings {
   secret_key: string;
@@ -49,6 +55,27 @@ export interface CustomizationSettings {
   footer_html: string;
   can_unfiltered_html: boolean;
   customize_url: string;
+}
+
+export interface DecorationAdminPayload {
+  ok?: boolean;
+  unchanged?: boolean;
+  environment: DecorationEnvironment;
+  config: DecorationConfig & { revision?: number; updatedAt?: number };
+  revision: number;
+  updatedAt: number;
+  timezone: DecorationTimezone;
+  serverNow: number;
+  fingerprint: string;
+  previewUrls: Record<DecorationEnvironment, string>;
+  manifest: DecorationManifest;
+}
+
+export interface DecorationPreviewResult {
+  ok: boolean;
+  token: string;
+  env: DecorationEnvironment;
+  expiresAt: number;
 }
 
 export interface AdminBootConfig {
@@ -155,6 +182,27 @@ export const adminApi = {
     request<{ options: MaltoseSettings }>("/settings", {
       method: "PUT",
       body: JSON.stringify(options),
+    }),
+  getDecorations: (env: DecorationEnvironment) =>
+    request<DecorationAdminPayload>(`/decorations/${env}`),
+  saveDecorations: (env: DecorationEnvironment, config: DecorationConfig) =>
+    request<DecorationAdminPayload>(`/decorations/${env}`, {
+      method: "PUT",
+      body: JSON.stringify({ config }),
+    }),
+  saveDecorationPreview: (
+    env: DecorationEnvironment,
+    token: string,
+    config: DecorationConfig,
+  ) =>
+    request<DecorationPreviewResult>("/decorations/preview", {
+      method: "POST",
+      body: JSON.stringify({ env, token, config }),
+    }),
+  deleteDecorationPreview: (token: string) =>
+    request<{ ok: boolean }>("/decorations/preview", {
+      method: "DELETE",
+      body: JSON.stringify({ token }),
     }),
   getCustomization: () => request<CustomizationSettings>("/customization"),
   saveCustomization: (

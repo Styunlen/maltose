@@ -184,7 +184,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
       // WordPress Customizer draft preview: never let a CDN/browser cache an
       // unsaved draft response, even if a page later overwrites the header.
-      if (context.url.searchParams.has("maltose_customize_preview")) {
+      if (
+        context.url.searchParams.has("maltose_customize_preview") ||
+        context.url.searchParams.has("maltose_decoration_preview")
+      ) {
         try {
           response.headers.set("Cache-Control", "private, no-store");
           response.headers.set("X-Robots-Tag", "noindex");

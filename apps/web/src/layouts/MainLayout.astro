@@ -1,6 +1,7 @@
 ---
 import "@/styles/tailwind.css";
 import "@/styles/global.scss";
+import "@/styles/decorations.css";
 import { ClientRouter } from "astro:transitions";
 import SiteFooter from "../components/SiteFooter.astro";
 import MobileSplash from "../components/MobileSplash.astro";
@@ -10,6 +11,9 @@ import { getCustomizationPreview } from "@/lib/customization";
 import { getChangelog } from "@/lib/changelog";
 import { markInlineScriptsForRerun, markScriptsForRerun } from "@/lib/wp-html";
 import { isDevSite as detectDevSite } from "@/lib/site-env";
+import { getDecorationEnvironment } from "@/lib/decorations-env";
+import { getDecorationPreviewSnapshot } from "@/lib/decorations-server";
+import type { DecorationPreviewInput } from "@/components/DecorationHost";
 import { logger } from "@/lib/logger";
 import { SITE_NAME } from "@/lib/site-meta";
 import type { DocumentSlots } from "@/lib/document-slots";
@@ -71,6 +75,41 @@ if (previewToken) {
 
 const changelog = getChangelog();
 const devSite = detectDevSite(Astro.url.hostname);
+
+// Admin seasonal-decoration preview: private env-scoped draft rendered through
+// a signed token. Never cached; expired tokens show an explicit notice rather
+// than pretending the published site is the draft.
+const decorationPreviewToken = Astro.url.searchParams.get("maltose_decoration_preview");
+let decorationPreview: DecorationPreviewInput | null = null;
+if (decorationPreviewToken) {
+  Astro.response.headers.set("Cache-Control", "private, no-store");
+  Astro.response.headers.set("X-Robots-Tag", "noindex");
+  const decorationEnv = getDecorationEnvironment(Astro.url.hostname);
+  const previewResult = await getDecorationPreviewSnapshot(
+    decorationPreviewToken,
+    decorationEnv,
+    {
+      sim: Astro.url.searchParams.get("decor_sim"),
+      pack: Astro.url.searchParams.get("decor_pack"),
+    },
+  );
+  if (previewResult.status === "ok" && previewResult.snapshot) {
+    decorationPreview = {
+      status: "ok",
+      snapshot: previewResult.snapshot,
+      environment: previewResult.environment,
+      evaluatedAt: previewResult.evaluatedAt,
+      simulated: previewResult.simulated,
+      forcedPackId: previewResult.forcedPackId,
+    };
+  } else {
+    decorationPreview = {
+      status: previewResult.status,
+      environment: previewResult.environment,
+      details: previewResult.details,
+    };
+  }
+}
 
 const customHeadHtml =
   typeof siteConfig?.customHeadHtml === "string"
@@ -294,6 +333,7 @@ const bodyOpenHtml = documentSlots?.document.bodyOpenHtml
       isDevSite={devSite}
       latestChangelog={changelog.latest}
       inProgressHtml={changelog.inProgressHtml}
+      decorationPreview={decorationPreview}
       client:load
     >
       <slot />

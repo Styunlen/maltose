@@ -273,6 +273,8 @@
 - **合并与验证**：`feature/holiday-decoration` 已提交并合并 `develop`（`2d1baf6`）；合并后本地 `bun --bun run test`（web 50 files / 255 tests、core 11 files / 63 tests、blocks 3 files / 12 tests）、`bun run check:php`（46 files）、`bun run build`、`bun run build:admin` 全通过；保留 `develop` 的开发站点提示/版本日志与装饰功能。本地 mock WordPress 已验证实时切换/访客偏好/展示段/定时器/预览/后台流程（详见 `docs/plans/holiday-decoration.md`）；本地无 PHP 运行时，真实 WordPress REST/事件与生产主题同步行为待 dev 同步验收。
 - **dev 部署与共享 WP 同步结果（2026-12-23）**：提交 `0fcf743`、`9e0223e`、`e21eb30`、`5fe141d`、`212546e`、`9d640b4` 合并 `2d1baf6` 推送 `develop`；文档记录 `0c46e5d` 推送后 Deploy Staging 成功，`dev.styunlen.cn/api/health` commit `0c46e5d`。共享 WordPress 主题备份到 `/root/maltose-holiday-backup-20261223-003457` 后同步 `functions.php`、`class-rest-controller.php`、`class-data-registry.php`、`class-decorations.php`、`decorations-packs.json`、`assets/admin/admin.{js,css}`（md5 与本地一致，owner www:www 644）；生产 PHP 8.5 lint 通过；`MaltoseDecorations` 已加载，`maltose_decorations_production`/`dev` 均仍未写入（`__missing__`），签名读取端点返回 200/`mode=off`/`revision=0`/`Asia/Shanghai`。dev `/api/decorations/state` 返回默认 `current:null`，匿名 `/api/events/stream?channels=decorations` 返回 200 SSE；未执行迁移、未启用任何站点的装饰配置。管理员可在 WP 后台「节日装饰」中配置开发站试运行并预览。
 
+- **验收反馈修订（本地 done，未部署）**：开发站基线 `3332bb6`。`fix/holiday-snowcaps-preview-tabs` 修订文章雪帽、移动标题避让和两端底部积雪；后台设置和页面预览拆为二级 Tab，按需生成预览。本地四类日程分钟显示、预览切换、前台浅深色、导航及开关联动已验证；追加验收反馈将底部和卡片积雪加厚、把移动站名雪帽收窄到文字宽度并避开开发提示，详见 `holiday-decoration.md` 文末。独立候选只选取验收过的冰雪修订，不合入整个 `develop`。
+
 ### WP 侧开发期变更登记（发版时统一整合为一个数据迁移）
 
 > 用户要求（2026-12-22）：当前开发期在 WordPress 侧做的文件与数据变更必须持续登记，等到最终发版时统一整合为一个数据迁移，不按零散增量迁移发布。
@@ -281,6 +283,7 @@
 - 阶段 0 已有变更：`wordpress-theme/includes/class-admin-app.php`（`wp_enqueue_media()` 先行 + `media-editor` 依赖）、`wordpress-theme/includes/class-moments.php`（`repairCachedPostTypes()`）、`wordpress-theme/includes/class-migrations.php`、`wordpress-theme/assets/admin/admin.js`；
 - 追加批次 C（2026-12-22）：`wordpress-theme/includes/class-reaction-packs.php`（`picker_scale` 上限 400、`picker_size_px`、`originalUrl`）、`wordpress-theme/includes/class-migrations.php`（`reaction-packs-picker-size@1`）、`wordpress-theme/assets/admin/admin.js`、`wordpress-theme/assets/admin/admin.css`；
 - 独立加急功能「节日限定装饰」（2026-12-23）：新增 `wordpress-theme/includes/class-decorations.php`、`wordpress-theme/includes/decorations-packs.json`；修改 `wordpress-theme/functions.php`、`wordpress-theme/includes/class-rest-controller.php`（decorations 管理/签名/预览路由）、`wordpress-theme/includes/class-data-registry.php`（登记选项/预览 transient）、`wordpress-theme/assets/admin/admin.{js,css}`（重建，含线上兼容基线）；无新表/无新迁移。新增 WP option `maltose_decorations_dev`、`maltose_decorations_production`（缺省关闭，保存时才产生）与 transient 前缀 `maltose_decoration_preview_`（1 小时）。
+- **仅本地，未同步**：冰雪后台分栏重建 `wordpress-theme/assets/admin/admin.js`、`wordpress-theme/assets/admin/admin.css`；待另批备份同步，无 PHP、选项、表或迁移变更。
 - 后续阶段 2–5 若继续修改 WordPress 主题 PHP/JS/CSS 或新增数据字段/迁移，也必须追加登记到本节。
 
 开发期已执行或待执行的数据/缓存迁移：

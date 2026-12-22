@@ -98,28 +98,44 @@ html.dark[data-maltose-decoration-pack="ice-snow"][data-maltose-decoration-palet
 }
 
 /* ── Static hand-drawn snow caps ──────────────────────────────────────── */
-html[data-maltose-decoration-pack="ice-snow"][data-maltose-decoration-snowcaps="on"] [data-decoration-cap] {
+html[data-maltose-decoration-pack="ice-snow"][data-maltose-decoration-snowcaps="on"] [data-decoration-cap="desktop-title"],
+html[data-maltose-decoration-pack="ice-snow"][data-maltose-decoration-snowcaps="on"] [data-decoration-cap="post-card"],
+html[data-maltose-decoration-pack="ice-snow"][data-maltose-decoration-snowcaps="on"] [data-decoration-cap="sidebar-card"],
+html[data-maltose-decoration-pack="ice-snow"][data-maltose-decoration-snowcaps="on"] [data-decoration-cap="mobile-title"] {
   position: relative;
 }
 
-html[data-maltose-decoration-pack="ice-snow"] [data-decoration-cap] > .decor-snowcap {
+html[data-maltose-decoration-pack="ice-snow"] {
+  --decor-snow-gradient: linear-gradient(180deg, #fff 0%, #d9efff 54%, #94c7e6 100%);
+  --decor-snow-shadow: 0 1px 1.2px rgba(25, 86, 124, 0.42);
+  --decor-snow-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 14' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 10 C16 9 22 8 36 5 C49 2 61 7 76 6 C91 5 101 2 116 4 C132 6 140 9 157 7 C174 5 184 3 200 5 C218 7 230 9 247 6 C265 3 277 5 294 6 C311 7 322 3 338 5 C354 7 367 9 382 7 C390 6 396 8 400 9 L400 14 L0 14Z'/%3E%3C/svg%3E");
+}
+
+html.dark[data-maltose-decoration-pack="ice-snow"] {
+  --decor-snow-gradient: linear-gradient(180deg, #f4fbff 0%, #d9effc 56%, #98c8e4 100%);
+  --decor-snow-shadow: 0 2px 3px rgba(0, 0, 0, 0.34);
+}
+
+:where([data-decoration-cap] > .decor-snowcap) {
   display: none;
   position: absolute;
   z-index: 4;
-  top: -5px;
-  left: 10px;
-  right: 10px;
-  height: 11px;
   pointer-events: none;
-  background-repeat: no-repeat;
-  background-position: center top;
-  background-size: 100% 100%;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 24' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23c9e6f8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2 16 C18 10 28 12 44 7 C61 2 76 8 94 5 C112 1 127 9 145 6 C164 3 182 9 199 8 C217 6 229 11 238 15 C231 22 214 18 201 21 C182 22 172 18 153 20 C129 23 116 18 95 21 C73 23 57 18 37 21 C22 22 10 20 2 16Z' fill='url(%23s)' stroke='%238bbcdb' stroke-width='1.2'/%3E%3C/svg%3E");
-  filter: drop-shadow(0 2px 2px rgba(45, 112, 156, 0.18));
+  filter: drop-shadow(var(--decor-snow-shadow));
 }
 
-html.dark [data-decoration-cap] > .decor-snowcap {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 24' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop stop-color='%23f2fbff'/%3E%3Cstop offset='1' stop-color='%2398c7e3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2 16 C18 10 28 12 44 7 C61 2 76 8 94 5 C112 1 127 9 145 6 C164 3 182 9 199 8 C217 6 229 11 238 15 C231 22 214 18 201 21 C182 22 172 18 153 20 C129 23 116 18 95 21 C73 23 57 18 37 21 C22 22 10 20 2 16Z' fill='url(%23s)' stroke='%23669fc2' stroke-width='1.2'/%3E%3C/svg%3E");
+:where([data-decoration-cap] > .decor-snowcap:not([data-cap-kind="mobile-tabbar"])) {
+  --decor-snow-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 14' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M1 10 C7 9 10 7 15 5 C20 3 25 5 29 7 C34 9 38 6 42 3 C47 0 52 2 56 5 C61 9 66 8 71 5 C76 2 81 3 85 6 C90 10 95 9 100 6 C106 2 111 3 115 6 C120 10 125 9 130 6 C135 3 140 4 144 7 C149 10 154 9 159 8 C163 7 167 8 169 9 C166 11 161 12 156 12 C149 13 143 11 136 12 C128 13 122 12 115 13 C108 14 101 12 94 13 C86 14 79 12 72 13 C65 14 57 12 50 13 C42 14 35 12 28 13 C19 14 11 12 5 12 C3 12 2 11 1 10Z'/%3E%3C/svg%3E");
+}
+
+:where([data-decoration-cap] > .decor-snowcap)::before,
+.decor-bottom-snow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--decor-snow-gradient);
+  -webkit-mask: var(--decor-snow-mask) center / 100% 100% no-repeat;
+  mask: var(--decor-snow-mask) center / 100% 100% no-repeat;
 }
 
 html[data-maltose-decoration-pack="ice-snow"][data-maltose-decoration-snowcaps="on"] [data-decoration-cap] > .decor-snowcap {
@@ -127,38 +143,69 @@ html[data-maltose-decoration-pack="ice-snow"][data-maltose-decoration-snowcaps="
 }
 
 [data-decoration-cap] > .decor-snowcap[data-cap-kind="desktop-title"] {
-  top: -6px;
-  left: -5px;
-  right: -5px;
-  height: 9px;
-}
-
-[data-decoration-cap] > .decor-snowcap[data-cap-kind="post-card"] {
-  top: -5px;
-  left: 16px;
-  right: 16px;
+  top: -8px;
+  left: -3px;
+  width: clamp(72px, 58%, 118px);
   height: 11px;
 }
 
-[data-decoration-cap] > .decor-snowcap[data-cap-kind="sidebar-card"] {
-  top: -5px;
-  left: 12px;
-  right: 12px;
-  height: 9px;
-}
-
-[data-decoration-cap] > .decor-snowcap[data-cap-kind="mobile-title"] {
-  top: -2px;
-  left: -4px;
-  right: 24%;
-  height: 7px;
+[data-decoration-cap] > .decor-snowcap[data-cap-kind="post-card"] {
+  /* Keep the cap inside the card's clipping box so overflow-hidden cards retain it. */
+  top: 0;
+  left: 14px;
+  width: clamp(88px, 40%, 170px);
+  height: 14px;
 }
 
 @media (max-width: 767px) {
   [data-decoration-cap] > .decor-snowcap[data-cap-kind="post-card"] {
-    left: 10px;
-    right: 10px;
-    height: 9px;
+    height: 13px;
+  }
+}
+
+[data-decoration-cap] > .decor-snowcap[data-cap-kind="sidebar-card"] {
+  top: 0;
+  left: 12px;
+  width: clamp(72px, 52%, 128px);
+  height: 11px;
+}
+
+[data-decoration-cap] > .decor-snowcap[data-cap-kind="mobile-title"] {
+  top: var(--decor-title-cap-top, -8px);
+  left: 50%;
+  width: 95%;
+  height: 7px;
+  transform: translateX(-50%);
+}
+
+[data-decoration-cap] > .decor-snowcap[data-cap-kind="mobile-tabbar"] {
+  top: -11px;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 11px;
+}
+
+/* Desktop viewport-bottom snow band, mirroring the mobile tabbar drift. */
+.decor-bottom-snow {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  html[data-maltose-decoration-pack="ice-snow"][data-maltose-decoration-snowcaps="on"] .decor-bottom-snow {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    height: 12px;
+    pointer-events: none;
+    filter: drop-shadow(0 -1px 2px rgba(25, 86, 124, 0.16));
+  }
+
+  html:not(.dark)[data-maltose-decoration-pack="ice-snow"][data-maltose-decoration-snowcaps="on"] .decor-bottom-snow {
+    filter: drop-shadow(0 -1px 1.2px rgba(25, 86, 124, 0.38));
   }
 }
 

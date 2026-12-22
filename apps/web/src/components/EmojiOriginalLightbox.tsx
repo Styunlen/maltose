@@ -36,18 +36,21 @@ export default function EmojiOriginalLightbox({
     if (!emoji) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        event.stopPropagation();
+        // Capture phase: close only the topmost lightbox without dismissing
+        // the underlying emoji picker popover.
+        event.preventDefault();
+        event.stopImmediatePropagation();
         onCloseRef.current();
       }
     };
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
     const previousFocus =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
     closeRef.current?.focus();
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown, true);
       previousFocus?.focus?.();
     };
   }, [emoji]);

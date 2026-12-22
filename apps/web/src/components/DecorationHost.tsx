@@ -45,6 +45,20 @@ function isSnapshot(value: unknown): value is DecorationSnapshot {
 
 function attachSnowcaps(): () => void {
   let raf = 0;
+  let titleObserver: ResizeObserver | null = null;
+  const syncMobileTitleCap = () => {
+    for (const anchor of document.querySelectorAll<HTMLElement>(
+      '[data-decoration-cap="mobile-title"]',
+    )) {
+      const row = anchor.closest<HTMLElement>("[data-mobile-appbar-row]");
+      if (!row) continue;
+      // Keep the cap at the top of the AppBar content row while sizing it to
+      // the title itself; dev notices can push the title down without moving
+      // the cap over the notice text.
+      const offset = row.getBoundingClientRect().top - anchor.getBoundingClientRect().top;
+      anchor.style.setProperty("--decor-title-cap-top", `${offset}px`);
+    }
+  };
   const attach = () => {
     if (raf) return;
     raf = window.requestAnimationFrame(() => {
@@ -58,21 +72,37 @@ function attachSnowcaps(): () => void {
         span.dataset.capKind = el.getAttribute("data-decoration-cap") || "";
         el.appendChild(span);
       }
+      syncMobileTitleCap();
+      if (titleObserver) {
+        titleObserver.disconnect();
+        for (const anchor of document.querySelectorAll('[data-decoration-cap="mobile-title"]')) {
+          if (anchor.parentElement) titleObserver.observe(anchor.parentElement);
+        }
+      }
     });
   };
+  if (typeof ResizeObserver !== "undefined") {
+    titleObserver = new ResizeObserver(syncMobileTitleCap);
+  }
   const observer = new MutationObserver(attach);
   observer.observe(document.body, { childList: true, subtree: true });
   document.addEventListener("astro:after-swap", attach);
   document.addEventListener("astro:page-load", attach);
+  window.addEventListener("resize", syncMobileTitleCap);
   attach();
   return () => {
     observer.disconnect();
+    titleObserver?.disconnect();
     document.removeEventListener("astro:after-swap", attach);
     document.removeEventListener("astro:page-load", attach);
+    window.removeEventListener("resize", syncMobileTitleCap);
     if (raf) window.cancelAnimationFrame(raf);
     document
       .querySelectorAll(".decor-snowcap")
       .forEach((span) => span.remove());
+    document.querySelectorAll<HTMLElement>('[data-decoration-cap="mobile-title"]').forEach((el) => {
+      el.style.removeProperty("--decor-title-cap-top");
+    });
   };
 }
 
@@ -372,6 +402,7 @@ export default function DecorationHost({
       {state.effective.snowfall && (
         <SnowfallCanvas intensity={state.effective.intensity} />
       )}
+      {snowcapsEnabled && <div className="decor-bottom-snow" aria-hidden="true" />}
       {previewMode && preview && <PreviewBanner preview={preview} />}
     </>
   );

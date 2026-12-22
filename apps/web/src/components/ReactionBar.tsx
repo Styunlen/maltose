@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { SmilePlus } from "lucide-react";
+import { SmilePlus, ZoomIn } from "lucide-react";
 import { Popover } from "@animate-ui/react/primitives/base-ui/popover";
 import { PreviewCard } from "@animate-ui/react/primitives/base-ui/preview-card";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ import {
   type ReactionObjectType,
   type ReactionSummary,
 } from "@/api/shared/reactions";
-import { resolveReactionVisual } from "@/lib/reaction-packs";
+import { resolveReactionVisual, type ReactionVisual } from "@/lib/reaction-packs";
 import { recordRecentReaction } from "@/lib/reaction-history";
 import {
   ensureReactionSummary,
@@ -23,10 +23,83 @@ import {
   type ReactionEntry,
 } from "@/stores/reaction-store";
 import EmojiPicker from "@/components/EmojiPicker";
+import EmojiOriginalLightbox, {
+  type EmojiPreviewTarget,
+} from "@/components/EmojiOriginalLightbox";
+import { useLongPress } from "@/lib/use-long-press";
 import { useCommentReactionSummary } from "@/components/comment/comment-reaction-context";
 
 const QUICK_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🎉"];
 const QUICK_KEY_SET = new Set(QUICK_EMOJIS.map(emojiToReactionKey));
+
+function ReactionPill({
+  visual,
+  className,
+  title,
+  ariaLabel,
+  ariaPressed,
+  onClick,
+  onPreview,
+  children,
+}: {
+  visual: ReactionVisual;
+  className: string;
+  title: string;
+  ariaLabel: string;
+  ariaPressed: boolean;
+  onClick: () => void;
+  onPreview: (visual: ReactionVisual) => void;
+  children: React.ReactNode;
+}) {
+  const canPreview = visual.kind === "custom" && Boolean(visual.url);
+  const longPress = useLongPress(() => onPreview(visual), {
+    enabled: canPreview,
+  });
+
+  if (!canPreview) {
+    return (
+      <button
+        type="button"
+        className={className}
+        title={title}
+        aria-label={ariaLabel}
+        aria-pressed={ariaPressed}
+        onClick={onClick}
+      >
+        {children}
+      </button>
+    );
+  }
+
+  return (
+    <span className="reaction-pill-wrap">
+      <button
+        type="button"
+        className={className}
+        title={title}
+        aria-label={ariaLabel}
+        aria-pressed={ariaPressed}
+        onClick={onClick}
+        {...longPress}
+      >
+        {children}
+      </button>
+      <button
+        type="button"
+        className="reaction-pill-preview"
+        title={t("reactions.viewOriginal")}
+        aria-label={t("reactions.viewOriginal")}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onPreview(visual);
+        }}
+      >
+        <ZoomIn className="size-3" />
+      </button>
+    </span>
+  );
+}
 
 export default function ReactionBar({
   objectType,
@@ -50,8 +123,11 @@ export default function ReactionBar({
 }) {
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [quickOpen, setQuickOpen] = React.useState(false);
+  const [previewEmoji, setPreviewEmoji] =
+    React.useState<EmojiPreviewTarget | null>(null);
   const pointerTypeRef = React.useRef<string | null>(null);
   const pickerOpenRef = React.useRef(false);
+  const previewOpenRef = React.useRef(false);
 
   const commentContextSummary = useCommentReactionSummary(
     objectType === "comment" ? objectId : 0,
@@ -100,6 +176,26 @@ export default function ReactionBar({
     setQuickOpen(false);
   }, []);
 
+  const openEmojiPreview = React.useCallback(
+    (visual: ReactionVisual) => {
+      if (!visual.url) return;
+      previewOpenRef.current = true;
+      closePopups();
+      setPreviewEmoji({
+        key: visual.key,
+        name: visual.name || visual.text,
+        url: visual.url,
+        originalUrl: visual.originalUrl || visual.url,
+      });
+    },
+    [closePopups],
+  );
+
+  const closeEmojiPreview = React.useCallback(() => {
+    previewOpenRef.current = false;
+    setPreviewEmoji(null);
+  }, []);
+
   const toggle = (reactionKey: string) => {
     closePopups();
     void toggleReaction(objectType, objectId, reactionKey)
@@ -113,7 +209,7 @@ export default function ReactionBar({
 
   const handleQuickOpenChange = React.useCallback(
     (open: boolean) => {
-      if (open && pickerOpenRef.current) return;
+      if (open && (pickerOpenRef.current || previewOpenRef.current)) return;
       if (open && isTouchActivation()) {
         // Touch taps open the quick bar explicitly from the "+" button.
         return;
@@ -179,9 +275,10 @@ export default function ReactionBar({
     );
 
     return (
-      <div
-        role="group"
-        aria-label={t("reactions.barLabel")}
+      <>
+        <div
+          role="group"
+          aria-label={t("reactions.barLabel")}
         className={cn(
           "flex w-full max-w-full flex-col items-center gap-2.5",
           className,
@@ -279,9 +376,9 @@ export default function ReactionBar({
               );
               const label = visual.name || visual.text;
               return (
-                <button
+                <ReactionPill
                   key={reaction.key}
-                  type="button"
+                  visual={visual}
                   className={cn(
                     "inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border px-3 text-sm leading-none transition-colors pointer-coarse:h-10 pointer-coarse:px-3.5",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
@@ -290,12 +387,13 @@ export default function ReactionBar({
                       : "border-border/60 bg-background/60 text-muted-foreground hover:border-primary/40 hover:text-foreground",
                   )}
                   title={label}
-                  aria-label={t("reactions.count", {
+                  ariaLabel={t("reactions.count", {
                     emoji: label,
                     count: reaction.count,
                   })}
-                  aria-pressed={reacted}
+                  ariaPressed={reacted}
                   onClick={() => toggle(reaction.key)}
+                  onPreview={openEmojiPreview}
                 >
                   {visual.kind === "custom" && visual.url ? (
                     <img
@@ -304,6 +402,7 @@ export default function ReactionBar({
                       alt={visual.name}
                       loading="lazy"
                       draggable={false}
+                      data-no-lightbox
                       style={{ width: "1.125rem", height: "1.125rem" }}
                     />
                   ) : (
@@ -317,18 +416,21 @@ export default function ReactionBar({
                   <span className="text-xs tabular-nums">
                     {reaction.count}
                   </span>
-                </button>
+                </ReactionPill>
               );
             })}
           </div>
         )}
-      </div>
+        </div>
+        <EmojiOriginalLightbox emoji={previewEmoji} onClose={closeEmojiPreview} />
+      </>
     );
   }
 
   return (
-    <PreviewCard.Root
-      open={quickOpen && !pickerOpen}
+    <>
+      <PreviewCard.Root
+        open={quickOpen && !pickerOpen && !previewEmoji}
       onOpenChange={handleQuickOpenChange}
     >
       <PreviewCard.Trigger
@@ -350,14 +452,15 @@ export default function ReactionBar({
           );
           const label = visual.name || visual.text;
           return (
-            <button
+            <ReactionPill
               key={reaction.key}
-              type="button"
+              visual={visual}
               className={pillClass(reacted)}
               title={label}
-              aria-label={label}
-              aria-pressed={reacted}
+              ariaLabel={label}
+              ariaPressed={reacted}
               onClick={() => toggle(reaction.key)}
+              onPreview={openEmojiPreview}
             >
               {visual.kind === "custom" && visual.url ? (
                 <img
@@ -366,12 +469,13 @@ export default function ReactionBar({
                   alt={visual.name}
                   loading="lazy"
                   draggable={false}
+                  data-no-lightbox
                 />
               ) : (
                 <span aria-hidden="true">{visual.text}</span>
               )}
               <span className="tabular-nums">{reaction.count}</span>
-            </button>
+            </ReactionPill>
           );
         })}
 
@@ -451,6 +555,8 @@ export default function ReactionBar({
           </PreviewCard.Popup>
         </PreviewCard.Positioner>
       </PreviewCard.Portal>
-    </PreviewCard.Root>
+      </PreviewCard.Root>
+      <EmojiOriginalLightbox emoji={previewEmoji} onClose={closeEmojiPreview} />
+    </>
   );
 }

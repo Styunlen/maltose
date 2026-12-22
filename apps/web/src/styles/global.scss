@@ -2204,6 +2204,13 @@ html.lenis.lenis-smooth iframe {
   color: var(--muted-foreground);
   font-size: 0.68rem;
 }
+.reaction-picker-touch-hint {
+  display: none;
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0.25rem 0.45rem 0;
+  font-size: 0.66rem;
+}
 .reaction-picker-retry {
   color: var(--primary);
   font-weight: 600;
@@ -2228,7 +2235,7 @@ html.lenis.lenis-smooth iframe {
   display: grid;
   grid-template-columns: repeat(
     auto-fill,
-    minmax(calc(2.15rem * var(--reaction-pick-grid-scale, 1)), 1fr)
+    minmax(var(--reaction-pick-grid-min, 2.15rem), 1fr)
   );
   gap: 0.25rem;
 }
@@ -2256,8 +2263,41 @@ html.lenis.lenis-smooth iframe {
   line-height: 1;
 }
 .reaction-pick-item .reaction-emoji-img {
-  width: calc(1.45rem * var(--reaction-pick-item-scale, 1));
-  height: calc(1.45rem * var(--reaction-pick-item-scale, 1));
+  width: var(
+    --reaction-pick-item-size,
+    calc(1.45rem * var(--reaction-pick-item-scale, 1))
+  );
+  height: var(
+    --reaction-pick-item-size,
+    calc(1.45rem * var(--reaction-pick-item-scale, 1))
+  );
+}
+.reaction-pick-preview {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  background: var(--popover);
+  color: var(--muted-foreground);
+  box-shadow: 0 1px 4px color-mix(in oklch, var(--foreground) 18%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+.reaction-pick-item-wrap:hover .reaction-pick-preview,
+.reaction-pick-item-wrap:focus-within .reaction-pick-preview {
+  opacity: 1;
+  pointer-events: auto;
+}
+.reaction-pick-preview:hover {
+  color: var(--primary);
 }
 .reaction-pick-star,
 .reaction-emoji-star {
@@ -2303,10 +2343,134 @@ html.lenis.lenis-smooth iframe {
 .reaction-emoji-star.is-favorite {
   color: var(--amber-500, var(--primary));
 }
+
+/* Custom emoji reaction pills: desktop hover/focus reveals the original-image
+ * affordance; touch uses long-press on the pill itself. */
+.reaction-pill-wrap {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+}
+.reaction-pill-preview {
+  position: absolute;
+  top: -0.35rem;
+  left: -0.35rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  background: var(--popover);
+  color: var(--muted-foreground);
+  box-shadow: 0 1px 4px color-mix(in oklch, var(--foreground) 18%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+.reaction-pill-wrap:hover .reaction-pill-preview,
+.reaction-pill-wrap:focus-within .reaction-pill-preview {
+  opacity: 1;
+  pointer-events: auto;
+}
+.reaction-pill-preview:hover {
+  color: var(--primary);
+}
+.reaction-pick-item,
+.reaction-pill-wrap > button:first-child {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
 @media (hover: none), (pointer: coarse) {
   .reaction-pick-star,
   .reaction-emoji-star {
     opacity: 0.85;
+  }
+  .reaction-pick-preview,
+  .reaction-pill-preview {
+    display: none;
+  }
+  .reaction-picker-touch-hint {
+    display: flex;
+  }
+}
+
+/* Original-image lightbox for custom emojis (picker cells + reaction pills). */
+.emoji-original-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(1rem, env(safe-area-inset-top))
+    max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+  background: color-mix(in oklch, black 72%, transparent);
+  backdrop-filter: blur(4px);
+}
+.emoji-original-lightbox__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: min(96vw, 960px);
+  max-height: 100%;
+}
+.emoji-original-lightbox__img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 8rem);
+  object-fit: contain;
+  border-radius: 0.75rem;
+  background: var(--popover);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+.emoji-original-lightbox__caption {
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.emoji-original-lightbox__close {
+  position: absolute;
+  top: -0.75rem;
+  right: -0.75rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background: var(--popover);
+  color: var(--foreground);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+.emoji-original-lightbox__close:hover {
+  color: var(--primary);
+}
+@media (max-width: 640px) {
+  .emoji-original-lightbox {
+    padding: max(3.5rem, env(safe-area-inset-top)) 0.75rem
+      max(1.25rem, env(safe-area-inset-bottom));
+  }
+  .emoji-original-lightbox__img {
+    max-height: calc(100dvh - 9rem);
+  }
+  .emoji-original-lightbox__close {
+    top: -2.85rem;
+    right: 0;
+    width: 2.5rem;
+    height: 2.5rem;
   }
 }
 

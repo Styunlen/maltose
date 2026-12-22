@@ -23,6 +23,7 @@ const PUBLIC_SUMMARIES_QUERY = gql`
           key
           name
           url
+          originalUrl
           enabled
         }
       }

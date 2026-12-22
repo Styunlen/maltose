@@ -8,14 +8,23 @@ import type {
 const PACKS_CACHE_KEY = "__maltoseReactionPacksPromise";
 
 export const PICKER_SCALE_MIN = 80;
-export const PICKER_SCALE_MAX = 200;
+export const PICKER_SCALE_MAX = 400;
 export const PICKER_SCALE_DEFAULT = 100;
+export const PICKER_SIZE_PX_MIN = 16;
+export const PICKER_SIZE_PX_MAX = 200;
+
+export interface PackEmojiSizing {
+  /** Ratio (scale percent / 100), 0.8–4. */
+  scale: number;
+  /** Fixed emoji display size in px, or null to follow `scale`. */
+  sizePx: number | null;
+}
 
 type PackCacheWindow = Window & {
   __maltoseReactionPacksPromise?: Promise<ReactionEmojiPack[]>;
 };
 
-/** Normalize a per-pack picker grid scale (percent) to an integer 80–200. */
+/** Normalize a per-pack picker grid scale (percent) to an integer 80–400. */
 export function normalizePickerScale(value: unknown): number {
   const numeric =
     typeof value === "number"
@@ -30,6 +39,22 @@ export function normalizePickerScale(value: unknown): number {
   );
 }
 
+/** Normalize an optional per-pack fixed emoji size (px) to 16–200 or null. */
+export function normalizePickerSizePx(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const numeric =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
+        : Number.NaN;
+  if (!Number.isFinite(numeric)) return null;
+  return Math.min(
+    PICKER_SIZE_PX_MAX,
+    Math.max(PICKER_SIZE_PX_MIN, Math.round(numeric)),
+  );
+}
+
 /** Full reaction key for a pack emoji, keeping `custom:` prefix stable. */
 export function reactionPackEmojiKey(emoji: {
   key?: string;
@@ -41,16 +66,19 @@ export function reactionPackEmojiKey(emoji: {
   return `custom:${slug}`;
 }
 
-/** Map each custom reaction key to its pack's picker scale ratio (0.8–2). */
-export function packEmojiScaleLookup(
+/** Map each custom reaction key to its pack's picker sizing. */
+export function packEmojiSizingLookup(
   packs: ReactionEmojiPack[],
-): Map<string, number> {
-  const map = new Map<string, number>();
+): Map<string, PackEmojiSizing> {
+  const map = new Map<string, PackEmojiSizing>();
   for (const pack of packs) {
-    const ratio = normalizePickerScale(pack.pickerScale) / 100;
+    const sizing: PackEmojiSizing = {
+      scale: normalizePickerScale(pack.pickerScale) / 100,
+      sizePx: normalizePickerSizePx(pack.pickerSizePx),
+    };
     for (const emoji of pack.emojis ?? []) {
       const key = reactionPackEmojiKey(emoji);
-      if (key !== "custom:") map.set(key, ratio);
+      if (key !== "custom:") map.set(key, sizing);
     }
   }
   return map;
@@ -80,6 +108,7 @@ export function customEmojiLookup(
         key: emoji.key,
         name: emoji.name,
         url: emoji.url,
+        originalUrl: emoji.originalUrl || emoji.url,
         enabled: emoji.enabled,
       });
     }
@@ -99,6 +128,7 @@ export interface ReactionVisual {
   text: string;
   name: string;
   url: string;
+  originalUrl: string;
 }
 
 /**
@@ -112,18 +142,34 @@ export function resolveReactionVisual(
 ): ReactionVisual {
   if (key.startsWith("unicode:")) {
     const text = key.slice("unicode:".length);
-    return { kind: "unicode", key, text, name: text, url: "" };
+    return {
+      kind: "unicode",
+      key,
+      text,
+      name: text,
+      url: "",
+      originalUrl: "",
+    };
   }
   if (key.startsWith("custom:")) {
     const resolved = meta ?? catalog?.get(key) ?? null;
     const name = resolved?.name?.trim() || "自定义表情";
+    const url = resolved?.url ?? "";
     return {
       kind: "custom",
       key,
       text: name,
       name,
-      url: resolved?.url ?? "",
+      url,
+      originalUrl: resolved?.originalUrl || url,
     };
   }
-  return { kind: "unknown", key, text: "🙂", name: "", url: "" };
+  return {
+    kind: "unknown",
+    key,
+    text: "🙂",
+    name: "",
+    url: "",
+    originalUrl: "",
+  };
 }

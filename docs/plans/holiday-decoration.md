@@ -1,4 +1,4 @@
-> 状态：首版及验收修订已部署至 `dev.styunlen.cn`（`cf9faa0`），共享 WordPress 主题已备份同步后台静态资源，等待你验收；实施记录与变更日志见文末。
+> 状态：首屏配色已完成本地验证，获批合入 develop 部署 dev；1.5.0 正式发布仍暂停。
 
 # 节日限定装饰：冰雪首发与独立交付
 
@@ -127,6 +127,15 @@
 - **done（本地）**：修复 `apps/web/src/layouts/SidebarRight.tsx` 最新文章标题误用 `text-primary-foreground`：移除标题显式颜色，父菜单项使用 `text-sidebar-foreground` 与既有 `hover:text-primary`，使普通浅/深色和冰雪晴雪/雪夜都跟随侧栏前景色。仅改这一处配色，不改日期、评论、主按钮/选中 Tab/头像/日历及全局配色变量。
 - **本地验证**：Playwright（1600×1000，本地构建 + mock WP）4 态标题计算色与侧栏前景色一致：普通浅色 `#000000`/白底（21.0:1）、普通深色 `#d6d8d8`/`#232424`（10.87:1）、冰雪晴雪 `#0f2c3c`/白底（14.52:1）、冰雪雪夜 `#d7eaf5`/`#101e2b`（13.66:1）；悬停标题变为冰雪主色 `#1d78a3`，切换最新评论/最新文章正常。`bun --bun --filter @maltose/web test`（50 文件/255 测试）、`bun run build`、`bunx react-doctor --scope changed --base develop`、`git diff --check` 均 exit 0；日志 `.omo/tmp/sidebar-fix-*.log`。
 - **pending**：合并 `develop` 部署 dev 复核；随后从 `40e07a2` 准备独立 `release/1.5.0` 候选，待用户批准后合并 `main` 上线生产。
+
+### 1.5.0 上线前：首屏配色（2026-12-23）
+
+- **dev 发布范围**：用户批准提交 `fix/decoration-first-paint`，从 `develop@4d77bb0` 非快进合并并推送 `develop`，由 Deploy Staging 测试、构建、部署。验收依据为对应合并提交的 CI 记录、dev 健康接口和桌面/移动刷新帧序列。本次不发布独立候选、不改共享 WordPress。
+
+- **done（修复分支）**：`fix/decoration-first-paint`，首屏按环境和展示段恢复近期有效的公开配色，尊重关闭/仅静态，头部异步请求交由宿主复用。上限 5 分钟且不跨已知边界。首次访问不等网络，慢网可稍后切色；离线期间管理员变更由最新响应校准。预览隔离，不写时变状态到 CDN HTML，不改后台、WP、数据、部署或雪景。
+- **done（开发分支验证）**：`bun --bun --filter @maltose/web test` 265 项、`bun run build`、React Doctor 相对 develop、`git diff --check` 均 exit 0。额外 `bunx tsc --noEmit -p apps/web/tsconfig.json` exit 2，TypeScript API 用 HEAD 源码对照：41 条诊断一致，无新增。`.omo/tmp/paint-*.log`。原版减少动效初始化会清空配色，回归测试先失败再通过。`.omo/tmp/first-paint-check.js` 模拟延迟响应：1440×900、390×844 刷新分别采样 82、86 帧，仅冰雪色；同段关闭只有个人色，静态只有冰雪色；各 4 次加载共 4 次状态请求、4 次 SSE。`.omo/tmp/paint-edge.js` 验证深色、个人色、换段、减弱动效、接口失败后到期、存储异常、预览隔离及文章往返。
+- **done（独立候选）**：仅移入本轮 6 个 Web 文件，未携带其他开发差异。`bun --bun run test`（260 Web、63 core、12 blocks）、`bun run build`、`git diff --check` 均 exit 0。旧候选延迟响应测试出现个人色；新版桌面与移动刷新各 84 帧均为冰雪色。边界验证与开发分支一致。日志 `.omo/tmp/paint-candidate-*.log`。仅本地，无提交、推送或部署；回退仅撤本轮初始化与接管。
+- 2026-12-23：dev 刷新首屏个人色分别持续 487ms、312ms；浏览器暂扣状态响应时 CSS 已就绪，放行后才切换。`release/1.5.0@840236c` 暂不发布。
 
 ### 部署记录（2026-12-23）
 

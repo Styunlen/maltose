@@ -8,8 +8,8 @@ import {
 } from "@/components/animate-ui/radix/collapsible";
 import { parseContentWithCode } from "@maltose/core/shortcodes";
 import CoreCode from "@/components/wp-blocks/CoreCode";
-import { sanitizeHtml } from "@/lib/sanitize";
 import { ChevronDown } from "lucide-react";
+import { markScriptsForRerun } from "@/lib/wp-html";
 
 interface CollapseShortcodeProps {
   attrs: { [key: string]: string };
@@ -44,7 +44,7 @@ export default function CollapseShortcode({
             className=""
           />
         ) : (
-          <div key={i} dangerouslySetInnerHTML={{ __html: sanitizeHtml(seg.value) }} />
+          <div key={i} dangerouslySetInnerHTML={{ __html: markScriptsForRerun(seg.value) }} />
         ),
       ),
     [content],

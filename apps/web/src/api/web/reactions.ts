@@ -10,6 +10,7 @@ const CUSTOM_EMOJI_FIELDS = `
   key
   name
   url
+  originalUrl
   enabled
 `;
 
@@ -47,6 +48,7 @@ const EMOJI_PACKS_QUERY = `
       name
       sortOrder
       pickerScale
+      pickerSizePx
       emojis {
         id
         packId
@@ -56,6 +58,7 @@ const EMOJI_PACKS_QUERY = `
         name
         keywords
         url
+        originalUrl
         enabled
         sortOrder
       }

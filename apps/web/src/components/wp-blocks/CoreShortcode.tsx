@@ -2,7 +2,7 @@ import { createElement } from "react";
 import type { BlockRendererProps } from "@lib/blocks/types";
 import { parseShortcodes } from "@maltose/core/shortcodes";
 import { resolveShortcode } from "@/lib/shortcodes/registry";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { markScriptsForRerun } from "@/lib/wp-html";
 
 export default function CoreShortcode({
   block,
@@ -18,7 +18,7 @@ export default function CoreShortcode({
 
   if (shortcodes.length === 0) {
     return (
-      <div className={className} dangerouslySetInnerHTML={{ __html: sanitizeHtml(raw) }} />
+      <div className={className} dangerouslySetInnerHTML={{ __html: markScriptsForRerun(raw) }} />
     );
   }
 
@@ -30,7 +30,7 @@ export default function CoreShortcode({
         return resolved !== null ? (
           <div key={i}>{resolved}</div>
         ) : (
-          <div key={i} dangerouslySetInnerHTML={{ __html: sanitizeHtml(sc.raw) }} />
+          <div key={i} dangerouslySetInnerHTML={{ __html: markScriptsForRerun(sc.raw) }} />
         );
       })}
     </div>

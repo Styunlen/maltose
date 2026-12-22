@@ -321,6 +321,7 @@ export interface ReactionPackEmoji {
   keywords: string;
   attachmentId: number;
   url: string;
+  originalUrl: string;
   enabled: boolean;
   sortOrder: number;
 }
@@ -331,6 +332,7 @@ export interface ReactionEmojiPack {
   enabled: boolean;
   sortOrder: number;
   pickerScale?: number;
+  pickerSizePx?: number | null;
   emojis: ReactionPackEmoji[];
 }
 
@@ -339,6 +341,7 @@ export interface ReactionPackPayload {
   enabled?: boolean;
   sortOrder?: number;
   pickerScale?: number;
+  pickerSizePx?: number | null;
 }
 
 export interface ReactionEmojiPayload {

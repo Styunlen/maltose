@@ -19,15 +19,17 @@ class MaltoseReactionPacks {
 
     const PACKS_TABLE = 'maltose_reaction_packs';
     const EMOJIS_TABLE = 'maltose_reaction_emojis';
-    const SCHEMA_VERSION = '2';
+    const SCHEMA_VERSION = '3';
     const SCHEMA_OPTION = 'maltose_reaction_packs_schema';
     const FAVORITES_META = 'maltose_reaction_favorites';
     const MAX_FAVORITES = 100;
     const CUSTOM_PREFIX = 'custom:';
     const LEGACY_PACK_NAME = '自定义';
     const PICKER_SCALE_MIN = 80;
-    const PICKER_SCALE_MAX = 200;
+    const PICKER_SCALE_MAX = 400;
     const PICKER_SCALE_DEFAULT = 100;
+    const PICKER_SIZE_PX_MIN = 16;
+    const PICKER_SIZE_PX_MAX = 200;
 
     public static function init(): void {
         add_action('graphql_register_types', [self::class, 'registerGraphQL']);
@@ -75,6 +77,7 @@ class MaltoseReactionPacks {
             enabled tinyint(1) NOT NULL DEFAULT 1,
             sort_order int(11) NOT NULL DEFAULT 0,
             picker_scale smallint(5) NOT NULL DEFAULT 100,
+            picker_size_px smallint(5) NULL DEFAULT NULL,
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY  (id),
@@ -124,6 +127,17 @@ class MaltoseReactionPacks {
         return $url ? (string) $url : '';
     }
 
+    public static function originalUrlForAttachment(int $attachmentId): string {
+        if ($attachmentId <= 0) {
+            return '';
+        }
+        $url = wp_get_attachment_url($attachmentId);
+        if (!$url) {
+            $url = self::urlForAttachment($attachmentId);
+        }
+        return $url ? (string) $url : '';
+    }
+
     /** @param array<string,mixed> $row */
     private static function formatEmojiRow(array $row, string $packName = ''): array {
         $key = (string) $row['emoji_key'];
@@ -138,6 +152,7 @@ class MaltoseReactionPacks {
             'keywords' => (string) $row['keywords'],
             'attachmentId' => $attachmentId,
             'url' => self::urlForAttachment($attachmentId),
+            'originalUrl' => self::originalUrlForAttachment($attachmentId),
             'enabled' => (int) $row['enabled'] === 1,
             'sortOrder' => (int) $row['sort_order'],
         ];
@@ -151,6 +166,7 @@ class MaltoseReactionPacks {
             'enabled' => (int) $row['enabled'] === 1,
             'sortOrder' => (int) $row['sort_order'],
             'pickerScale' => self::normalizeStoredPickerScale($row['picker_scale'] ?? self::PICKER_SCALE_DEFAULT),
+            'pickerSizePx' => self::normalizeStoredPickerSizePx($row['picker_size_px'] ?? null),
         ];
     }
 
@@ -164,11 +180,23 @@ class MaltoseReactionPacks {
     }
 
     /** @param mixed $value */
+    private static function normalizeStoredPickerSizePx($value): ?int {
+        if ($value === null || $value === '' || !is_numeric($value)) {
+            return null;
+        }
+        $size = (int) round((float) $value);
+        if ($size < self::PICKER_SIZE_PX_MIN || $size > self::PICKER_SIZE_PX_MAX) {
+            return null;
+        }
+        return $size;
+    }
+
+    /** @param mixed $value */
     private static function parsePickerScaleInput($value): int|WP_Error {
         if (!is_numeric($value) || (float) $value !== (float) (int) $value) {
             return new WP_Error(
                 'invalid_picker_scale',
-                '网格缩放需为 80–200 的整数（百分比）',
+                '网格缩放需为 80–400 的整数（百分比）',
                 ['status' => 400]
             );
         }
@@ -176,11 +204,38 @@ class MaltoseReactionPacks {
         if ($scale < self::PICKER_SCALE_MIN || $scale > self::PICKER_SCALE_MAX) {
             return new WP_Error(
                 'invalid_picker_scale',
-                '网格缩放需为 80–200 的整数（百分比）',
+                '网格缩放需为 80–400 的整数（百分比）',
                 ['status' => 400]
             );
         }
         return $scale;
+    }
+
+    /**
+     * Parse optional fixed pixel size input. `null`/empty clears the override.
+     *
+     * @param mixed $value
+     */
+    private static function parsePickerSizePxInput($value): int|null|WP_Error {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (!is_numeric($value) || (float) $value !== (float) (int) $value) {
+            return new WP_Error(
+                'invalid_picker_size',
+                '表情像素大小需为 16–200 的整数（px），或留空跟随缩放',
+                ['status' => 400]
+            );
+        }
+        $size = (int) $value;
+        if ($size < self::PICKER_SIZE_PX_MIN || $size > self::PICKER_SIZE_PX_MAX) {
+            return new WP_Error(
+                'invalid_picker_size',
+                '表情像素大小需为 16–200 的整数（px），或留空跟随缩放',
+                ['status' => 400]
+            );
+        }
+        return $size;
     }
 
     public static function getPack(int $id): ?array {
@@ -293,11 +348,13 @@ class MaltoseReactionPacks {
         $out = [];
         foreach (is_array($rows) ? $rows : [] as $row) {
             $key = (string) $row['emoji_key'];
+            $attachmentId = (int) $row['attachment_id'];
             $out[$key] = [
                 'id' => (int) $row['id'],
                 'key' => self::CUSTOM_PREFIX . $key,
                 'name' => (string) $row['name'],
-                'url' => self::urlForAttachment((int) $row['attachment_id']),
+                'url' => self::urlForAttachment($attachmentId),
+                'originalUrl' => self::originalUrlForAttachment($attachmentId),
                 'enabled' => (int) $row['enabled'] === 1,
             ];
         }
@@ -397,6 +454,14 @@ class MaltoseReactionPacks {
             }
             $pickerScale = $parsedScale;
         }
+        $pickerSizePx = null;
+        if (array_key_exists('pickerSizePx', $data)) {
+            $parsedSize = self::parsePickerSizePxInput($data['pickerSizePx']);
+            if (is_wp_error($parsedSize)) {
+                return $parsedSize;
+            }
+            $pickerSizePx = $parsedSize;
+        }
         $now = self::now();
         $row = [
             'name' => $name,
@@ -406,7 +471,12 @@ class MaltoseReactionPacks {
             'created_at' => $now,
             'updated_at' => $now,
         ];
-        $ok = $wpdb->insert(self::packsTable(), $row, ['%s', '%d', '%d', '%d', '%s', '%s']);
+        $formats = ['%s', '%d', '%d', '%d', '%s', '%s'];
+        if ($pickerSizePx !== null) {
+            $row['picker_size_px'] = $pickerSizePx;
+            $formats[] = '%d';
+        }
+        $ok = $wpdb->insert(self::packsTable(), $row, $formats);
         if ($ok === false) {
             return new WP_Error('pack_write_failed', '表情包保存失败', ['status' => 500]);
         }
@@ -450,10 +520,32 @@ class MaltoseReactionPacks {
             $fields['picker_scale'] = $parsedScale;
             $formats[] = '%d';
         }
+        $clearPickerSizePx = false;
+        if (array_key_exists('pickerSizePx', $data)) {
+            $parsedSize = self::parsePickerSizePxInput($data['pickerSizePx']);
+            if (is_wp_error($parsedSize)) {
+                return $parsedSize;
+            }
+            if ($parsedSize === null) {
+                $clearPickerSizePx = true;
+            } else {
+                $fields['picker_size_px'] = $parsedSize;
+                $formats[] = '%d';
+            }
+        }
         if ($fields) {
             $fields['updated_at'] = self::now();
             $formats[] = '%s';
             $wpdb->update(self::packsTable(), $fields, ['id' => $id], $formats, ['%d']);
+        }
+        if ($clearPickerSizePx) {
+            $wpdb->query(
+                $wpdb->prepare(
+                    'UPDATE ' . self::packsTable() . ' SET picker_size_px = NULL, updated_at = %s WHERE id = %d',
+                    self::now(),
+                    $id
+                )
+            );
         }
         return self::getPackWithEmojis($id);
     }
@@ -973,11 +1065,12 @@ class MaltoseReactionPacks {
         register_graphql_object_type('MaltoseReactionCustomEmoji', [
             'description' => __('自定义表情的最小渲染元数据。', 'maltose'),
             'fields'      => [
-                'id'      => ['type' => 'Int'],
-                'key'     => ['type' => 'String'],
-                'name'    => ['type' => 'String'],
-                'url'     => ['type' => 'String'],
-                'enabled' => ['type' => 'Boolean'],
+                'id'          => ['type' => 'Int'],
+                'key'         => ['type' => 'String'],
+                'name'        => ['type' => 'String'],
+                'url'         => ['type' => 'String'],
+                'originalUrl' => ['type' => 'String'],
+                'enabled'     => ['type' => 'Boolean'],
             ],
         ]);
 
@@ -990,9 +1083,10 @@ class MaltoseReactionPacks {
                 'key'        => ['type' => 'String'],
                 'emojiKey'   => ['type' => 'String'],
                 'name'       => ['type' => 'String'],
-                'keywords'   => ['type' => 'String'],
-                'url'        => ['type' => 'String'],
-                'enabled'    => ['type' => 'Boolean'],
+                'keywords'    => ['type' => 'String'],
+                'url'         => ['type' => 'String'],
+                'originalUrl' => ['type' => 'String'],
+                'enabled'     => ['type' => 'Boolean'],
                 'sortOrder'  => ['type' => 'Int'],
             ],
         ]);
@@ -1004,8 +1098,9 @@ class MaltoseReactionPacks {
                 'name'        => ['type' => 'String'],
                 'enabled'     => ['type' => 'Boolean'],
                 'sortOrder'   => ['type' => 'Int'],
-                'pickerScale' => ['type' => 'Int'],
-                'emojis'      => ['type' => ['list_of' => 'MaltoseReactionEmoji']],
+                'pickerScale'  => ['type' => 'Int'],
+                'pickerSizePx' => ['type' => 'Int'],
+                'emojis'       => ['type' => ['list_of' => 'MaltoseReactionEmoji']],
             ],
         ]);
 

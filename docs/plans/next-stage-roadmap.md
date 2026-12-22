@@ -15,17 +15,19 @@
 | 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | pending | 未开始 |
 | 阶段 4：说说独立标签、归档页与搜索 | pending | 未开始 |
 | 阶段 5：SSE 稳定性修复 | pending | 未开始 |
+| 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
+| 追加批次 B（2026-12-22）：`/分页测试` 插件区块修复 | in progress | 本地实现完成且本地 Playwright 验证通过；待部署 dev 验收 |
+| 追加批次 C（2026-12-22）：表情包尺寸设置与原图查看 | in progress | 本地实现完成；生产 WP 主题已备份同步并执行迁移（备份 `/root/maltose-size-backup-20261222-221259/`）；本地真实数据验收通过；待部署 dev 验收 |
 | 跨阶段：dev 验收、用户审核、统一发版 | pending | 等待后续阶段完成 |
 
 ### 当前工作区状态（2026-12-22）
 
-- 分支：`develop` @ `908c4fc`，与 `origin/develop` 同步。
-- 已提交内容：`2eff9c4`（admin bundle IIFE + 1593 缓存修复）、`3bc0761`（开发站点提示与版本日志）、`908c4fc`（合并到 develop）。
+- 分支：`develop` @ `be2a35c`（本地领先 `origin/develop` 1 个提交）。
+- 已提交内容：`2eff9c4`（admin bundle IIFE + 1593 缓存修复）、`3bc0761`（开发站点提示与版本日志）、`908c4fc`（合并到 develop）、`be2a35c`（本计划文档）；全局 `AGENTS.md` 工作流规则另有 dotfiles 提交 `6f48cb2`。
 - 未提交改动：
   - `apps/admin/src/pages/ReactionPacksPage.tsx`（媒体库 Pexels 默认标签/确认按钮修复）
   - `wordpress-theme/assets/admin/admin.js`（上述修复的构建产物，已同步生产主题并验证）
   - `docs/research/graphql-proxy-cache-evaluation.md`（proxy 缓存评估记录）
-  - `docs/plans/next-stage-roadmap.md`（本文件）
 
 ### 实施备注（与批准方案的差异/补充）
 
@@ -43,7 +45,8 @@
 - 2026-12-21：同步生产 WordPress 主题阶段 0 文件；执行 `moments-cache@1`；验证 1593 修复与媒体库脚本加载。
 - 2026-12-21：线上验收发现媒体库确认按钮问题，修复 `ReactionPacksPage.tsx` 与 `admin.js` 并同步生产，Playwright 验证通过（未提交）。
 - 2026-12-22：排查线上自定义表情加载失败事故；记录 proxy 缓存评估（未实施）。
-- 2026-12-22：按全局 AGENTS.md 新流程补录本计划与实时进度到仓库。
+- 2026-12-22：按全局 AGENTS.md 新流程补录本计划与实时进度到仓库；提交 `be2a35c`（本文件）；dotfiles 提交 `6f48cb2` 同步全局工作流规则。
+- 2026-12-22：用户追加 3 项需求（dev nginx 限制 IP、`/分页测试` 插件区块显示异常、表情包自定义像素与原图查看），经澄清后批准追加批次方案；更新本文件进度与 §8 记录，开始本地实现。
 
 ---
 
@@ -208,3 +211,62 @@
   2. Customizer 菜单项快照依赖 `wp.customize` 的 nav menu setting，需覆盖新建菜单、嵌套项、外部 URL、排序与发布流程。
   3. 标签双向同步：必须用测试锁定“面板改、正文改、两侧都改、移除标签”四种场景，避免保存时互相覆盖。
   4. WPJAM Memcached drop-in 的 `flush()` 不可靠，后续缓存修复按 ID 定向删除，不依赖全量 flush。
+
+---
+
+## 8. 追加批次（2026-12-22 批准）：dev nginx 域名限制 + `/分页测试` 插件区块修复 + 表情包尺寸/原图查看
+
+**状态**：in progress（本地实现中；远程变更/部署均待单独审批）
+**批准日期**：2026-12-22
+
+### 范围与决策
+1. **dev nginx 仅域名访问**：在 dev 服务器 `~/docker/nginx/conf/nginx.conf` 增加 443 `default_server`（`proxy_protocol` + 现有证书 + `ssl_reject_handshake on`）拒绝 IP/无 SNI；现有 443 与 80 的 `dev.styunlen.cn` server 块增加 `$host != "dev.styunlen.cn"` → `return 444`。修改前备份；reload 需 sudo 并先 `nginx -t`。不修改其他站点 server 块。
+2. **`/分页测试` 插件区块**：取消 WordPress 受信内容的标签/属性白名单清洗（不按插件写兼容）。
+   - 根因：`sanitizeHtml` 移除 NextGEN 幻灯片内联 token 注册 `<script>`（`window.ngg_slideshow_instances`），使 `.ngg-slideshow` 保持 `visibility:hidden` 并撑开约 4259px 空白；同时剥离 Kadence Posts 的 `article.loop-entry`/`header.entry-header` 等语义标签，导致缩略图塌陷。
+   - 做法：WordPress 正文/页面/区块/短代码/插件输出按 WordPress 前台同等信任级别直接渲染原始 HTML（放行所有标签/属性/`<style>`/`<script>`）；移除 `CoreHtml`、`CoreShortcode`、`Unsupported`、`CoreImage`/`CoreTable`/`CoreMediaText`/`CoreList`/`CoreAudio`/`CoreVideo`/`CoreEmbed`、`CollapseShortcode`、`moments/index.astro`、`block-segments.ts`、`changelog.ts` 中的 `sanitizeHtml` 并删除 `sanitize.ts`/旧白名单测试。用户评论 Markdown 的 DOMPurify 清洗保持不变。
+   - 验证直接打开与 ClientRouter 跳转（含重复进入）时 NextGEN 原生初始化、Kadence Posts 缩略图正常；若 Astro 脚本去重导致 WordPress 内容脚本不重跑，用通用方式处理（不针对插件）。
+3. **表情包尺寸与原图查看**：后台每包同时提供两个字段（附可见 UI 说明）：
+   - `网格缩放`：80–400%（原 80–200%），仅影响选择器网格密度/最小单元宽度；
+   - `表情像素大小`：可选 16–200 px，留空=跟随缩放；填写后固定表情图片显示尺寸，网格单元至少 `px + 0.7rem`。
+   - WordPress 侧：`picker_scale` 范围放宽；新增可空 `picker_size_px smallint NULL DEFAULT NULL`；GraphQL 增加 `MaltoseReactionPack.pickerSizePx`、`MaltoseReactionEmoji.originalUrl`、`MaltoseReactionCustomEmoji.originalUrl`（`originalUrl` = `wp_get_attachment_url`，回退缩略图）；schema 版本升 3，新增幂等迁移 `reaction-packs-picker-size@1`（`MaltoseReactionPacks::install()` dbDelta 加可空列）；重建 `admin.js`（保留当前未提交的媒体库 picker 修复基线）。
+   - 前台：尺寸模式应用到选择器自定义表情网格（含 recent/favorites 混合网格）；原图查看覆盖**选择器自定义表情 + 已添加的 reaction 胶囊（compact/inline）**。桌面悬停/聚焦显示「查看原图」入口点击打开灯箱；触屏长按约 0.45s 打开同一灯箱，短按仍选表情/切换反应，自定义 tab 增加触屏提示；灯箱 portal 到 body，支持遮罩/ESC 关闭、失败回退缩略图、移动端安全区。原图仅打开灯箱时加载，列表/胶囊继续用缩略图。
+
+### 验证
+- 本地：`bun --bun run test`、`bun run build`、`bun run build:admin`、`bun run check:php`；更新/补充 `block-segments.test.ts`、`reaction-packs.test.ts`、`reactions.test.ts` 等。
+- dev：nginx 域名 200 / IP 拒绝验证；`/分页测试` 桌面+移动、直接+ClientRouter 验证；后台字段/提示；选择器与 reaction 胶囊桌面悬停/移动长按原图查看、短按交互正常；旧缓存缺 `originalUrl` 回退正常。
+- 不写入/删除测试数据；如验收需临时调整现有测试表情包设置，先征得同意并恢复原值。
+
+### 远程/发布审批门
+- ① dev nginx 配置修改与 reload；② 生产 WordPress 主题同步（`class-reaction-packs.php`、`class-migrations.php`、`admin.js` 等）+ 执行迁移；③ commit / push `develop` / Deploy Staging / 最终发版。每项执行前单独请求明确批准。
+
+### 风险与回滚
+- 信任边界明确：仅管理员可控的 WordPress 内容原样渲染，用户评论仍走 DOMPurify；若 WP 原始脚本与 hydration/ClientRouter 时序异常，按通用脚本执行策略处理。
+- 生产 WordPress 主题同步前备份主题文件；迁移仅新增可空列，幂等，旧数据 `picker_size_px=NULL` 保持原缩放行为；异常恢复备份。
+- dev nginx 修改前备份；reload 前 `nginx -t`，失败恢复备份。
+
+### 实施记录（2026-12-22 本地）
+- 本地检查：`bun --bun run test`（web 46 files / 242 tests、core 10 files / 52 tests、blocks 3 files / 12 tests）全通过；`bun run check:php` OK（45 files）；`bun run build` 与 `bun run build:admin` 通过；改动文件无新增 TypeScript 错误。
+- `/分页测试` 本地 Playwright（本地新代码 + 生产 WP 数据）：直接打开与 ClientRouter 跳转均正常——NextGEN 幻灯片 `visibility:visible`、高度 500、11 个 slide、`slick-initialized`；Kadence Posts `.loop-entry` = 3、缩略图 219×146。重复 SPA 进入时曾因 Astro 脚本去重不重跑 WordPress footer token 脚本导致幻灯片再次隐藏；已通过 `apps/web/src/lib/wp-html.ts` 为 WordPress 内容/footer 脚本及 head 内联脚本统一加 `data-astro-rerun`，重复导航复验通过（未写任何插件专用分支）。
+- 表情包本地 mock Playwright 验证：`pickerSizePx=48` 时表情图片 48×48、网格最小单元 `max(2.15rem, calc(48px + 0.7rem))`；选择器放大按钮打开原图灯箱（`originalUrl` 640px 原图）；reaction 胶囊悬停预览按钮与触屏长按均打开同一灯箱，短按仍触发一次 toggle，长按后点击被抑制。
+- dev nginx 补丁：从 dev 拉取原配置生成 diff（443 default_server + `ssl_reject_handshake on` + `return 444`、443/80 host guard return 444）；写回与 reload 验证结果见下。
+- dev nginx 已写回并 reload（经用户创建的 ops tmux root）：备份 `/home/styunlen/nginx.conf.bak-20261222-221058`；验证 `https://dev.styunlen.cn/` 与 `/api/health` 200；直接 IP（无 SNI）TLS 握手拒绝；`--resolve dev.styunlen.cn:443:<dev-ip>` 200；SNI 为 dev 但 Host 伪造为 IP/attacker.example 返回 444（空响应）；`nginx -t` 通过。
+- 生产 WordPress 主题已备份到 `/root/maltose-size-backup-20261222-221259/` 并同步 4 个文件（`class-reaction-packs.php`、`class-migrations.php`、`assets/admin/admin.js`、`assets/admin/admin.css`，md5 与本地一致）；执行迁移 `reaction-packs-picker-size@1`：`applied=true, ok=true, schema=3`，重复执行返回 `already=true`；`wp_maltose_reaction_packs.picker_size_px smallint(5) NULL` 列已添加；现有表情包 id=6 仍为 `picker_scale=200, picker_size_px=NULL`，表情/互动数据无改动。
+- 本地生产构建（真实 WordPress 数据）复验：表情选择器 `pickerScale=200` 时图片 46.4px、网格 `calc(2.15rem * 2)`；预览灯箱加载 `originalUrl` 640×640 原图；`/分页测试` 生产构建 NextGEN 幻灯片可见 500px/11 slides、Kadence Posts 3 个 `.loop-entry`、缩略图 219×146。
+
+### WP 侧开发期变更登记（发版时统一整合为一个数据迁移）
+
+> 用户要求（2026-12-22）：当前开发期在 WordPress 侧做的文件与数据变更必须持续登记，等到最终发版时统一整合为一个数据迁移，不按零散增量迁移发布。
+
+开发期 WP 侧文件变更（自 `v1.4.1` 基线以来已在生产 WordPress 验证/同步）：
+- 阶段 0 已有变更：`wordpress-theme/includes/class-admin-app.php`（`wp_enqueue_media()` 先行 + `media-editor` 依赖）、`wordpress-theme/includes/class-moments.php`（`repairCachedPostTypes()`）、`wordpress-theme/includes/class-migrations.php`、`wordpress-theme/assets/admin/admin.js`；
+- 追加批次 C（2026-12-22）：`wordpress-theme/includes/class-reaction-packs.php`（`picker_scale` 上限 400、`picker_size_px`、`originalUrl`）、`wordpress-theme/includes/class-migrations.php`（`reaction-packs-picker-size@1`）、`wordpress-theme/assets/admin/admin.js`、`wordpress-theme/assets/admin/admin.css`；
+- 后续阶段 2–5 若继续修改 WordPress 主题 PHP/JS/CSS 或新增数据字段/迁移，也必须追加登记到本节。
+
+开发期已执行或待执行的数据/缓存迁移：
+- `moments-cache@1`（2026-12-21 生产已执行：`checked=2, deleted=1`，幂等缓存清理）；
+- `reaction-packs-picker-size@1`（2026-12-22 生产已执行：新增可空列 `picker_size_px`，schema 3，幂等）；
+- 后续阶段新增的 WP 侧迁移（如说说标签回填等）同样登记于此。
+
+发版整合要求（最终 release 前执行，需单独审核）：
+- 将上述开发期 WP 文件变更按 release 分支统一收口；把 `moments-cache@1`、`reaction-packs-picker-size@1`（以及后续新增的开发期迁移）合并为一个发布迁移入口（建议单一 release 迁移 id，回调按序组合/复用各幂等子步骤），生产已执行过的子步骤保持幂等、不得破坏现有数据；
+- 发版前核对生产已有记录（`maltose_migrations_applied` 已有 `moments-cache@1`、`reaction-packs-picker-size@1`）以便整合后的单一迁移在已升级与未升级环境都能安全幂等执行；整合方案在 release 计划中再次提交审核后执行。

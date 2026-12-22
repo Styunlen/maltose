@@ -1,6 +1,6 @@
 import React from "react";
 import type { ListBlock, BlockRendererProps } from "@lib/blocks/types";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { markScriptsForRerun } from "@/lib/wp-html";
 
 export default function CoreList({
   block,
@@ -25,7 +25,7 @@ export default function CoreList({
   return (
     <Tag
       className={className}
-      dangerouslySetInnerHTML={{ __html: sanitizeHtml(listBlock.renderedHtml) }}
+      dangerouslySetInnerHTML={{ __html: markScriptsForRerun(listBlock.renderedHtml) }}
     />
   );
 }

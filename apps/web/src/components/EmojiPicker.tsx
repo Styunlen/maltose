@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import type { EmojiClickData, EmojiRenderProps } from "emoji-picker-react";
-import { Star } from "lucide-react";
+import { Star, ZoomIn } from "lucide-react";
 import { t, type CopyKey } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -15,10 +15,15 @@ import type { ReactionEmojiPack } from "@/api/shared/reactions";
 import {
   customEmojiLookup,
   loadReactionEmojiPacks,
-  packEmojiScaleLookup,
+  packEmojiSizingLookup,
   reactionPackEmojiKey,
   resolveReactionVisual,
+  type ReactionVisual,
 } from "@/lib/reaction-packs";
+import EmojiOriginalLightbox, {
+  type EmojiPreviewTarget,
+} from "@/components/EmojiOriginalLightbox";
+import { useLongPress } from "@/lib/use-long-press";
 import {
   readRecentReactions,
   RECENT_REACTIONS_EVENT,
@@ -117,6 +122,95 @@ function EmojiCellWithFavorite({
   );
 }
 
+function ReactionPickCell({
+  itemKey,
+  visual,
+  favorite,
+  itemScale,
+  itemSizePx,
+  onPick,
+  onToggleFavorite,
+  onPreview,
+}: {
+  itemKey: string;
+  visual: ReactionVisual;
+  favorite: boolean;
+  itemScale: number;
+  itemSizePx: number | null;
+  onPick: (reactionKey: string) => void;
+  onToggleFavorite: (reactionKey: string) => void;
+  onPreview: (visual: ReactionVisual) => void;
+}) {
+  const canPreview = visual.kind === "custom" && Boolean(visual.url);
+  const longPress = useLongPress(() => onPreview(visual), {
+    enabled: canPreview,
+  });
+  const label = visual.name || visual.text;
+  const wrapStyle = (
+    itemSizePx !== null
+      ? { "--reaction-pick-item-size": `${itemSizePx}px` }
+      : { "--reaction-pick-item-scale": itemScale }
+  ) as unknown as React.CSSProperties;
+
+  return (
+    <div className="reaction-pick-item-wrap" style={wrapStyle}>
+      <button
+        type="button"
+        className="reaction-pick-item"
+        title={label}
+        aria-label={label}
+        onClick={() => onPick(itemKey)}
+        {...(canPreview ? longPress : {})}
+      >
+        {visual.kind === "custom" && visual.url ? (
+          <img
+            className="reaction-emoji-img"
+            src={visual.url}
+            alt={visual.name}
+            loading="lazy"
+            draggable={false}
+            data-no-lightbox
+          />
+        ) : (
+          <span className="reaction-pick-glyph">{visual.text}</span>
+        )}
+      </button>
+      {canPreview && (
+        <button
+          type="button"
+          className="reaction-pick-preview"
+          title={t("reactions.viewOriginal")}
+          aria-label={t("reactions.viewOriginal")}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onPreview(visual);
+          }}
+        >
+          <ZoomIn className="size-3" />
+        </button>
+      )}
+      <button
+        type="button"
+        className={cn("reaction-pick-star", favorite && "is-favorite")}
+        aria-label={
+          favorite ? t("reactions.favoriteRemove") : t("reactions.favoriteAdd")
+        }
+        title={
+          favorite ? t("reactions.favoriteRemove") : t("reactions.favoriteAdd")
+        }
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onToggleFavorite(itemKey);
+        }}
+      >
+        <Star className="size-3" fill={favorite ? "currentColor" : "none"} />
+      </button>
+    </div>
+  );
+}
+
 export default function EmojiPicker({
   onPick,
   loggedIn,
@@ -133,6 +227,8 @@ export default function EmojiPicker({
   const [recent, setRecent] = React.useState<string[]>([]);
   const [favorites, setFavorites] = React.useState<string[]>([]);
   const [favoritesLoggedIn, setFavoritesLoggedIn] = React.useState(false);
+  const [previewEmoji, setPreviewEmoji] =
+    React.useState<EmojiPreviewTarget | null>(null);
   const dark =
     typeof document !== "undefined" &&
     document.documentElement.classList.contains("dark");
@@ -197,8 +293,22 @@ export default function EmojiPicker({
   }, [loggedIn]);
 
   const catalog = React.useMemo(() => customEmojiLookup(packs), [packs]);
-  const scaleLookup = React.useMemo(() => packEmojiScaleLookup(packs), [packs]);
+  const sizingLookup = React.useMemo(
+    () => packEmojiSizingLookup(packs),
+    [packs],
+  );
   const favoriteSet = React.useMemo(() => new Set(favorites), [favorites]);
+
+  const openPreview = React.useCallback((visual: ReactionVisual) => {
+    if (!visual.url) return;
+    setPreviewEmoji({
+      key: visual.key,
+      name: visual.name || visual.text,
+      url: visual.url,
+      originalUrl: visual.originalUrl || visual.url,
+    });
+  }, []);
+  const closePreview = React.useCallback(() => setPreviewEmoji(null), []);
 
   const toggleFavorite = React.useCallback(
     (key: string) => {
@@ -280,75 +390,45 @@ export default function EmojiPicker({
     if (visible.length === 0) {
       return <div className="reaction-picker-empty">{t(emptyKey)}</div>;
     }
-    const items = visible.map((key) => ({
-      key,
-      scale: key.startsWith("custom:") ? (scaleLookup.get(key) ?? 1) : 1,
-    }));
-    const gridScale = Math.max(1, ...items.map((item) => item.scale));
+    const items = visible.map((key) => {
+      const visual = resolveReactionVisual(key, null, catalog);
+      const sizing = key.startsWith("custom:") ? sizingLookup.get(key) : undefined;
+      return {
+        key,
+        visual,
+        scale: sizing?.scale ?? 1,
+        sizePx: sizing?.sizePx ?? null,
+      };
+    });
+    const gridCandidates = items.map(({ scale, sizePx }) =>
+      sizePx !== null
+        ? `max(2.15rem, calc(${sizePx}px + 0.7rem))`
+        : `calc(2.15rem * ${Math.max(1, scale)})`,
+    );
+    const gridMin =
+      gridCandidates.length <= 1
+        ? (gridCandidates[0] ?? "2.15rem")
+        : `max(${gridCandidates.join(", ")})`;
     return (
       <div
         className="reaction-pick-grid"
         style={
-          { "--reaction-pick-grid-scale": gridScale } as React.CSSProperties
+          { "--reaction-pick-grid-min": gridMin } as React.CSSProperties
         }
       >
-        {items.map(({ key, scale }) => {
-          const visual = resolveReactionVisual(key, null, catalog);
-          const favorite = favoriteSet.has(key);
-          return (
-            <div
-              className="reaction-pick-item-wrap"
-              key={key}
-              style={
-                { "--reaction-pick-item-scale": scale } as React.CSSProperties
-              }
-            >
-              <button
-                type="button"
-                className="reaction-pick-item"
-                title={visual.name || visual.text}
-                aria-label={visual.name || visual.text}
-                onClick={() => onPick(key)}
-              >
-                {visual.kind === "custom" && visual.url ? (
-                  <img
-                    className="reaction-emoji-img"
-                    src={visual.url}
-                    alt={visual.name}
-                    loading="lazy"
-                    draggable={false}
-                  />
-                ) : (
-                  <span className="reaction-pick-glyph">{visual.text}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                className={cn("reaction-pick-star", favorite && "is-favorite")}
-                aria-label={
-                  favorite
-                    ? t("reactions.favoriteRemove")
-                    : t("reactions.favoriteAdd")
-                }
-                title={
-                  favorite
-                    ? t("reactions.favoriteRemove")
-                    : t("reactions.favoriteAdd")
-                }
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  toggleFavorite(key);
-                }}
-              >
-                <Star
-                  className="size-3"
-                  fill={favorite ? "currentColor" : "none"}
-                />
-              </button>
-            </div>
-          );
-        })}
+        {items.map(({ key, visual, scale, sizePx }) => (
+          <ReactionPickCell
+            key={key}
+            itemKey={key}
+            visual={visual}
+            favorite={favoriteSet.has(key)}
+            itemScale={scale}
+            itemSizePx={sizePx}
+            onPick={onPick}
+            onToggleFavorite={toggleFavorite}
+            onPreview={openPreview}
+          />
+        ))}
       </div>
     );
   };
@@ -424,12 +504,16 @@ export default function EmojiPicker({
             "reactions.customEmpty",
           )}
         </div>
+        <div className="reaction-picker-note reaction-picker-touch-hint">
+          {t("reactions.longPressHint")}
+        </div>
       </div>
     );
   };
 
   return (
-    <div className="reaction-picker">
+    <>
+      <div className="reaction-picker">
       <div className="reaction-picker-tabs" role="tablist" aria-label={t("reactions.pickerTitle")}>
         {(
           [
@@ -492,6 +576,8 @@ export default function EmojiPicker({
             : renderKeyGrid(favorites, "reactions.favoritesEmpty")}
         </div>
       )}
-    </div>
+      </div>
+      <EmojiOriginalLightbox emoji={previewEmoji} onClose={closePreview} />
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import type { BlockRendererProps } from "@lib/blocks/types";
 import LazyImage from "@/components/LazyImage";
-import { sanitizeHtml } from "@/lib/sanitize";
 import { readAttr, readClasses } from "./html-utils";
+import { markScriptsForRerun } from "@/lib/wp-html";
 
 interface MediaTextParts {
   classes: string[];
@@ -101,7 +101,7 @@ export default function CoreMediaText({
           "text-[1.02rem]",
           "leading-[1.8]",
         ].join(" ")}
-        dangerouslySetInnerHTML={{ __html: sanitizeHtml(contentHtml) }}
+        dangerouslySetInnerHTML={{ __html: markScriptsForRerun(contentHtml) }}
       />
     </div>
   );

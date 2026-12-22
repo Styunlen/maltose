@@ -1,4 +1,3 @@
-import { sanitizeHtml } from "@/lib/sanitize";
 import type { SupportedBlock } from "@maltose/blocks";
 
 /**
@@ -111,10 +110,8 @@ export function canRenderUnsupportedInnerBlocks(block: SupportedBlock): boolean 
 
   let ok = false;
   try {
-    const parentTokens = canonicalTokens(sanitizeHtml(parentRaw));
-    const childTokens = canonicalTokens(
-      childRaws.map((raw) => sanitizeHtml(raw)).join(""),
-    );
+    const parentTokens = canonicalTokens(parentRaw);
+    const childTokens = canonicalTokens(childRaws.join(""));
     ok =
       parentTokens.length === childTokens.length &&
       parentTokens.every((token, index) => token === childTokens[index]);
@@ -322,10 +319,7 @@ export function collectSyntheticBlockAnchors(
           ""
         ).trim();
         if (raw) {
-          const result = segmentUnsupportedHtml(
-            sanitizeHtml(raw),
-            block.clientId,
-          );
+          const result = segmentUnsupportedHtml(raw, block.clientId);
           anchors.push(...result.anchors);
         }
         continue;

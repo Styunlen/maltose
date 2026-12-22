@@ -4,7 +4,7 @@ import MainLayout from "@/layouts/MainLayout.astro";
 import ReactionBar from "@/components/ReactionBar";
 import { getMomentsPage, momentDisplayTitle } from "@/lib/moments";
 import { getPublicReactionSummaries } from "@/api/ssr";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { markScriptsForRerun } from "@/lib/wp-html";
 import { formatPostDate } from "@maltose/core/time";
 import { logger } from "@/lib/logger";
 import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";
@@ -22,7 +22,7 @@ try {
 const items = result.items.map((item) => ({
   ...item,
   displayTitle: momentDisplayTitle(item.title),
-  safeContent: item.content ? sanitizeHtml(item.content) : "",
+  contentHtml: item.content ? markScriptsForRerun(item.content) : "",
   dateLabel: formatPostDate(item.date, true),
 }));
 
@@ -67,8 +67,8 @@ if (!hasError) {
                 <a href={item.uri}>{item.displayTitle}</a>
               </h2>
             )}
-            {item.safeContent && (
-              <div class="moment-card__content" set:html={item.safeContent} />
+            {item.contentHtml && (
+              <div class="moment-card__content" set:html={item.contentHtml} />
             )}
             <footer class="moment-card__foot">
               <div class="moment-card__reactions">

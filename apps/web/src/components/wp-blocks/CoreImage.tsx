@@ -1,7 +1,7 @@
 import React from "react";
 import type { ImageBlock, BlockRendererProps } from "@lib/blocks/types";
 import LazyImage from "@/components/LazyImage";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { markScriptsForRerun } from "@/lib/wp-html";
 
 export default function CoreImage({ block, className }: BlockRendererProps) {
   const imageBlock = block as ImageBlock;
@@ -37,7 +37,7 @@ export default function CoreImage({ block, className }: BlockRendererProps) {
         {content}
         <figcaption
           className="wp-element-caption bg-muted text-muted-foreground rounded-full px-4 py-1.5 text-sm mt-2 inline-block border border-border/50"
-          dangerouslySetInnerHTML={{ __html: sanitizeHtml(caption) }}
+          dangerouslySetInnerHTML={{ __html: markScriptsForRerun(caption) }}
         />
       </>
     );

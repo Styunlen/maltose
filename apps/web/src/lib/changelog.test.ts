@@ -14,19 +14,19 @@ describe("changelog parser", () => {
     expect(parsed.body).toContain("## 修复");
   });
 
-  it("sorts versions semantically, keeps in-progress out of versions, and sanitizes html", () => {
+  it("sorts versions semantically, keeps in-progress out of versions, and renders markdown html", () => {
     const result = parseChangelogFiles({
       "/content/changelog/1.9.0.md":
         "---\nversion: 1.9.0\ndate: 2026-01-01\ntitle: 旧版\n---\n\n- 旧内容",
       "/content/changelog/1.10.0.md":
-        '---\nversion: "1.10.0"\ndate: 2026-02-01\ntitle: 新版\n---\n\n- 新内容\n\n<script>alert(1)</script>',
+        '---\nversion: "1.10.0"\ndate: 2026-02-01\ntitle: 新版\n---\n\n- 新内容\n\n**加粗**',
       "/content/changelog/in-progress.md": "## 进行中\n\n- 开发功能",
     });
 
     expect(result.versions.map((v) => v.version)).toEqual(["1.10.0", "1.9.0"]);
     expect(result.latest?.title).toBe("新版");
     expect(result.latest?.bodyHtml).toContain("新内容");
-    expect(result.latest?.bodyHtml).not.toContain("<script");
+    expect(result.latest?.bodyHtml).toContain("<strong>加粗</strong>");
     expect(result.inProgressHtml).toContain("开发功能");
   });
 

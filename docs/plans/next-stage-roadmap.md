@@ -18,7 +18,7 @@
 | 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
 | 追加批次 B（2026-12-22）：`/分页测试` 插件区块修复 | done | 已合并 `develop`（`9d6471e`）并部署 `dev.styunlen.cn`；Playwright 直接/ClientRouter/重复进入验证通过（NextGEN 幻灯片 500px/11 slides；Kadence Posts 3 个 `.loop-entry`、缩略图 219×146）；待你本人验收后统一发版 |
 | 追加批次 C（2026-12-22）：表情包尺寸设置与原图查看 | done | 已合并 `develop`（`9d6471e`、`4d7e572`）并部署 dev；WP 主题已同步并执行迁移（备份 `/root/maltose-size-backup-20261222-221259/`）；dev Playwright 验证尺寸/原图/长按/Escape 保留选择器；待你本人验收后统一发版 |
-| 独立加急功能（2026-12-23）：节日限定装饰「冰雪」 | in progress（已合并 `develop`，部署 dev 验收） | 独立基线 `40e07a2` → `feature/holiday-decoration`；已合入 `develop`（`2d1baf6`）；WP 主题准备同步（不执行迁移）；等 dev 验收后按独立 release 路径另审生产发布 |
+| 独立加急功能（2026-12-23）：节日限定装饰「冰雪」 | in progress（dev 已部署，待你验收） | 独立基线 `40e07a2` → `feature/holiday-decoration`；已合入 `develop`（`2d1baf6`、`0c46e5d`）并部署 dev（`/api/health` commit `0c46e5d`）；共享 WP 主题已备份并同步（备份 `/root/maltose-holiday-backup-20261223-003457`），PHP 8.5 lint 通过、签名 published 端点 200/`mode=off`/`Asia/Shanghai`，未写 option/未执行迁移；等 dev 验收后按独立 release 路径另审生产发布 |
 | 跨阶段：dev 验收、用户审核、统一发版 | pending | 等待后续阶段完成 |
 
 ### 当前工作区状态（2026-12-22）
@@ -271,6 +271,7 @@
 - **独立发布例外**：本功能不随原路线阶段统一发生产；dev 验收通过后需你本人验收审核批准，另从同一 `40e07a2` 基线切 release 分支，合入已验收功能与明确列出的 WP 兼容基线，验证候选树与 `main` 差异后单独发布；随后按 Git Flow 立即回合并 `develop`，不得吞掉本路线其他待验收改动。
 - **文档**：`docs/plans/holiday-decoration.md`（实施记录/验收证据/WP 台账）、`docs/adr/0070-seasonal-decoration-packs.md`、`docs/glossary/decorations.md`、`CONTEXT.md`、`DESIGN.md`。
 - **合并与验证**：`feature/holiday-decoration` 已提交并合并 `develop`（`2d1baf6`）；合并后本地 `bun --bun run test`（web 50 files / 255 tests、core 11 files / 63 tests、blocks 3 files / 12 tests）、`bun run check:php`（46 files）、`bun run build`、`bun run build:admin` 全通过；保留 `develop` 的开发站点提示/版本日志与装饰功能。本地 mock WordPress 已验证实时切换/访客偏好/展示段/定时器/预览/后台流程（详见 `docs/plans/holiday-decoration.md`）；本地无 PHP 运行时，真实 WordPress REST/事件与生产主题同步行为待 dev 同步验收。
+- **dev 部署与共享 WP 同步结果（2026-12-23）**：提交 `0fcf743`、`9e0223e`、`e21eb30`、`5fe141d`、`212546e`、`9d640b4` 合并 `2d1baf6` 推送 `develop`；文档记录 `0c46e5d` 推送后 Deploy Staging 成功，`dev.styunlen.cn/api/health` commit `0c46e5d`。共享 WordPress 主题备份到 `/root/maltose-holiday-backup-20261223-003457` 后同步 `functions.php`、`class-rest-controller.php`、`class-data-registry.php`、`class-decorations.php`、`decorations-packs.json`、`assets/admin/admin.{js,css}`（md5 与本地一致，owner www:www 644）；生产 PHP 8.5 lint 通过；`MaltoseDecorations` 已加载，`maltose_decorations_production`/`dev` 均仍未写入（`__missing__`），签名读取端点返回 200/`mode=off`/`revision=0`/`Asia/Shanghai`。dev `/api/decorations/state` 返回默认 `current:null`，匿名 `/api/events/stream?channels=decorations` 返回 200 SSE；未执行迁移、未启用任何站点的装饰配置。管理员可在 WP 后台「节日装饰」中配置开发站试运行并预览。
 
 ### WP 侧开发期变更登记（发版时统一整合为一个数据迁移）
 

@@ -1,4 +1,4 @@
-> 状态：本地实现与验证完成，待你审核提交/dev 同步审批；实施记录与变更日志见文末。
+> 状态：已合并 `develop` 并部署 `dev.styunlen.cn`，共享 WordPress 主题已备份同步，等待你验收；实施记录与变更日志见文末。
 
 # 节日限定装饰：冰雪首发与独立交付
 
@@ -91,7 +91,7 @@
 
 - 新增文件：`wordpress-theme/includes/class-decorations.php`（环境隔离配置、签名读取、REST 权限校验、预览草稿、生产事件）、`wordpress-theme/includes/decorations-packs.json`（与 `packages/core/src/decorations/packs.json` 字节一致）。
 - 修改文件：`wordpress-theme/functions.php`（require + `MaltoseDecorations::init()`）、`wordpress-theme/includes/class-rest-controller.php`（新增 decorations 路由与 `canManageDecoration`/`canReadSigned`）、`wordpress-theme/includes/class-data-registry.php`（登记两个 option 与预览 transient 前缀）。
-- 新 WP 数据（仅在管理员保存/生成预览时产生，本地未写共享 WP）：option `maltose_decorations_dev`、`maltose_decorations_production`（独立 schemaVersion/revision/updatedAt）；transient 前缀 `maltose_decoration_preview_`（1 小时过期）。均为附加数据，缺省关闭；无必跑迁移。
+- 新 WP 数据（仅在管理员保存/生成预览时产生；本次部署未写入选项）：option `maltose_decorations_dev`、`maltose_decorations_production`（独立 schemaVersion/revision/updatedAt）；transient 前缀 `maltose_decoration_preview_`（1 小时过期）。均为附加数据，缺省关闭；无必跑迁移。
 - 兼容基线一并纳入（来自当前线上已同步修复，不是本功能新增；最终发版保留）：`apps/admin/vite.config.ts`、`apps/admin/src/pages/ReactionPacksPage.tsx`、`apps/admin/src/lib/api.ts` 的 `pickerSizePx`/`originalUrl` 字段、`wordpress-theme/includes/{class-admin-app,class-moments,class-migrations,class-reaction-packs}.php`、`wordpress-theme/assets/admin/admin.{js,css}`（由兼容基线重建）。**未执行/未重排/未整合既有迁移 `moments-cache@1`、`reaction-packs-picker-size@1`。**
 - 与既有统一发版台账的关系：最终发布仍按 `docs/plans/next-stage-roadmap.md` §8 将本文件列出的 WP 侧变更与既有开发期 WP 文件/数据迁移合并为一个 release 迁移入口；因本功能从历史基线独立发布，后续在 develop 集成时需把本节同步回填该台账。
 
@@ -99,3 +99,4 @@
 
 - 2026-12-22：计划获批准；从 `develop@40e07a2` 建立本地 `feature/holiday-decoration` 工作树。开始先验证历法引擎。
 - 2026-12-22：完成 core 模型/历法与测试；新增 WP `MaltoseDecorations` 与 REST/DataRegistry/内部事件接入；完成 Web 全站宿主、冰雪视觉、访客偏好、SSE 频道/blob、状态接口、dev 轮询与预览渲染；完成 Admin 节日装饰页与预览 iframe；并入已上线 admin/WP 兼容基线并重建资源；补齐 CONTEXT/DESIGN/glossary/ADR 与本计划。本地 mock 联调与全部本地检查完成，待用户审批提交/dev 同步/部署。
+- 2026-12-23：按用户「继续部署」指令提交 `0fcf743`、`9e0223e`、`e21eb30`、`5fe141d`、`212546e`、`9d640b4`（`feature/holiday-decoration`）并合并 `develop`（`2d1baf6`）；按方案回填 `docs/plans/next-stage-roadmap.md` §9 与 WP 台账（`0c46e5d`）。合并冲突仅涉及 `MobileChrome.tsx`、`LayoutShell.tsx`、`MainLayout.astro`、后台构建产物：已保留两侧功能，重建 IIFE admin 资源并在合并后复跑 `bun --bun run test`（web 50/255、core 11/63、blocks 3/12）、`bun run check:php`（46 files）、`bun run build`、`bun run build:admin` 全通过。共享 WordPress 主题备份 `/root/maltose-holiday-backup-20261223-003457` 后同步 7 个文件（md5 一致、owner www:www 644），生产 PHP 8.5 lint 通过，签名读取端点 200/`mode=off`/`Asia/Shanghai`，两个装饰 option 均未写入（`__missing__`），未执行迁移；推送后 Deploy Staging 成功，dev `/api/health` commit `0c46e5d`，dev 状态接口默认无装饰、匿名 SSE 频道 200。等待用户验收；正式站装饰保持关闭。

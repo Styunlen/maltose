@@ -12,6 +12,7 @@ import { getChangelog } from "@/lib/changelog";
 import { markInlineScriptsForRerun, markScriptsForRerun } from "@/lib/wp-html";
 import { isDevSite as detectDevSite } from "@/lib/site-env";
 import { getDecorationEnvironment } from "@/lib/decorations-env";
+import decorationBoot from "@/lib/decoration-boot.js?raw";
 import { getDecorationPreviewSnapshot } from "@/lib/decorations-server";
 import type { DecorationPreviewInput } from "@/components/DecorationHost";
 import { logger } from "@/lib/logger";
@@ -80,11 +81,11 @@ const devSite = detectDevSite(Astro.url.hostname);
 // a signed token. Never cached; expired tokens show an explicit notice rather
 // than pretending the published site is the draft.
 const decorationPreviewToken = Astro.url.searchParams.get("maltose_decoration_preview");
+const decorationEnv = getDecorationEnvironment(Astro.url.hostname);
 let decorationPreview: DecorationPreviewInput | null = null;
 if (decorationPreviewToken) {
   Astro.response.headers.set("Cache-Control", "private, no-store");
   Astro.response.headers.set("X-Robots-Tag", "noindex");
-  const decorationEnv = getDecorationEnvironment(Astro.url.hostname);
   const previewResult = await getDecorationPreviewSnapshot(
     decorationPreviewToken,
     decorationEnv,
@@ -140,9 +141,10 @@ const bodyOpenHtml = documentSlots?.document.bodyOpenHtml
   : "";
 ---
 
-<html lang="en">
+<html lang="en" data-decoration-hint={decorationPreview ? undefined : `maltose:palette-v1:${decorationEnv}`}>
   <head>
     <meta charset="utf-8" />
+    {!decorationPreview && <script is:inline set:html={decorationBoot} />}
     {injectedHead && <Fragment set:html={injectedHead} />}
     <!-- First-frame stability for the right sidebar (dev-only FOUC fix).
          Astro dev inlines component CSS as <style data-vite-dev-id> AFTER

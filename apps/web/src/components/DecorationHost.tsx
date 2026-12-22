@@ -8,11 +8,16 @@ import {
 } from "@maltose/core/decorations";
 import {
   applyDecorationSnapshot,
+  clearDecorationPreviewState,
   decorationStore,
   setDecorationReducedMotion,
   syncDecorationDocument,
 } from "@/stores/decoration-store";
 import { subscribeSSE } from "@/lib/sse-client";
+import {
+  rememberDecorationPalette,
+  requestDecorationState,
+} from "@/lib/decoration-first-paint";
 import SnowfallCanvas from "@/components/SnowfallCanvas";
 
 export interface DecorationPreviewInput {
@@ -183,7 +188,12 @@ export default function DecorationHost({
 
   // Reapply html attributes after ClientRouter swaps the root attributes.
   React.useEffect(() => {
-    const reapply = () => syncDecorationDocument(decorationStore.get().effective);
+    const reapply = () => {
+      const current = decorationStore.get();
+      if (current.hydrated && current.preview === previewMode) {
+        syncDecorationDocument(current.effective);
+      }
+    };
     document.addEventListener("astro:after-swap", reapply);
     document.addEventListener("astro:page-load", reapply);
     reapply();
@@ -191,7 +201,7 @@ export default function DecorationHost({
       document.removeEventListener("astro:after-swap", reapply);
       document.removeEventListener("astro:page-load", reapply);
     };
-  }, []);
+  }, [previewMode]);
 
   // Reduced motion applies to both public and preview modes.
   React.useEffect(() => {
@@ -205,6 +215,8 @@ export default function DecorationHost({
   // Preview snapshots are private, static and never touch visitor storage/SSE.
   React.useEffect(() => {
     if (!preview) return;
+    window.__maltoseDecorationBoot?.cancel();
+    delete window.__maltoseDecorationBoot;
     if (preview.status === "ok" && preview.snapshot) {
       applyDecorationSnapshot(preview.snapshot, { preview: true });
     } else {
@@ -227,6 +239,10 @@ export default function DecorationHost({
   // Public mode: state fetch + shared SSE + exact boundary timers.
   React.useEffect(() => {
     if (preview) return;
+    clearDecorationPreviewState();
+    let initialRequest = window.__maltoseDecorationBoot?.request;
+    let firstOpen = true;
+    let lastReceived = -Infinity;
     let disposed = false;
     let nextTimer: number | null = null;
     let fallbackTimer: number | null = null;
@@ -234,7 +250,7 @@ export default function DecorationHost({
     let queuedFingerprint: string | null | undefined = undefined;
     let baseServer = Date.now();
     let basePerf = performance.now();
-    let lastSnapshot: DecorationSnapshot | null = decorationStore.get().snapshot;
+    const lastSnapshot = decorationStore.get().snapshot;
 
     const clearNext = () => {
       if (nextTimer !== null) {
@@ -304,17 +320,19 @@ export default function DecorationHost({
         if (expectedFingerprint) params.set("v", expectedFingerprint);
         if (force) params.set("_", String(Date.now()));
         const suffix = params.toString() ? `?${params.toString()}` : "";
-        const response = await fetch(`/api/decorations/state${suffix}`, {
-          cache: "no-store",
-          credentials: "same-origin",
-        });
-        if (!response.ok || disposed) return;
-        const data: unknown = await response.json();
-        if (!isSnapshot(data) || disposed) return;
-        lastSnapshot = data;
-        baseServer = data.serverNow;
+        const pending = initialRequest;
+        initialRequest = undefined;
+        const result = await (pending ?? requestDecorationState(suffix));
+        if (!result || disposed || !isSnapshot(result.data)) return;
+        const { data, received } = result;
+        lastReceived = received;
+        const elapsed = Math.max(0, performance.now() - received);
+        window.__maltoseDecorationBoot?.cancel();
+        delete window.__maltoseDecorationBoot;
+        rememberDecorationPalette(data, elapsed);
+        baseServer = data.serverNow + elapsed;
         basePerf = performance.now();
-        applyDecorationSnapshot(data);
+        applyDecorationSnapshot(advanceSnapshotTo(data, baseServer));
         armNext();
       } catch {
         // Keep the last snapshot/timeline; reconnect or fallback polling retries.
@@ -348,10 +366,17 @@ export default function DecorationHost({
       }
       if (event === "open") {
         stopFallback();
+        // The head already started the initial request. A reconnect must
+        // still revalidate, as must an open after a failed initial fetch.
+        if (firstOpen) {
+          firstOpen = false;
+          if (refreshing || performance.now() - lastReceived < 4_000) return;
+        }
         void refreshState(null, false);
         return;
       }
       if (event === "error") {
+        firstOpen = false;
         startFallback();
       }
     });

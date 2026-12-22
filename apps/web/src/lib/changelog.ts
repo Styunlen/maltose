@@ -1,5 +1,4 @@
 import { marked } from "marked";
-import { sanitizeHtml } from "@/lib/sanitize";
 
 /**
  * User-facing release notes live in `content/changelog/*.md` at the repo root.
@@ -58,8 +57,7 @@ export function parseFrontmatter(source: string): ParsedFrontmatter {
 
 function renderMarkdown(markdown: string): string {
   if (!markdown.trim()) return "";
-  const html = marked.parse(markdown, { async: false, gfm: true }) as string;
-  return sanitizeHtml(html);
+  return marked.parse(markdown, { async: false, gfm: true }) as string;
 }
 
 function compareVersions(a: string, b: string): number {

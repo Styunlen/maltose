@@ -8,6 +8,7 @@ import LayoutShell from "./LayoutShell";
 import { getLayoutData } from "@/api/ssr";
 import { getCustomizationPreview } from "@/lib/customization";
 import { getChangelog } from "@/lib/changelog";
+import { markInlineScriptsForRerun, markScriptsForRerun } from "@/lib/wp-html";
 import { isDevSite as detectDevSite } from "@/lib/site-env";
 import { logger } from "@/lib/logger";
 import { SITE_NAME } from "@/lib/site-meta";
@@ -87,9 +88,17 @@ const headPolicy: HeadPolicy = documentSlots?.headPolicy ?? {
   overrides: { "meta:robots": "astro" },
 };
 const wpHeadTags = documentSlots?.document.head ?? [];
-const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
-  .map((tag) => tag.html)
-  .join("\n");
+const injectedHead = markInlineScriptsForRerun(
+  injectableHeadTags(wpHeadTags, headPolicy)
+    .map((tag) => tag.html)
+    .join("\n"),
+);
+const footerHtml = documentSlots?.document.footerHtml
+  ? markScriptsForRerun(documentSlots.document.footerHtml)
+  : "";
+const bodyOpenHtml = documentSlots?.document.bodyOpenHtml
+  ? markScriptsForRerun(documentSlots.document.bodyOpenHtml)
+  : "";
 ---
 
 <html lang="en">
@@ -262,9 +271,7 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
     {customHeadHtml && <Fragment set:html={customHeadHtml} />}
   </head>
   <body class={bodyClass || undefined}>
-    {documentSlots?.document.bodyOpenHtml && (
-      <Fragment set:html={documentSlots.document.bodyOpenHtml} />
-    )}
+    {bodyOpenHtml && <Fragment set:html={bodyOpenHtml} />}
     {/* Launch Splash (ADR-0045): plain SSR element, mobile-only, removed after
         the first ClientRouter swap — never replayed on in-app navigation. */}
     <MobileSplash siteName={generalSettings.title} />
@@ -295,9 +302,7 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
         customHtml={siteConfig?.footerHtml}
       />
     </LayoutShell>
-    {documentSlots?.document.footerHtml && (
-      <Fragment set:html={documentSlots.document.footerHtml} />
-    )}
+    {footerHtml && <Fragment set:html={footerHtml} />}
   </body>
 </html>
 

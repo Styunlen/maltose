@@ -1,6 +1,6 @@
 import type { BlockRendererProps } from "@lib/blocks/types";
-import { sanitizeHtml } from "@/lib/sanitize";
 import { segmentUnsupportedHtml } from "@/lib/block-segments";
+import { markScriptsForRerun } from "@/lib/wp-html";
 
 /**
  * Last-resort renderer. WordPress blocks we do not model still ship their
@@ -53,14 +53,13 @@ export default function Unsupported({
     );
   }
 
-  const sanitized = sanitizeHtml(rawHtml);
   const segmented =
     enableBlockComments && block.clientId
-      ? segmentUnsupportedHtml(sanitized, block.clientId, {
+      ? segmentUnsupportedHtml(rawHtml, block.clientId, {
           commentsByBlock,
         })
       : null;
-  const html = segmented?.segmented ? segmented.html : sanitized;
+  const html = markScriptsForRerun(segmented?.segmented ? segmented.html : rawHtml);
 
   return (
     <div

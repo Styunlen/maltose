@@ -1,6 +1,6 @@
 import type { BlockRendererProps } from "@/lib/blocks/types";
 import { cn } from "@/lib/utils";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { markScriptsForRerun } from "@/lib/wp-html";
 
 export default function CoreHtml({ block, className }: BlockRendererProps) {
   const content = block.attributes?.content || "";
@@ -8,7 +8,7 @@ export default function CoreHtml({ block, className }: BlockRendererProps) {
   return (
     <div
       className={cn(className, "wp-block-html")}
-      dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
+      dangerouslySetInnerHTML={{ __html: markScriptsForRerun(content) }}
     />
   );
 }

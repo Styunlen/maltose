@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Artplayer from "artplayer";
 import type { VideoBlock, BlockRendererProps } from "@lib/blocks/types";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { markScriptsForRerun } from "@/lib/wp-html";
 
 export default function CoreVideo({ block, className }: BlockRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -85,7 +85,7 @@ export default function CoreVideo({ block, className }: BlockRendererProps) {
       {caption && (
         <figcaption
           className="wp-element-caption"
-          dangerouslySetInnerHTML={{ __html: sanitizeHtml(caption) }}
+          dangerouslySetInnerHTML={{ __html: markScriptsForRerun(caption) }}
           style={{
             textAlign: "center",
             fontSize: "0.85rem",

@@ -1,4 +1,4 @@
-> 状态：本地实现与验证完成，待你审核提交/dev 同步审批；实施记录与变更日志见文末。
+> 状态：`release/1.5.0` 候选已准备，等待生产上线批准；开发站修复验证见文末。
 
 # 节日限定装饰：冰雪首发与独立交付
 
@@ -91,11 +91,59 @@
 
 - 新增文件：`wordpress-theme/includes/class-decorations.php`（环境隔离配置、签名读取、REST 权限校验、预览草稿、生产事件）、`wordpress-theme/includes/decorations-packs.json`（与 `packages/core/src/decorations/packs.json` 字节一致）。
 - 修改文件：`wordpress-theme/functions.php`（require + `MaltoseDecorations::init()`）、`wordpress-theme/includes/class-rest-controller.php`（新增 decorations 路由与 `canManageDecoration`/`canReadSigned`）、`wordpress-theme/includes/class-data-registry.php`（登记两个 option 与预览 transient 前缀）。
-- 新 WP 数据（仅在管理员保存/生成预览时产生，本地未写共享 WP）：option `maltose_decorations_dev`、`maltose_decorations_production`（独立 schemaVersion/revision/updatedAt）；transient 前缀 `maltose_decoration_preview_`（1 小时过期）。均为附加数据，缺省关闭；无必跑迁移。
+- 新 WP 数据（仅在管理员保存/生成预览时产生；本次部署未写入选项）：option `maltose_decorations_dev`、`maltose_decorations_production`（独立 schemaVersion/revision/updatedAt）；transient 前缀 `maltose_decoration_preview_`（1 小时过期）。均为附加数据，缺省关闭；无必跑迁移。
 - 兼容基线一并纳入（来自当前线上已同步修复，不是本功能新增；最终发版保留）：`apps/admin/vite.config.ts`、`apps/admin/src/pages/ReactionPacksPage.tsx`、`apps/admin/src/lib/api.ts` 的 `pickerSizePx`/`originalUrl` 字段、`wordpress-theme/includes/{class-admin-app,class-moments,class-migrations,class-reaction-packs}.php`、`wordpress-theme/assets/admin/admin.{js,css}`（由兼容基线重建）。**未执行/未重排/未整合既有迁移 `moments-cache@1`、`reaction-packs-picker-size@1`。**
 - 与既有统一发版台账的关系：最终发布仍按 `docs/plans/next-stage-roadmap.md` §8 将本文件列出的 WP 侧变更与既有开发期 WP 文件/数据迁移合并为一个 release 迁移入口；因本功能从历史基线独立发布，后续在 develop 集成时需把本节同步回填该台账。
+
+### 验收修订：雪帽与后台预览分栏（2026-12-23）
+
+- **done**：在 `fix/holiday-snowcaps-preview-tabs` 修改 Web `decorations.css`、`MobileChrome.tsx`、`DecorationHost.tsx`，重绘局部短雪堆，避开移动标题，沿移动 Tab 栏上缘和桌面视口底边积雪，复用原积雪开关，不占位、不拦截交互。
+- **done**：后台 `DecorationsPage.tsx` 改为全宽「装饰设置 / 页面预览」二级 Tab；日程按可用宽度换行并显示分钟，仅在预览时加载最新草稿和桌面/手机 iframe。重建 `wordpress-theme/assets/admin/admin.{js,css}`，已登记原路线台账。
+- **done（本地）**：`bun --bun run test`（Web 255、core 63、blocks 12）、`bun run build`、`bun run build:admin`、`bunx tsc --noEmit -p apps/admin/tsconfig.json`、`bun run check:php`（46 文件）、`git diff --check` 均 exit 0；日志 `.omo/tmp/snow-*.log`。React Doctor 默认按 `origin/main` 比较，含其他开发改动，exit 1；`npx --yes react-doctor@latest --verbose --scope changed --base develop` 扫描本轮 3 个 TSX，未报新增问题，exit 0。
+- 不修改日程算法、配色、SSE、预览协议、偏好、PHP、数据或迁移。回滚仅需恢复本轮源文件与配套资源；该轮本地验证时未执行提交、推送、dev 部署或共享 WP 同步（随后已按用户指令完成，见部署记录）。
+- 复现：模拟 WordPress 左侧菜单占位，1280px 窗口下，旧双栏中公历、农历时间框分别仅 35px、26px，每 N 天的首次开始框仅 67px；打开设置即创建预览。基准截图 `.omo/tmp/snow-admin-before.png`。
+- Playwright（本地 mock）：后台 768/900/1280/1440px 四类日程的时间框最窄 206px，日期时间框最窄 292px，无横向溢出。1280px 公历/农历/每 N 天分别为 339/233/365px。1440×960 桌面预览内容 933×720，手机 390×760。默认设置及快速切回均无预览 POST 或 iframe，方向键可切换，返回预览提交最新 18:49 草稿及 4 条规则；模拟时间 19:23、强制包、独立窗口链接、错误重试、无地址不发送、复制草稿与取消发布、环境令牌隔离正常。见 `.omo/tmp/snow-{settings,admin-rules,admin-preview}.png`。
+- Playwright（本地构建）：1440×900 卡片宽 480px、局部雪帽 170px，桌面底部雪带 8px 可穿透；767/768px 切换正常。390×844 浅深色标题/副标题与雪帽矩形间隔分别 1.2/25.2px，开发提示版本也不相交；底栏积雪 7px，距图标 12.8px，滚动后仍固定。五个 Tab、文章返回、仅静态/关闭/恢复、禁用积雪、减弱动效和过期预览均符合预期，无重复雪层。见 `.omo/tmp/snow-{desktop,mobile}-{false,true}.png`（浅/深）。
+- 既有问题：同一 mock 对比 `3332bb6` 与本轮构建，五个 Tab 及文章往返在相同路径各出现 7 次 React 水合错误 #418，两版也都出现 `/api/preview` 请求失败，非本轮新增，未扩大范围修复。真实 WP 后台与 dev 验收仍需另批同步。
+
+### 验收修订：加厚积雪与移动端雪帽宽度（2026-12-23）
+
+- **done**：仅调整 `apps/web/src/styles/decorations.css`、`MobileChrome.tsx`、`DecorationHost.tsx`。桌面底部 8→12px，移动 Tab 栏 7→11px 向上加厚；卡片 11→14px（移动端 13px），侧栏 8→11px，桌面站名 9→11px 并上移 2px。移动站名仍为 7px，附着于随文字收缩的标题容器并宽 95% 居中；`DecorationHost` 仅在积雪开启时用 `ResizeObserver`/resize 把雪帽垂直锚定顶栏内容行上缘（开发站提示不参与宽度，且不被覆盖），关闭/卸载清理 observer 和变量，不逐帧测量。
+- **验证**：`bun --bun run build` exit 0，`bun --bun run test`（Web 255、core 63、blocks 12）exit 0，`git diff --check` exit 0；日志 `.omo/tmp/snow-thicker-*.log`。本地 390×844 Playwright：移动雪帽宽 59.28px，标题文字宽 62.41px，水平完全落在文字内，垂直距字形 3.2px；320px 与四字/两字标题（「文章」「搜索」等）同样收窄，无横向溢出。开发站提示存在时雪帽仍在顶栏 y=0–7px、距提示 2.8px、距标题 17.2px；桌面→移动 resize 后偏移仍正确；文章页返回、短标题与关闭/恢复积雪、`ResizeObserver` 清理正常。桌面雪帽 14px、底部雪带 12px 不遮挡标签与操作，点击可穿透。截图：`.omo/tmp/snow-thicker-{desktop,mobile}-{light,dark}.png`、`.omo/tmp/snow-thicker-mobile-dev.png`、`.omo/tmp/snow-thicker-mobile-320.png`。该轮当时仅在本地验证，随后随本轮修订部署。
+
+### 验收修订：提升浅色模式下飘雪和积雪的可见度（2026-12-23）
+
+- **done**：`SnowfallCanvas.tsx` 浅色远景改为 `#397da4`，近景保留白芯，外缘改为 `#3a91c1`，不透明度系数 0.45 → 0.65。`decorations.css` 浅色积雪渐变改为白色 → `#d9efff` → `#94c7e6`，雪帽和桌面雪带投影模糊半径收至 1.5px。不加硬描边，不改尺寸、定位、雪量、帧率、绘制次数或正文减淡。
+- **done（本地验证）**：`bun --bun --filter @maltose/web test`（50 文件 / 255 测试）、`bun run build`、`npx --yes react-doctor@latest --verbose --scope changed --base develop`、`git diff --check` 均 exit 0。日志 `.omo/tmp/snow-day-*.log`。
+- Playwright 对比 1440×900、390×844 两版构建，白卡雪帽区域的截图亮度跨度（P90−P10，0–255）均由 24 提升至 47。深色计算渐变、投影与画布颜色保持不变。浅深切换、仅静态、关闭和恢复正常；文章正文未挂雪帽，飘雪和底带不拦截点击，减弱动效时只保留静态装饰。前后对比 `.omo/tmp/snow-day-comparison.png`，全图 `.omo/tmp/snow-day-{desktop,mobile}-{light,dark}.png`。未改后台、接口或数据，回退限于本轮浅色参数；随后随本轮修订部署。
+
+### 验收修订：浅色雪景轮廓微调（2026-12-23）
+
+- **done**：`decorations.css` 仅调整浅色雪帽/移动底栏投影不透明度 30%→42%、桌面底带 28%→38%，模糊半径 1.5→1.2px；`SnowfallCanvas.tsx` 仅改浅色近景外缘系数 0.65→0.80。未改白色高光、渐变雪面、远景颜色、夜间参数、背景、尺寸、雪量、绘制次数、后台、接口或数据。
+- **done（本地验证）**：Web 255 项测试、`bun run build`、`npx --yes react-doctor@latest --verbose --scope changed --base develop`、`git diff --check` 均 exit 0；日志 `.omo/tmp/snow-rim-*.log`。390×844/1440×900 新版截图检查雪帽下缘、移动/桌面底部雪带、白卡和浅蓝背景上的雪芯，仍见白色雪面，未加蓝色描边；正文无雪帽、层不拦截点击。浅深、仅静态、关闭和恢复开关正常；深色计算渐变、投影及画布颜色与上一版一致。前后对比 `.omo/tmp/snow-rim-comparison.png`，全图 `.omo/tmp/snow-rim-{desktop,mobile}-{light,dark}.png`。随后随本轮修订部署；回退限上述参数。
+
+### 上线前验收修订：右侧栏最新文章颜色（2026-12-23）
+
+- **done（本地）**：修复 `apps/web/src/layouts/SidebarRight.tsx` 最新文章标题误用 `text-primary-foreground`：移除标题显式颜色，父菜单项使用 `text-sidebar-foreground` 与既有 `hover:text-primary`，使普通浅/深色和冰雪晴雪/雪夜都跟随侧栏前景色。仅改这一处配色，不改日期、评论、主按钮/选中 Tab/头像/日历及全局配色变量。
+- **本地验证**：Playwright（1600×1000，本地构建 + mock WP）4 态标题计算色与侧栏前景色一致：普通浅色 `#000000`/白底（21.0:1）、普通深色 `#d6d8d8`/`#232424`（10.87:1）、冰雪晴雪 `#0f2c3c`/白底（14.52:1）、冰雪雪夜 `#d7eaf5`/`#101e2b`（13.66:1）；悬停标题变为冰雪主色 `#1d78a3`，切换最新评论/最新文章正常。`bun --bun --filter @maltose/web test`（50 文件/255 测试）、`bun run build`、`bunx react-doctor --scope changed --base develop`、`git diff --check` 均 exit 0；日志 `.omo/tmp/sidebar-fix-*.log`。
+- **pending**：合并 `develop` 部署 dev 复核；随后从 `40e07a2` 准备独立 `release/1.5.0` 候选，待用户批准后合并 `main` 上线生产。
+
+### 生产发布候选（2026-12-23）
+
+- **修复合并与 dev 验证**：最新文章配色修复提交 `dbdb05c`，合并 `develop` 为 `4d77bb0` 并部署 dev（Deploy Staging run `51156029765` 成功；`dev.styunlen.cn/api/health` commit `4d77bb0`）。dev 实测普通浅/深色及实际冰雪（manual）右侧栏「最新文章」标题计算色分别为 `#000000`、`#d6d8d8`、`#0f2c3c`、`#d7eaf5`，与侧栏前景一致；dev 当前配置 `maltose_decorations_dev` 为 manual/ice-snow/medium（用户后台配置）。
+- **候选分支**：从历史基线 `40e07a2` 创建 `release/1.5.0`，合入 `feature/holiday-decoration`；仅移入已验收的冰雪修订（雪帽/底栏积雪、浅色可见度、移动标题宽度、后台设置/预览分栏）与本次右侧栏颜色修复。未包含 develop 上未验收的开发站提示/版本日志、`wp-html` 改动、表情灯箱/原图 Web 端、i18n 等。根 `package.json` 升至 `1.5.0`。
+- **候选验证**：`bun install --frozen-lockfile`、`bun --bun run test`（Web 49 文件/250、core 11/63、blocks 3/12）、`bun run build`、`bun run build:admin`、`bun run check:php`（46 文件）、admin TypeScript、`git diff --check` 均 exit 0。候选本地 Playwright（1600×1000，mock WP）核对普通浅/深色与冰雪浅/深色右侧栏标题颜色，均跟随侧栏前景；无开发站提示/版本日志；冰雪开关、雪帽、底部积雪与默认无装饰状态正常。
+- **生产 WordPress 与数据**：候选 WP 主题 11 个相关文件与生产共享 WP 的 md5 完全一致（含 `class-decorations.php`、`decorations-packs.json`、REST/DataRegistry、兼容基线及重建后 admin 资源）；无需再次同步、无需执行迁移。生产 WordPress 已有 `maltose_decorations_production`（用户配置 manual/ice-snow/light，三项效果开启，revision 1）与 `maltose_decorations_dev`；本候选不写入/覆盖这些选项。生产 Web 当前仍为 `v1.4.1`（`1f27811`）。
+- **待审批动作**：创建 release PR/合并 `main`、推送触发 Deploy Production（需 GitHub production 环境 reviewer 审批）、生产验证、打 `v1.5.0` 标签、回合并 `main → develop`。详细发布清单见 `docs/releases/1.5.0.md`。
+
+### 部署记录（2026-12-23）
+
+- **提交与 dev 部署**：按用户「可以部署并提交」指令，提交本轮修订 `fa12bbf`（`fix/holiday-snowcaps-preview-tabs`，含后台「装饰设置 / 页面预览」二级 Tab、Web 积雪与飘雪修订及构建产物），合并 `develop` 为 `cf9faa0` 并推送 `origin/develop`。Deploy Staging run `51148669626` 成功；`dev.styunlen.cn/api/health` commit `cf9faa0`，首页 200、开发站提示保留；dev `/api/decorations/state` 默认 `current:null`，匿名 `decorations` SSE 频道返回 200。
+- **共享 WordPress 后台资源同步**：备份 `/root/maltose-holiday-backup-20261223-032557/assets/admin/admin.{js,css}`（原 md5 `cda17b9b49727315749e7954d257ab9f` / `c0e663875c246d11108c13553b4e4c52`），同步新版 `admin.js`（`d49a09ffc7bb7334802a776e6e47fc10`，736,834 bytes）与 `admin.css`（`48b697eb9a15bbcc55da2ab75b440103`，27,685 bytes）；远端 md5 与本地一致，owner `www:www`、权限 `644`，线上 HTTP 拉取 md5 一致并包含新预览面板。无 PHP、选项、表或迁移变更；`maltose_decorations_production` 与 `maltose_decorations_dev` 均仍为 `__missing__`，正式站装饰保持关闭。
+- **合并后验证**：本地 `bun --bun run test`（Web 255、core 63、blocks 12）、`bunx tsc --noEmit -p apps/admin/tsconfig.json`、`bun run check:php`（46 文件）、`git diff --check` 均 exit 0；Deploy Staging CI 同步执行 Test & Build 成功。未发布生产、未启用正式站装饰；等待用户验收后再单独审核独立 release。
 
 ### 变更记录（按批准范围）
 
 - 2026-12-22：计划获批准；从 `develop@40e07a2` 建立本地 `feature/holiday-decoration` 工作树。开始先验证历法引擎。
 - 2026-12-22：完成 core 模型/历法与测试；新增 WP `MaltoseDecorations` 与 REST/DataRegistry/内部事件接入；完成 Web 全站宿主、冰雪视觉、访客偏好、SSE 频道/blob、状态接口、dev 轮询与预览渲染；完成 Admin 节日装饰页与预览 iframe；并入已上线 admin/WP 兼容基线并重建资源；补齐 CONTEXT/DESIGN/glossary/ADR 与本计划。本地 mock 联调与全部本地检查完成，待用户审批提交/dev 同步/部署。
+- 2026-12-23：按用户「继续部署」指令提交 `0fcf743`、`9e0223e`、`e21eb30`、`5fe141d`、`212546e`、`9d640b4`（`feature/holiday-decoration`）并合并 `develop`（`2d1baf6`）；按方案回填 `docs/plans/next-stage-roadmap.md` §9 与 WP 台账（`0c46e5d`）。合并冲突仅涉及 `MobileChrome.tsx`、`LayoutShell.tsx`、`MainLayout.astro`、后台构建产物：已保留两侧功能，重建 IIFE admin 资源并在合并后复跑 `bun --bun run test`（web 50/255、core 11/63、blocks 3/12）、`bun run check:php`（46 files）、`bun run build`、`bun run build:admin` 全通过。共享 WordPress 主题备份 `/root/maltose-holiday-backup-20261223-003457` 后同步 7 个文件（md5 一致、owner www:www 644），生产 PHP 8.5 lint 通过，签名读取端点 200/`mode=off`/`Asia/Shanghai`，两个装饰 option 均未写入（`__missing__`），未执行迁移；推送后 Deploy Staging 成功，dev `/api/health` commit `0c46e5d`，dev 状态接口默认无装饰、匿名 SSE 频道 200。等待用户验收；正式站装饰保持关闭。

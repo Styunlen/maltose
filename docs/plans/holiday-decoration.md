@@ -122,6 +122,12 @@
 - **done**：`decorations.css` 仅调整浅色雪帽/移动底栏投影不透明度 30%→42%、桌面底带 28%→38%，模糊半径 1.5→1.2px；`SnowfallCanvas.tsx` 仅改浅色近景外缘系数 0.65→0.80。未改白色高光、渐变雪面、远景颜色、夜间参数、背景、尺寸、雪量、绘制次数、后台、接口或数据。
 - **done（本地验证）**：Web 255 项测试、`bun run build`、`npx --yes react-doctor@latest --verbose --scope changed --base develop`、`git diff --check` 均 exit 0；日志 `.omo/tmp/snow-rim-*.log`。390×844/1440×900 新版截图检查雪帽下缘、移动/桌面底部雪带、白卡和浅蓝背景上的雪芯，仍见白色雪面，未加蓝色描边；正文无雪帽、层不拦截点击。浅深、仅静态、关闭和恢复开关正常；深色计算渐变、投影及画布颜色与上一版一致。前后对比 `.omo/tmp/snow-rim-comparison.png`，全图 `.omo/tmp/snow-rim-{desktop,mobile}-{light,dark}.png`。随后随本轮修订部署；回退限上述参数。
 
+### 上线前验收修订：右侧栏最新文章颜色（2026-12-23）
+
+- **done（本地）**：修复 `apps/web/src/layouts/SidebarRight.tsx` 最新文章标题误用 `text-primary-foreground`：移除标题显式颜色，父菜单项使用 `text-sidebar-foreground` 与既有 `hover:text-primary`，使普通浅/深色和冰雪晴雪/雪夜都跟随侧栏前景色。仅改这一处配色，不改日期、评论、主按钮/选中 Tab/头像/日历及全局配色变量。
+- **本地验证**：Playwright（1600×1000，本地构建 + mock WP）4 态标题计算色与侧栏前景色一致：普通浅色 `#000000`/白底（21.0:1）、普通深色 `#d6d8d8`/`#232424`（10.87:1）、冰雪晴雪 `#0f2c3c`/白底（14.52:1）、冰雪雪夜 `#d7eaf5`/`#101e2b`（13.66:1）；悬停标题变为冰雪主色 `#1d78a3`，切换最新评论/最新文章正常。`bun --bun --filter @maltose/web test`（50 文件/255 测试）、`bun run build`、`bunx react-doctor --scope changed --base develop`、`git diff --check` 均 exit 0；日志 `.omo/tmp/sidebar-fix-*.log`。
+- **pending**：合并 `develop` 部署 dev 复核；随后从 `40e07a2` 准备独立 `release/1.5.0` 候选，待用户批准后合并 `main` 上线生产。
+
 ### 部署记录（2026-12-23）
 
 - **提交与 dev 部署**：按用户「可以部署并提交」指令，提交本轮修订 `fa12bbf`（`fix/holiday-snowcaps-preview-tabs`，含后台「装饰设置 / 页面预览」二级 Tab、Web 积雪与飘雪修订及构建产物），合并 `develop` 为 `cf9faa0` 并推送 `origin/develop`。Deploy Staging run `51148669626` 成功；`dev.styunlen.cn/api/health` commit `cf9faa0`，首页 200、开发站提示保留；dev `/api/decorations/state` 默认 `current:null`，匿名 `decorations` SSE 频道返回 200。

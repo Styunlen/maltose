@@ -62,6 +62,7 @@ type PreviewState = {
   status: "idle" | "posting" | "ready" | "error";
   src: string | null;
   token: string | null;
+  env?: DecorationEnvironment;
   message?: string;
 };
 
@@ -287,7 +288,7 @@ function LunarEndpointEditor({
   return (
     <div className="rounded-lg border border-border/70 bg-background/40 p-3">
       <div className="mb-2 text-xs font-bold text-foreground">{title}</div>
-      <div className="grid gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
         <Labeled label="月份">
           <select
             value={endpoint.month}
@@ -354,7 +355,7 @@ function RuleFields({
 }) {
   if (rule.type === "once") {
     return (
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
         <Labeled label="开始时间（含）" hint="按站点时区解释。">
           <input
             type="datetime-local"
@@ -380,7 +381,7 @@ function RuleFields({
   }
   if (rule.type === "solar-annual") {
     return (
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
         {(["start", "end"] as const).map((edge) => {
           const endpoint = rule[edge];
           const maxDay = solarMonthDays(endpoint.month);
@@ -389,7 +390,7 @@ function RuleFields({
               <div className="mb-2 text-xs font-bold">
                 {edge === "start" ? "开始（含）" : "结束（不含）"}
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
                 <Labeled label="月">
                   <select
                     value={endpoint.month}
@@ -445,7 +446,7 @@ function RuleFields({
             </div>
           );
         })}
-        <p className="text-[11px] leading-relaxed text-muted-foreground sm:col-span-2">
+        <p className="col-span-full text-[11px] leading-relaxed text-muted-foreground">
           每年按公历重复；结束时间早于开始时间视为跨到次年；2 月 29 日在非闰年跳过。结束时间不含。
         </p>
       </div>
@@ -454,7 +455,7 @@ function RuleFields({
   if (rule.type === "lunar-annual") {
     return (
       <div className="flex flex-col gap-2">
-        <div className="grid gap-2 lg:grid-cols-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-2">
           <LunarEndpointEditor
             title="开始（含）"
             endpoint={rule.start}
@@ -476,7 +477,7 @@ function RuleFields({
     const approxEnd = addMinutesLocal(rule.start, rule.durationMinutes);
     return (
       <div className="flex flex-col gap-3">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
           <Labeled label="首次开始（含）">
             <input
               type="datetime-local"
@@ -841,6 +842,7 @@ function StatusSummary({
 }
 
 export function DecorationsPage() {
+  const [section, setSection] = React.useState<"settings" | "preview">("settings");
   const [env, setEnv] = React.useState<DecorationEnvironment>("dev");
   const [slots, setSlots] = React.useState<Partial<Record<DecorationEnvironment, EnvSlot>>>({});
   const [saving, setSaving] = React.useState(false);
@@ -1005,11 +1007,28 @@ export function DecorationsPage() {
   // Live page preview: debounce draft changes, post the env-bound transient,
   // then point the iframe at the real site with the token + simulation query.
   React.useEffect(() => {
-    if (!normalizedDraft || !slot?.payload || simParsed.error) {
-      setPreview((prev) => ({ ...prev, status: "idle", message: undefined }));
+    const clearPreview = () => {
+      setPreview((prev) =>
+        prev.status === "idle" && prev.src === null && !prev.message
+          ? prev
+          : { ...prev, status: "idle", src: null, message: undefined },
+      );
+    };
+    if (section !== "preview" || !normalizedDraft || !slot?.payload || simParsed.error) {
+      clearPreview();
       return;
     }
     const baseUrl = slot.payload.previewUrls?.[env];
+    if (!baseUrl) {
+      setPreview({
+        status: "error",
+        src: null,
+        token: null,
+        env,
+        message: "后台未配置该环境的预览站点地址",
+      });
+      return;
+    }
     let cancelled = false;
     setPreview((prev) => ({ ...prev, status: "posting", message: undefined }));
     const timer = window.setTimeout(async () => {
@@ -1018,19 +1037,19 @@ export function DecorationsPage() {
       try {
         await adminApi.saveDecorationPreview(env, token, normalizedDraft);
         if (cancelled) return;
-        if (!baseUrl) throw new Error("后台未配置该环境的预览站点地址");
         const url = new URL(baseUrl);
         url.searchParams.set("maltose_decoration_preview", token);
         if (simValue) url.searchParams.set("decor_sim", simValue);
         if (forcedPack) url.searchParams.set("decor_pack", forcedPack);
         url.searchParams.set("decor_preview_rev", String(++previewRevRef.current));
-        setPreview({ status: "ready", token, src: url.toString() });
+        setPreview({ status: "ready", token, src: url.toString(), env });
       } catch (err) {
         if (cancelled) return;
         setPreview({
           status: "error",
           token,
           src: null,
+          env,
           message: err instanceof Error ? err.message : "生成预览失败",
         });
       }
@@ -1041,7 +1060,7 @@ export function DecorationsPage() {
     };
     // draftKey captures normalized config changes; other deps are scalar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [env, draftKey, simValue, forcedPack, simParsed.error, previewNonce, slot?.payload?.previewUrls?.[env]]);
+  }, [section, env, draftKey, simValue, forcedPack, simParsed.error, previewNonce, slot?.payload?.previewUrls?.[env]]);
 
   const save = async () => {
     if (!normalizedDraft || saving) return;
@@ -1176,7 +1195,6 @@ export function DecorationsPage() {
   }
 
   const envLabel = env === "dev" ? "开发站试运行" : "正式站发布";
-  const previewUrl = slot.payload.previewUrls?.[env];
 
   return (
     <>
@@ -1237,7 +1255,7 @@ export function DecorationsPage() {
               </>
             ) : (
               <>
-                正式配置仅发布后生效并推送到正式站；发布前请先用下方真页面预览确认。当前 / 下一次生效见右侧状态。
+                正式配置发布后才会生效。请在「装饰设置」查看草稿状态和下次切换时间，在「页面预览」确认效果。
               </>
             )}
             {slot.dirty && (
@@ -1265,6 +1283,41 @@ export function DecorationsPage() {
         </div>
       </Card>
 
+      <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-border bg-muted/40 p-1" role="tablist" aria-label="节日装饰页面">
+        {([
+          ["settings", "装饰设置"],
+          ["preview", "页面预览"],
+        ] as const).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={section === value}
+            aria-controls={`decoration-${value}-panel`}
+            tabIndex={section === value ? 0 : -1}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                event.preventDefault();
+                const next = value === "settings" ? "preview" : "settings";
+                setSection(next);
+                document.getElementById(`decoration-tab-${next}`)?.focus();
+              }
+            }}
+            onClick={() => setSection(value)}
+            id={`decoration-tab-${value}`}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+              section === value
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {section === "settings" ? (
+      <section id="decoration-settings-panel" role="tabpanel" aria-label="装饰设置">
       {errors.length > 0 && (
         <Card className="mb-4 border-destructive/60 bg-destructive/5">
           <div className="mb-2 text-sm font-bold text-destructive">配置有误，修正后才能保存或预览</div>
@@ -1279,8 +1332,16 @@ export function DecorationsPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(420px,0.95fr)]">
-        <div className="min-w-0">
+      <div className="min-w-0">
+          <Card className="mb-4">
+            <h3 className="mb-2 text-base font-bold">草稿状态</h3>
+            {selectedDescription && (
+              <p className="mb-3 rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-foreground/85">
+                {selectedDescription.label}：{selectedDescription.detail}
+              </p>
+            )}
+            <StatusSummary snapshot={snapshot} zone={zone} evalNow={Number.isFinite(evalNow) ? evalNow : Date.now()} evaluateError={simParsed.error} />
+          </Card>
           <Card className="mb-4">
             <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -1376,143 +1437,120 @@ export function DecorationsPage() {
             );
           })}
         </div>
-
-        <div className="min-w-0">
-          <Card className="mb-4">
-            <h3 className="mb-2 text-base font-bold">草稿状态</h3>
-            {selectedDescription && (
-              <p className="mb-3 rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-foreground/85">
-                {selectedDescription.label}：{selectedDescription.detail}
+      </section>
+      ) : (
+      <section id="decoration-preview-panel" role="tabpanel" aria-label="页面预览">
+        <Card className="mb-4">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold">真页面预览</h3>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                预览{envLabel}的当前草稿，无需保存。预览链接一小时后过期，不影响访客。
               </p>
-            )}
-            <StatusSummary
-              snapshot={snapshot}
-              zone={zone}
-              evalNow={Number.isFinite(evalNow) ? evalNow : Date.now()}
-              evaluateError={simParsed.error}
-            />
-          </Card>
-
-          <Card className="mb-4">
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h3 className="text-base font-bold">真页面预览</h3>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  使用当前未保存草稿渲染{envLabel}的真实页面；预览草稿一小时后过期，不影响访客。
-                </p>
-              </div>
-              <Button variant="secondary" className="h-8 px-2.5 text-xs" onClick={refreshPreview}>
-                <RefreshCw className="size-3.5" />
-                刷新预览
-              </Button>
             </div>
-            <div className="mb-3 grid gap-3 sm:grid-cols-2">
-              <Labeled
-                label="模拟站点时间（可选）"
-                hint={`按站点时区解释；留空使用当前站点时间。支持跨夏令时前后移动。`}
+            <Button variant="secondary" className="h-8 px-2.5 text-xs" onClick={refreshPreview}>
+              <RefreshCw className="size-3.5" />刷新预览
+            </Button>
+          </div>
+          <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
+            <Labeled
+              label="模拟站点时间（可选）"
+              hint="按站点时区解释；留空使用当前站点时间。支持跨夏令时前后移动。"
+            >
+              <input
+                type="datetime-local"
+                value={simValue}
+                onChange={(e) => setSimValue(e.target.value)}
+              />
+            </Labeled>
+            <Labeled
+              label="直接预览装饰包（可选）"
+              hint="选择后不受草稿模式和日程限制，直接查看该包当前效果。"
+            >
+              <select value={forcedPack} onChange={(e) => setForcedPack(e.target.value)}>
+                <option value="">跟随草稿模式与日程</option>
+                {manifest.packs.map((pack) => (
+                  <option key={pack.id} value={pack.id}>
+                    强制：{pack.name}（{pack.id}）
+                  </option>
+                ))}
+              </select>
+            </Labeled>
+          </div>
+          {simParsed.error && <p className="mb-2 text-xs font-semibold text-destructive">{simParsed.error}</p>}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="flex rounded-lg border border-border p-1" role="group" aria-label="预览视口">
+              {(
+                [
+                  { value: "desktop", label: "桌面", icon: Monitor },
+                  { value: "mobile", label: "手机", icon: Smartphone },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    aria-pressed={device === item.value}
+                    onClick={() => setDevice(item.value)}
+                    className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${
+                      device === item.value
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="size-3.5" />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+            {preview.src && preview.env === env && (
+              <a
+                href={preview.src}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
               >
-                <input
-                  type="datetime-local"
-                  value={simValue}
-                  onChange={(e) => setSimValue(e.target.value)}
-                />
-              </Labeled>
-              <Labeled
-                label="直接预览装饰包（可选）"
-                hint="选择后不受草稿模式和日程限制，直接查看该包当前效果。"
-              >
-                <select value={forcedPack} onChange={(e) => setForcedPack(e.target.value)}>
-                  <option value="">跟随草稿模式与日程</option>
-                  {manifest.packs.map((pack) => (
-                    <option key={pack.id} value={pack.id}>
-                      强制：{pack.name}（{pack.id}）
-                    </option>
-                  ))}
-                </select>
-              </Labeled>
-            </div>
-            {simParsed.error && (
-              <p className="mb-2 text-xs font-semibold text-destructive">{simParsed.error}</p>
+                <ExternalLink className="size-3.5" />
+                在新窗口打开预览
+              </a>
             )}
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <div className="flex rounded-lg border border-border p-1" role="group" aria-label="预览视口">
-                {(
-                  [
-                    { value: "desktop", label: "桌面", icon: Monitor },
-                    { value: "mobile", label: "手机", icon: Smartphone },
-                  ] as const
-                ).map((item) => {
-                  const Icon = item.icon;
-                  const active = device === item.value;
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setDevice(item.value)}
-                      className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        active
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                      }`}
-                    >
-                      <Icon className="size-3.5" />
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {preview.src && (
-                <a
-                  href={preview.src}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                >
-                  <ExternalLink className="size-3.5" />
-                  在新窗口打开预览
-                </a>
-              )}
-              {preview.status === "posting" && (
-                <span className="text-xs text-muted-foreground">正在更新预览…</span>
-              )}
-              {preview.status === "error" && (
-                <span className="text-xs font-semibold text-destructive">{preview.message}</span>
-              )}
-              {!previewUrl && (
-                <span className="text-xs font-semibold text-destructive">
-                  未配置该环境的预览地址，请检查 WordPress 的 maltose_decoration_preview_urls 过滤器。
-                </span>
-              )}
-            </div>
-            {preview.src ? (
-              <div
-                className={`mx-auto overflow-hidden rounded-xl border border-border bg-background shadow-inner transition-[max-width] ${
-                  device === "mobile" ? "max-w-[390px]" : "max-w-full"
+            {preview.status === "posting" && (
+              <span className="text-xs text-muted-foreground">正在更新预览…</span>
+            )}
+            {preview.status === "error" && (
+              <span className="text-xs font-semibold text-destructive">{preview.message}</span>
+            )}
+          </div>
+          {preview.src && preview.env === env ? (
+            <div
+              className={`mx-auto w-full overflow-hidden rounded-xl border border-border bg-background shadow-inner ${
+                device === "mobile" ? "max-w-[392px]" : "max-w-full"
+              }`}
+            >
+              <iframe
+                key={`${env}:${preview.src}`}
+                title="节日装饰页面预览"
+                src={preview.src}
+                className={`block w-full border-0 bg-background ${
+                  device === "mobile" ? "h-[760px]" : "h-[75vh] min-h-[560px]"
                 }`}
-              >
-                <iframe
-                  key={env}
-                  title="节日装饰页面预览"
-                  src={preview.src}
-                  className={`block w-full border-0 bg-background ${
-                    device === "mobile" ? "h-[720px]" : "h-[660px]"
-                  }`}
-                  loading="lazy"
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                />
-              </div>
-            ) : (
-              <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
-                {normalizedDraft ? "预览准备中…" : "修正配置错误后生成页面预览"}
-              </div>
-            )}
-            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-              预览只渲染草稿并禁用访客偏好保存与文章阅读量记录；嵌入受限时可使用新窗口打开。
-            </p>
-          </Card>
-        </div>
-      </div>
+                loading="lazy"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+              />
+            </div>
+          ) : preview.status === "error" ? null : (
+            <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
+              {normalizedDraft ? "预览准备中…" : "修正配置错误后生成页面预览"}
+            </div>
+          )}
+          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+            预览只渲染草稿并禁用访客偏好保存与文章阅读量记录；嵌入受限时可使用新窗口打开。
+          </p>
+        </Card>
+      </section>
+      )}
 
       {confirmPublish && (
         <div
@@ -1540,7 +1578,7 @@ export function DecorationsPage() {
                     ? `手动：${findDecorationPack(normalizedDraft.manualPackId ?? "", manifest)?.name ?? normalizedDraft.manualPackId}`
                     : "按日程"}
               </span>
-              。请确认已通过真页面预览和你的审核。
+              。请确认已在「页面预览」中核对效果。
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setConfirmPublish(false)} disabled={saving}>

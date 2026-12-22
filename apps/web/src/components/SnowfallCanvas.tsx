@@ -51,6 +51,11 @@ export default function SnowfallCanvas({ intensity }: { intensity: SnowIntensity
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
     const config = INTENSITY[intensity];
+    // A cooler rim keeps the white center visible over light cards.
+    const farColor = dark ? "205, 239, 255" : "57, 125, 164";
+    const nearColor = dark ? "235, 249, 255" : "255, 255, 255";
+    const nearEdge = dark ? "160, 222, 248" : "58, 145, 193";
+    const edgeOpacity = dark ? 0.45 : 0.8;
     let width = window.innerWidth;
     let height = window.innerHeight;
     let mobile = width < 768;
@@ -177,9 +182,6 @@ export default function SnowfallCanvas({ intensity }: { intensity: SnowIntensity
       }
 
       ctx.clearRect(0, 0, width, height);
-      const farColor = dark ? "205, 239, 255" : "103, 170, 207";
-      const nearColor = dark ? "235, 249, 255" : "255, 255, 255";
-      const nearEdge = dark ? "160, 222, 248" : "110, 181, 218";
       for (const p of particles) {
         p.phase += delta * (0.7 + p.depth * 0.55);
         p.x += (p.drift + Math.sin(p.phase) * p.sway) * delta;
@@ -200,7 +202,7 @@ export default function SnowfallCanvas({ intensity }: { intensity: SnowIntensity
           ctx.fill();
         } else {
           ctx.beginPath();
-          ctx.fillStyle = `rgba(${nearEdge}, ${alpha * 0.45})`;
+          ctx.fillStyle = `rgba(${nearEdge}, ${alpha * edgeOpacity})`;
           ctx.arc(p.x, p.y, p.radius * 1.55, 0, Math.PI * 2);
           ctx.fill();
           ctx.beginPath();

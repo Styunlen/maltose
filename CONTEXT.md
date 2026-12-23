@@ -11,6 +11,13 @@ Headless WordPress blog built with Astro 7 (SSR, Node adapter) + React + Tailwin
 
 ## Core architecture
 
+- **Interface language** (ADR-0071): public UI defaults to Chinese. Explicit
+  `?lang=zh|en` overrides a host-only `maltose_lang` preference. Web and React
+  admin share the `@maltose/shared` translation runtime, not their dictionaries.
+  Request-scoped SSR and browser islands use the same language. WP's own locale,
+  saved content, user-defined names and notification templates are independent.
+  See `docs/glossary/ui-language.md` for the boundary.
+
 - **Caching**: all GraphQL queries flow through an in-process LRU cache link (`LruLink`, `src/lib/lru-link.ts`) with stale-while-revalidate. Strong-consistency queries (`GetNodeByURI`/`GetPost`) wait for the network; comment mutations invalidate affected cache prefixes (`GetNodeByURI:` / `TimelineStats:` / `HomePosts:` …).
 - **WP theme** (`wordpress-theme/`): a "pure function" theme exposing custom GraphQL fields (post views, sticky posts, comment geo `commentGeo`, agent public UA, OTP email, geo stats). IP → geography via offline CIDR tables (`MaltoseIpResolver`); WPGraphQL's native `authorIp` is capability-gated so geo is exposed server-side only.
 - **Auth**: Authentik OIDC → WP token (`wp_token` cookie) → `Astro.locals.user` / `wpUserId`. Passwordless OTP + password flows.

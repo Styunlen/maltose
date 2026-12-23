@@ -1,6 +1,7 @@
 import * as React from "react";
 import { adminApi, type MaltoseSettings, type WpUser } from "./api";
 import { toast } from "./toast";
+import { tAdmin } from "./i18n";
 
 /**
  * Shared load/save state for the settings pages: GET on mount, PUT on save,
@@ -22,7 +23,7 @@ export function useSettingsForm() {
       })
       .catch((error) => {
         if (!disposed) {
-          toast.error(error instanceof Error ? error.message : "设置加载失败");
+          toast.error(error instanceof Error ? error.message : tAdmin("settings.loadError"));
         }
       });
     return () => {
@@ -41,9 +42,9 @@ export function useSettingsForm() {
     try {
       const { options } = await adminApi.saveSettings(patch);
       setForm(options);
-      toast.success("已保存");
+      toast.success(tAdmin("common.saved"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败");
+      toast.error(error instanceof Error ? error.message : tAdmin("announcement.saveError"));
     } finally {
       setSaving(false);
     }

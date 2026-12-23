@@ -12,6 +12,7 @@ import {
   TooltipContent,
   TooltipProvider,
 } from "@components/animate-ui/components/tooltip";
+import { t } from "@/lib/i18n/browse";
 
 interface DayCell {
   date: string; // YYYY-MM-DD
@@ -95,7 +96,7 @@ export default function GitHubCalendar({ posts }: GitHubCalendarProps) {
               color: "var(--foreground)",
             }}
           >
-            写作热力图
+            {t("browse.timeline.calendar")}
             <span
               style={{
                 marginLeft: "0.5rem",
@@ -104,7 +105,7 @@ export default function GitHubCalendar({ posts }: GitHubCalendarProps) {
                 fontWeight: 400,
               }}
             >
-              {selectedYear} 年 · {yearCount(selectedYear)} 篇文章
+              {t("browse.timeline.yearCount", { year: selectedYear, count: yearCount(selectedYear) })}
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
@@ -140,7 +141,7 @@ export default function GitHubCalendar({ posts }: GitHubCalendarProps) {
                 onValueChange={(v) => setYear(Number(v))}
               >
                 <SelectTrigger style={{ height: 26, fontSize: "0.78rem", padding: "0 0.5rem" }}>
-                  <SelectValue placeholder="更早年份" />
+                  <SelectValue placeholder={t("browse.timeline.earlierYear")} />
                 </SelectTrigger>
                 <SelectContent>
                   {olderYears.map((y) => (
@@ -161,7 +162,7 @@ export default function GitHubCalendar({ posts }: GitHubCalendarProps) {
                 const content = cell ? (
                   <div className="flex flex-col items-center leading-tight">
                     <span className="text-[0.8rem] font-semibold">{cell.date}</span>
-                    <span className="text-[0.68rem] opacity-70">{cell.count} 篇文章</span>
+                    <span className="text-[0.68rem] opacity-70">{t(cell.count === 1 ? "browse.stats.postCountOne" : "browse.timeline.postCount", { count: cell.count })}</span>
                   </div>
                 ) : null;
                 return (
@@ -195,13 +196,13 @@ export default function GitHubCalendar({ posts }: GitHubCalendarProps) {
             color: "var(--muted-foreground)",
           }}
         >
-          <span>少</span>
+          <span>{t("browse.timeline.less")}</span>
           {["timeline-heat-0", "timeline-heat-1", "timeline-heat-2", "timeline-heat-3"].map(
             (cls) => (
               <span key={cls} className={cls} style={{ width: 10, height: 10, borderRadius: 2, display: "inline-block" }} />
             ),
           )}
-          <span>多</span>
+          <span>{t("browse.timeline.more")}</span>
         </div>
       </div>
       <style>{`

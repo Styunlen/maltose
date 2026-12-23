@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { messages as content } from "@/lib/i18n/content";
 
 // YARL base + Captions CSS are bundled statically (injected when this island
 // hydrates); the heavy JS is loaded on demand below (idle prefetch / first
@@ -80,7 +81,6 @@ const EXCLUDE_SELECTOR = [
   ".paragraph-comment-form",
   ".comment-composer",
   ".comment-history-dialog",
-  '[role="dialog"][aria-label="评论编辑历史"]',
   ".related-section",
   ".author-card",
   ".adjacent-nav",
@@ -253,8 +253,8 @@ function OriginalToggleButton({
     <button
       type="button"
       className="yarl__button article-lightbox__toolbar-btn"
-      title={active ? "查看网页图" : "查看原图"}
-      aria-label={active ? "查看网页图" : "查看原图"}
+      title={active ? content.t("lightboxViewWebImage") : content.t("lightboxViewOriginal")}
+      aria-label={active ? content.t("lightboxViewWebImage") : content.t("lightboxViewOriginal")}
       onClick={() => onToggle(key)}
     >
       {/* Expand corners = full resolution. Deliberately not the "open in new
@@ -275,7 +275,7 @@ function OriginalToggleButton({
         <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
       </svg>
       <span className="article-lightbox__toolbar-label">
-        {active ? "网页图" : "原图"}
+        {active ? content.t("lightboxWebImage") : content.t("lightboxOriginal")}
       </span>
     </button>
   );
@@ -291,8 +291,8 @@ function OpenLinkButton({
     <button
       type="button"
       className="yarl__button article-lightbox__toolbar-btn"
-      title="打开链接"
-      aria-label="在新标签页打开链接"
+      title={content.t("openLink")}
+      aria-label={content.t("openLinkNewTab")}
       onClick={() => window.open(slide.href!, "_blank", "noopener,noreferrer")}
     >
       <svg
@@ -309,7 +309,7 @@ function OpenLinkButton({
         <path d="M15 3h6v6" />
         <path d="M10 14 21 3" />
       </svg>
-      <span className="article-lightbox__toolbar-label">链接</span>
+      <span className="article-lightbox__toolbar-label">{content.t("link")}</span>
     </button>
   );
 }
@@ -375,7 +375,7 @@ function ArticleImageSlideView({
         <div
           className="article-lightbox__status"
           role="status"
-          aria-label="加载中"
+          aria-label={content.t("loading")}
         >
           <span className="article-lightbox__spinner" />
         </div>
@@ -385,7 +385,7 @@ function ArticleImageSlideView({
           className="article-lightbox__status article-lightbox__status--error"
           role="alert"
         >
-          图片加载失败
+          {content.t("imageLoadFailed")}
         </div>
       )}
     </>
@@ -625,12 +625,12 @@ export default function ArticleImageLightbox({
         ],
       }}
       labels={{
-        "Close": "关闭",
-        "Previous": "上一张",
-        "Next": "下一张",
-        "Zoom in": "放大",
-        "Zoom out": "缩小",
-        "Caption": "图片说明",
+        "Close": content.t("lightboxClose"),
+        "Previous": content.t("lightboxPrevious"),
+        "Next": content.t("lightboxNext"),
+        "Zoom in": content.t("zoomIn"),
+        "Zoom out": content.t("zoomOut"),
+        "Caption": content.t("imageCaption"),
         "{index} of {total}": "{index} / {total}",
       }}
       controller={{

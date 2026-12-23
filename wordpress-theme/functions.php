@@ -9,6 +9,17 @@
 defined('ABSPATH') || exit;
 
 /**
+ * Load the Maltose admin dictionary only for an explicit English admin request.
+ * This does not modify the WordPress locale or affect other text domains.
+ */
+if (is_admin() && isset($_COOKIE['maltose_lang']) && $_COOKIE['maltose_lang'] === 'en') {
+    $maltose_en_translations = require __DIR__ . '/includes/i18n/en.php';
+    add_filter('gettext_maltose', static function (string $translation, string $text, string $domain) use ($maltose_en_translations): string {
+        return $domain === 'maltose' ? ($maltose_en_translations[$text] ?? $translation) : $translation;
+    }, 10, 3);
+}
+
+/**
  * Theme setup. The public front end is rendered by Astro; this theme only
  * needs the standard WordPress features used by the headless backend.
  */

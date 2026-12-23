@@ -14,6 +14,7 @@ import {
   commentGeoStatsQuery,
 } from "@/api/ssr";
 import { logger } from "@/lib/logger";
+import { t } from "@/lib/i18n/browse";
 
 interface Props {
   currentPage: number;
@@ -74,7 +75,7 @@ const isFirstPage = currentPage === 1;
 ---
 
 <MainLayout
-  title={isFirstPage ? "时光轴" : `时光轴 - 第 ${currentPage} 页`}
+  title={isFirstPage ? t("browse.timeline.pageTitle") : t("browse.timeline.pageTitleForPage", { page: currentPage })}
 >
   <div
     style={{
@@ -85,20 +86,20 @@ const isFirstPage = currentPage === 1;
     }}
   >
     <h1 style={{ fontSize: "1.5rem", fontWeight: 800, marginBottom: "0.25rem" }}>
-      🌐 时光轴
+      🌐 {t("browse.timeline.pageTitle")}
       {!isFirstPage && (
         <span style={{ fontSize: "0.85rem", color: "var(--muted-foreground)", fontWeight: 400, marginLeft: "0.5rem" }}>
-          第 {currentPage} 页
+          {t("browse.home.page", { page: currentPage })}
         </span>
       )}
     </h1>
     <p style={{ fontSize: "0.85rem", color: "var(--muted-foreground)", marginBottom: "1rem" }}>
-      把每一次写作，钉在属于它的那一天
+      {t("browse.timeline.tagline")}
     </p>
 
     {hasError ? (
       <p style={{ color: "var(--muted-foreground)", textAlign: "center", padding: "2rem" }}>
-        数据加载失败，请稍后重试
+        {t("browse.stats.error")}
       </p>
     ) : (
       <>
@@ -116,7 +117,7 @@ const isFirstPage = currentPage === 1;
             }}
           >
             <h2 style={{ fontSize: "0.95rem", fontWeight: 700, marginBottom: "0.75rem" }}>
-              分类占比
+              {t("browse.timeline.categoryShare")}
             </h2>
             <ProgressBars items={categoryItems} />
           </section>
@@ -133,9 +134,9 @@ const isFirstPage = currentPage === 1;
             }}
           >
             <h2 style={{ fontSize: "0.95rem", fontWeight: 700, marginBottom: "0.25rem" }}>
-              评论者地域分布
+              {t("browse.timeline.geo")}
               <span style={{ fontSize: "0.75rem", color: "var(--muted-foreground)", fontWeight: 400, marginLeft: "0.5rem" }}>
-                已定位 {geoResolved.toLocaleString()} / {geoTotal.toLocaleString()} 条评论
+                {t("browse.timeline.geoResolved", { resolved: geoResolved.toLocaleString(), total: geoTotal.toLocaleString() })}
               </span>
             </h2>
             <div
@@ -148,20 +149,20 @@ const isFirstPage = currentPage === 1;
             >
               <div>
                 <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--muted-foreground)", marginBottom: "0.5rem" }}>
-                  省份榜
+                  {t("browse.timeline.provinces")}
                 </div>
                 <Leaderboard items={provinces} limit={12} />
               </div>
               <div>
                 <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--muted-foreground)", marginBottom: "0.5rem" }}>
-                  国家 / 地区榜
+                  {t("browse.timeline.countries")}
                 </div>
                 <Leaderboard items={countries} limit={12} />
               </div>
             </div>
             {geoUpdatedAt && (
               <p style={{ fontSize: "0.72rem", color: "var(--muted-foreground)", marginTop: "0.75rem", textAlign: "right" }}>
-                数据更新于 {geoUpdatedAt}
+                {t("browse.timeline.updated", { time: geoUpdatedAt })}
               </p>
             )}
           </section>

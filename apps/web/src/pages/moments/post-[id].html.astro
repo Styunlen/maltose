@@ -8,6 +8,7 @@ import {
   applyPostDetailCacheHeaders,
 } from "@/lib/post-detail-route";
 import { momentDisplayTitle } from "@/lib/moments";
+import { messages as content } from "@/lib/i18n/content";
 
 const uri = Astro.url.pathname ?? `/moments/post-${Astro.params.id}.html`;
 const { node, articleBundle, fetchError, fetchErrorMessage, documentSlots } =
@@ -19,29 +20,29 @@ await applyPostDetailCacheHeaders(Astro, node, fetchError);
 
 {
   fetchError ? (
-    <MainLayout title="服务异常">
+    <MainLayout title={content.t("momentServiceErrorTitle")}>
       <div style="max-width: 600px; margin: 3rem auto; text-align: center; padding: 2rem;">
-        <h1 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.75rem;">⚠️ 服务暂时不可用</h1>
+        <h1 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.75rem;">{content.t("serviceTemporarilyUnavailable")}</h1>
         <p style="font-size: 0.9rem; color: var(--muted-foreground); margin-bottom: 1.5rem; line-height: 1.6;">
-          数据获取失败，请稍后重试。如问题持续，请联系管理员。
+          {content.t("retryOrContactAdmin")}
         </p>
         {fetchErrorMessage && (
           <details style="text-align: left; font-size: 0.78rem; color: var(--muted-foreground); background: var(--muted); padding: 0.75rem 1rem; border-radius: var(--radius); max-height: 200px; overflow-y: auto;">
-            <summary style="cursor: pointer; font-weight: 600; margin-bottom: 0.3rem;">查看详细错误</summary>
+            <summary style="cursor: pointer; font-weight: 600; margin-bottom: 0.3rem;">{content.t("showDetailedError")}</summary>
             <pre style="white-space: pre-wrap; word-break: break-word; margin: 0; background: transparent; padding: 0;">{fetchErrorMessage}</pre>
           </details>
         )}
       </div>
     </MainLayout>
   ) : node == null ? (
-    <MainLayout title="not found">
-      <h1>404 - not found</h1>
-      <p>the requested content could not be found.</p>
+    <MainLayout title={content.t("notFoundTitle")}>
+      <h1>{content.t("notFoundHeading")}</h1>
+      <p>{content.t("notFoundMessage")}</p>
     </MainLayout>
   ) : (
     <MainLayout
-      title={momentDisplayTitle(node.title) || "说说"}
-      description="说说动态"
+      title={momentDisplayTitle(node.title) || content.t("momentsTitle")}
+      description={content.t("momentDescription")}
       documentSlots={documentSlots}
     >
       <Template

@@ -4,11 +4,11 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, Megaphone, X } from "lucide-react";
 import {
-  formatAnnouncementDate,
   sortAnnouncements,
   stripHtml,
   type Announcement,
 } from "@maltose/core/site-config";
+import { formatLocalizedDate, t as c } from "@/lib/i18n/chrome";
 
 /**
  * Mobile-only announcement bar (ADR-0045). Sits at the top of the home feed on
@@ -67,7 +67,7 @@ export default function AnnouncementBar({
           <div
             role="dialog"
             aria-modal={open}
-            aria-label="站点公告"
+            aria-label={c("chrome.announcement")}
             className={`absolute inset-x-0 bottom-0 max-h-[78dvh] rounded-t-3xl border-t border-border/50 bg-background shadow-2xl transition-transform duration-300 ease-out ${
               open ? "translate-y-0" : "translate-y-full"
             }`}
@@ -77,11 +77,11 @@ export default function AnnouncementBar({
               <span className="flex size-7 items-center justify-center rounded-full bg-primary/12 text-primary">
                 <Megaphone className="size-4" />
               </span>
-              <h2 className="font-display text-base font-bold">站点公告</h2>
+              <h2 className="font-display text-base font-bold">{c("chrome.announcement")}</h2>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="关闭"
+                aria-label={c("chrome.close")}
                 className="ml-auto flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-colors active:bg-primary/10 active:text-primary"
               >
                 <X className="size-4.5" />
@@ -97,11 +97,11 @@ export default function AnnouncementBar({
                     <span className="absolute top-1 -left-[1.35rem] size-2.5 rounded-full bg-primary ring-4 ring-background/60" />
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <time dateTime={item.date}>
-                        {formatAnnouncementDate(item.date)}
+                        {formatLocalizedDate(item.date)}
                       </time>
                       {item.sticky && (
                         <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[0.65rem] font-bold text-primary">
-                          置顶
+                          {c("chrome.pinned")}
                         </span>
                       )}
                     </div>
@@ -133,10 +133,10 @@ export default function AnnouncementBar({
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-primary/80">
-            站点公告
+            {c("chrome.announcement")}
             {latest.sticky && (
               <span className="rounded bg-primary/15 px-1 py-0.5 text-[0.6rem] tracking-normal">
-                置顶
+                {c("chrome.pinned")}
               </span>
             )}
           </span>

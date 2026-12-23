@@ -3,6 +3,10 @@
   "use strict";
 
   var config = window.maltoseCustomizerConfig || {};
+  var i18n = config.i18n || {};
+  function t(key, fallback) {
+    return typeof i18n[key] === "string" ? i18n[key] : fallback;
+  }
   var SETTINGS = {
     head_html: "maltose_head_html",
     footer_copyright: "maltose_footer_copyright",
@@ -86,24 +90,24 @@
           commit();
         });
         enabledLabel.appendChild(checkbox);
-        enabledLabel.appendChild(el("span", "", mod.type === "custom" ? "自定义模块" : (config.builtinLabels && config.builtinLabels[mod.type]) || mod.type));
+        enabledLabel.appendChild(el("span", "", mod.type === "custom" ? t("customModule", "自定义模块") : (config.builtinLabels && config.builtinLabels[mod.type]) || mod.type));
         head.appendChild(enabledLabel);
 
         var actions = el("span", "maltose-sidebar-module__actions");
         var up = el("button", "button-link maltose-sidebar-module__move", "↑");
         up.type = "button";
-        up.setAttribute("aria-label", "上移模块");
+        up.setAttribute("aria-label", t("moveUp", "上移模块"));
         up.disabled = index === 0;
         up.addEventListener("click", function () { move(index, -1); });
         var down = el("button", "button-link maltose-sidebar-module__move", "↓");
         down.type = "button";
-        down.setAttribute("aria-label", "下移模块");
+        down.setAttribute("aria-label", t("moveDown", "下移模块"));
         down.disabled = index === modules.length - 1;
         down.addEventListener("click", function () { move(index, 1); });
         actions.appendChild(up);
         actions.appendChild(down);
         if (mod.type === "custom") {
-          var remove = el("button", "button-link maltose-sidebar-module__remove", "删除");
+          var remove = el("button", "button-link maltose-sidebar-module__remove", t("remove", "删除"));
           remove.type = "button";
           remove.addEventListener("click", function () {
             modules.splice(index, 1);
@@ -117,11 +121,11 @@
 
         if (mod.type === "custom") {
           var titleLabel = el("label", "maltose-sidebar-module__field");
-          titleLabel.appendChild(el("span", "", "标题"));
+          titleLabel.appendChild(el("span", "", t("title", "标题")));
           var titleInput = document.createElement("input");
           titleInput.type = "text";
           titleInput.value = mod.title || "";
-          titleInput.placeholder = "可选，例如：友情链接";
+          titleInput.placeholder = t("titlePlaceholder", "可选，例如：友情链接");
           titleInput.addEventListener("input", function () {
             mod.title = titleInput.value;
             commit();
@@ -134,7 +138,7 @@
           var textarea = document.createElement("textarea");
           textarea.rows = 4;
           textarea.value = mod.html || "";
-          textarea.placeholder = "<a href=\"...\">链接</a>";
+          textarea.placeholder = t("htmlPlaceholder", "<a href=\"...\">链接</a>");
           textarea.addEventListener("input", function () {
             mod.html = textarea.value;
             commit();
@@ -142,13 +146,13 @@
           htmlLabel.appendChild(textarea);
           row.appendChild(htmlLabel);
         } else if (mod.type === "copyright") {
-          row.appendChild(el("p", "description", "使用页脚设置中的版权文案与年份。"));
+          row.appendChild(el("p", "description", t("copyrightHelp", "使用页脚设置中的版权文案与年份。")));
         }
 
         container.appendChild(row);
       });
 
-      var add = el("button", "button button-secondary maltose-sidebar-add", "+ 添加自定义模块");
+      var add = el("button", "button button-secondary maltose-sidebar-add", t("addModule", "+ 添加自定义模块"));
       add.type = "button";
       add.addEventListener("click", function () {
         modules.push({ id: randomId(), type: "custom", enabled: true, title: "", html: "" });

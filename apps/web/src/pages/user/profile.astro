@@ -3,21 +3,23 @@ export const prerender = false;
 import MainLayout from "@/layouts/MainLayout.astro";
 import ProfileForm from "@/components/ProfileForm";
 import { sanitizeReturnTo } from "@lib/url";
+import { localizedHref } from "@/lib/i18n";
+import { messages as t } from "@/lib/i18n/account";
 
 const wpToken = Astro.locals.wpToken;
 const user = Astro.locals.user;
 const redirect = sanitizeReturnTo(Astro.url.searchParams.get("redirect") || "/");
 ---
 
-<MainLayout title="个人资料">
+<MainLayout title={t("account.profile")}>
   <div>
     {!wpToken || !user ? (
       <div style="text-align: center; padding: 3rem 1rem; max-width: 800px; margin: 1.5rem auto 0;">
         <p style="font-size: 1rem; color: var(--muted-foreground); margin-bottom: 1rem;">
-          请先登录后编辑资料
+          {t("account.loginToEditProfile")}
         </p>
         <a
-          href="/login?redirect=/user/profile"
+          href={localizedHref("/login?redirect=/user/profile")}
           style={{
             display: "inline-block",
             padding: "0.55rem 1.5rem",
@@ -29,7 +31,7 @@ const redirect = sanitizeReturnTo(Astro.url.searchParams.get("redirect") || "/")
             textDecoration: "none",
           }}
         >
-          去登录
+          {t("account.goLogin")}
         </a>
       </div>
     ) : (

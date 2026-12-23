@@ -11,7 +11,7 @@
 |---|---|---|
 | 阶段 0：两个线上 bug 修复 | done | 已在生产 WordPress 同步并验证；媒体库后续修复已同步生产主题、待仓库提交 |
 | 阶段 1：开发站点提示与版本日志 | done | 已合并 `develop`（`908c4fc`）并部署 `dev.styunlen.cn`，Playwright 验收通过 |
-| 阶段 2：i18n 一期（中文默认 + 英文） | pending | 未开始 |
+| 阶段 2：i18n 一期（中文默认 + 英文） | in progress（本地完成，待验收） | `feature/i18n-zh-en` 基于 `develop@9ee4019`；本地实现、测试、构建与浏览器复验完成，未提交/推送/部署，待审批下一步。详见 §3。 |
 | 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | pending | 未开始 |
 | 阶段 4：说说独立标签、归档页与搜索 | pending | 未开始 |
 | 阶段 5：SSE 稳定性修复 | pending（部分必要项已提前完成） | 为全站匿名装饰频道提前完成 10s 心跳、断线/中断清理、公开频道校验与单测；nginx 真机与生产长连接复验仍待阶段 5 |
@@ -125,6 +125,15 @@
 
 ## 3. 阶段 2：i18n 一期（中文默认 + 英文）
 
+### 实施记录（2026-12-23，本地方案已批准）
+
+- **done（基础与专项检查）**：盘点 23 个 Astro 页面入口、12 个 React 后台页面及主题自有界面。共享类型安全词典、请求级语言解析和导航辅助函数已落地，规则见 ADR-0071。路由、并发语言、请求错误与收藏专项测试 39 项通过（`.omo/tmp/i18n-routing.log`）。Web 类型检查基线 41 条（`.omo/tmp/i18n-web-before.log`）。
+- **done（本地实现）**：桌面 `SiteHeader` 与手机 `MobileChrome` 顶栏在主题按钮旁加入目标语言按钮（`EN`/`中`），保留路径、查询与锚点；站内默认路径与默认中文名称同时匹配时才翻译 WP 菜单，自定义名称、内容及管理员配置不译。覆盖导航/设置、公开内容页、归档/检索/统计、账户/消息、评论/表情/反应、提示与错误；`relative-time` 沿用 core 的时区与日历切分并适配英文单复数。后台 12 页就近切换，保留未保存表单和当前页，读写同主机 `maltose_lang`；装饰包名、清单字段/说明/选项、状态原因、农历摘要与校验错误在显示层翻译稳定 ID，未知包回退清单文案。主题自有后台只对 `maltose` 文本域按 cookie 加载英语词条，Customizer JS 从 `maltoseCustomizerConfig.i18n` 读取，不改全局 WP locale、业务数据或 API 契约。ADR/CONTEXT/术语及 WP 台账已同步。
+- **done（本地验证）**：共享词典键/占位符与非空检查；`bun --bun run test`（Web 59 文件/313 项、core 11 文件/63 项、blocks 3 文件/12 项）通过；`bun x tsc --noEmit -p apps/admin/tsconfig.json` 退出码 0；Web `tsc` 仅原有 41 条、无新增；`bun run build`、`bun run build:admin`、`bun run check:php`（47 文件）和 `git diff --check` 通过。后台轻量单测 5 项通过。证据见 `.omo/tmp/i18n-final-*.log`。
+- **done（本地浏览器与 HTTP）**：本地构建 + mock WP 验证默认中文共享缓存不变，显式 `?lang=en`、写语言偏好和英文 302 使用 `private, no-store` 与 `Vary: Cookie`；API 不参与语言跳转，无循环；12 个并发中英文 SSR 响应一致。Playwright 1440×900、390×844、320px 下顶栏无重叠/横向溢出，切换保留查询与锚点、刷新保持，正文不变；设置抽屉与预览横幅包名英文化；后台切换保留未保存表单、刷新保持 cookie，12 页英文标题与装饰设置无残留中文。服务端运行时的 `node:async_hooks` 未进入浏览器产物。
+- **pending（需另行审批）**：提交、推送 `feature/i18n-zh-en`、部署 dev 验收、同步共享 WordPress 的 `includes/i18n/en.php`、主题源码和 `assets/admin/admin.{js,css}`，以及最终发布前在 EdgeOne 实测英文参数/ Cookie 的缓存隔离。本机无 PHP CLI，真实 WordPress 后台与 Customizer 仅做了 PHP 静态解析与 JS DOM 模拟，未声称真机验收。Web 构建客户端 JS 合计约 24.08 MB（gzip 5.50 MB）；后台 `admin.js` 从 736,834 B/gzip 239,112 B 增至 819,274 B/gzip 263,958 B。
+- 不改正文、管理员自定义内容、WP 核心/第三方/用户语言、邮件/通知模板、数据、API 契约、小程序或 CDN。无迁移，撤回本阶段代码和产物即可回退。未授权提交、推送、部署或同步共享 WP。
+
 **范围**：
 - Astro 公开页面与共享 UI 的全部静态文案：导航/页头、移动端抽屉、首页、文章/页面模板 UI、归档/标签/分类/搜索、说说、评论/段落评论、reactions/表情选择器、登录/me/统计/时间线、空态/错误/分页/Toast 等。
 - `apps/admin` React 后台全部界面文案：侧栏分组、各页面标题/按钮/表单/空态/弹窗/Toast/错误提示。
@@ -138,7 +147,7 @@
    - `<html lang>` 按语言输出 `zh-CN` / `en`（修正 `MainLayout.astro` 当前硬编码 `lang="en"`）。
    - 防止 EdgeOne 共享缓存串语言：非默认语言使用显式 `?lang=en` URL；若 cookie 为 `en` 且页面 GET/HEAD 请求没有 `lang` 参数，中间件 302 到带 `lang=en` 的同一路径（保留其他 query，排除 `/api/`、SSE、静态资源与文件请求）；非默认语言页面响应设置 `Cache-Control: private, no-store`、`Vary: Cookie`，默认中文页面沿用现有 HTML 缓存策略。
 3. 切换入口：
-   - 前台：桌面端顶栏 `SiteHeader.tsx` + 移动端抽屉 `MobileChrome.tsx`；切换时写 cookie 并导航到目标语言的当前 URL（en 带 `?lang=en`，zh 去掉 `lang`）。
+   - 前台：桌面端 `SiteHeader.tsx` 和移动端 `MobileChrome.tsx` 顶栏主题按钮旁显示目标语言 EN / 中；切换时写当前主机 cookie 并导航到目标语言的当前 URL（en 带 `?lang=en`，zh 去掉 `lang`）。
    - 后台：`apps/admin` 侧栏/顶栏增加语言切换（与主题切换按钮并列），读写同一 `maltose_lang` cookie，立即切换界面文案，不改 WordPress 用户资料语言。
 4. 主题 PHP/JS 自有后台文案：当 cookie `maltose_lang=en` 时，仅对 `maltose` 文本域加载英文翻译（不修改全局 WP locale，避免影响核心与插件）；`customizer-controls.js` 的硬编码中文改为从 `maltoseCustomizerConfig.i18n` 读取。
 
@@ -280,6 +289,8 @@
 ### WP 侧开发期变更登记（发版时统一整合为一个数据迁移）
 
 > 用户要求（2026-12-22）：当前开发期在 WordPress 侧做的文件与数据变更必须持续登记，等到最终发版时统一整合为一个数据迁移，不按零散增量迁移发布。
+
+阶段 2（2026-12-23，**仅本地，未同步**）：`wordpress-theme/functions.php`、新增 `includes/i18n/en.php`、`includes/class-{admin-app,admin-settings,announcements,moments,customization}.php`、`assets/customizer/customizer-controls.js`，以及重新构建的 `assets/admin/admin.js`、`assets/admin/admin.css`。主题自有后台按当前主机语言偏好加载英语词条，不切换全局 WP 语言，不增加选项、表或迁移。同步前先核对生产主题与后台资源的漂移及备份，不能用未验收的本地产物直接覆盖；WP 既有 11 个候选文件的线上 MD5 基线仍记录在 `holiday-decoration.md`。
 
 开发期 WP 侧文件变更（自 `v1.4.1` 基线以来已在生产 WordPress 验证/同步）：
 - 阶段 0 已有变更：`wordpress-theme/includes/class-admin-app.php`（`wp_enqueue_media()` 先行 + `media-editor` 依赖）、`wordpress-theme/includes/class-moments.php`（`repairCachedPostTypes()`）、`wordpress-theme/includes/class-migrations.php`、`wordpress-theme/assets/admin/admin.js`；

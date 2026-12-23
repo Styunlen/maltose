@@ -1,6 +1,7 @@
 ---
 import MobileCategorySheet from "@/components/MobileCategorySheet.tsx";
-import { t } from "@/lib/copy";
+import { t as commonT } from "@/lib/i18n";
+import { localizedHref } from "@/lib/i18n";
 
 interface Props {
   categories?: { name: string; uri: string; count: number }[];
@@ -13,27 +14,27 @@ const visible = categories.filter((c) => c && c.count > 0 && c.uri);
 const isHome = currentUri === "/" || currentUri === "/index.html";
 
 const labels = {
-  directory: t("home.categoryDirectory"),
-  sheetTitle: t("home.categorySheetTitle"),
-  empty: t("home.categoryEmpty"),
-  close: t("common.close"),
+  directory: commonT("home.categoryDirectory"),
+  sheetTitle: commonT("home.categorySheetTitle"),
+  empty: commonT("home.categoryEmpty"),
+  close: commonT("common.close"),
 };
 ---
 
 <div class="mobile-cat-filter md:hidden">
-  <nav class="mobile-cat-scroll" aria-label={t("home.categoryNavLabel")} data-lenis-prevent-horizontal>
+  <nav class="mobile-cat-scroll" aria-label={commonT("home.categoryNavLabel")} data-lenis-prevent-horizontal>
     <a
-      href="/"
+      href={localizedHref("/")}
       class:list={["mobile-cat-chip", { active: isHome }]}
       aria-current={isHome ? "page" : undefined}
     >
-      {t("home.categoryAll")}
+      {commonT("home.categoryAll")}
     </a>
     {visible.map((c) => {
       const active = currentUri === c.uri;
       return (
         <a
-          href={c.uri}
+          href={localizedHref(c.uri)}
           class:list={["mobile-cat-chip", { active }]}
           aria-current={active ? "page" : undefined}
         >

@@ -3,7 +3,6 @@ import MainLayout from "@/layouts/MainLayout.astro";
 import { siteSearchQuery } from "@/api/ssr";
 import {
   SEARCH_TYPES,
-  SEARCH_TYPE_LABELS,
   canonicalSearchPath,
   highlightSearchText,
   normalizeSearchQuery,
@@ -14,6 +13,8 @@ import {
   type SearchType,
 } from "@maltose/core/search";
 import { logger } from "@/lib/logger";
+import { t } from "@/lib/i18n/browse";
+import { getLang, localizedHref } from "@/lib/i18n";
 
 export const prerender = false;
 
@@ -25,7 +26,7 @@ const query = normalizeSearchQuery(rawQuery);
 const selectedTypes = parseSearchTypes(Astro.url.searchParams.getAll("type"));
 const pageParam = Number.parseInt(Astro.url.searchParams.get("page") || "1", 10);
 const currentPage = Number.isFinite(pageParam) ? Math.max(1, pageParam) : 1;
-const canonicalPath = canonicalSearchPath(query, selectedTypes, currentPage);
+const canonicalPath = localizedHref(canonicalSearchPath(query, selectedTypes, currentPage));
 
 if (Astro.url.pathname + Astro.url.search !== canonicalPath) {
   return Astro.redirect(canonicalPath, 302);
@@ -46,20 +47,35 @@ if (query) {
 }
 
 if (query && !hasError && currentPage !== results.page) {
-  return Astro.redirect(canonicalSearchPath(query, selectedTypes, results.page), 302);
+  return Astro.redirect(
+    localizedHref(canonicalSearchPath(query, selectedTypes, results.page)),
+    302,
+  );
 }
 
 const selectedSet = new Set<SearchType>(selectedTypes);
-const title = query ? `搜索：${query}` : "站内搜索";
+const title = query ? t("browse.search.titleForQuery", { query }) : t("browse.search.title");
 const description = query
-  ? `“${query}”的站内搜索结果`
-  : "搜索文章、页面、评论、标签和分类。";
+  ? t("browse.search.descriptionForQuery", { query })
+  : t("browse.search.description");
 
 /** 空态里的快捷关键词，点击直接带上 q。 */
-const suggestedQueries = ["缓存", "GraphQL", "评论", "部署"];
+const suggestedQueries = [
+  { value: "缓存", label: "browse.search.keywords" },
+  { value: "GraphQL", label: "browse.search.keywordGraphql" },
+  { value: "评论", label: "browse.search.keywordComments" },
+  { value: "部署", label: "browse.search.keywordDeploy" },
+] as const;
+const typeLabelKeys = {
+  post: "browse.search.type.post",
+  page: "browse.search.type.page",
+  comment: "browse.search.type.comment",
+  tag: "browse.search.type.tag",
+  category: "browse.search.type.category",
+} as const satisfies Record<SearchType, string>;
 
 function pageUrl(page: number): string {
-  return canonicalSearchPath(query, selectedTypes, page);
+  return localizedHref(canonicalSearchPath(query, selectedTypes, page));
 }
 
 /** 结果行右列的日期：统一裁成 YYYY-MM-DD，避免时区与位数漂移。 */
@@ -71,9 +87,13 @@ function shortDate(value?: string): string | undefined {
 /** 结果行右列的计数：文章/页面是评论数，标签/分类是文章数。 */
 function metaCount(item: SearchResultItem): string | undefined {
   if (item.type === "tag" || item.type === "category") {
-    return item.count === undefined ? undefined : `${item.count} 篇文章`;
+    return item.count === undefined
+      ? undefined
+      : t(item.count === 1 ? "browse.search.postsCountOne" : "browse.search.postsCount", { count: item.count });
   }
-  return item.count ? `${item.count} 条评论` : undefined;
+  return item.count
+    ? t(item.count === 1 ? "browse.search.commentsCountOne" : "browse.search.commentsCount", { count: item.count })
+    : undefined;
 }
 
 /** 标签/分类没有描述时 snippet 会等于标题，这时不重复渲染。 */
@@ -88,11 +108,11 @@ const viewGroups = results.groups
   .filter((group) => group.items.length > 0)
   .map((group) => ({
     type: group.type,
-    label: group.label,
+    label: t(typeLabelKeys[group.type]),
     total: group.total,
     items: group.items.map((item) => ({
       row: item,
-      typeLabel: SEARCH_TYPE_LABELS[item.type],
+      typeLabel: t(typeLabelKeys[item.type]),
       snippet: snippetText(item),
       date: shortDate(item.date),
       count: metaCount(item),
@@ -118,33 +138,35 @@ function pageWindow(current: number, total: number): Array<number | "gap"> {
 <MainLayout title={title} description={description} robots={Astro.url.search ? "noindex,follow" : "index,follow"}>
   <section class="search-shell" aria-labelledby="search-title">
     <header class="search-hero">
-      <p class="eyebrow">SITE-WIDE INDEX · 站内检索</p>
-      <h1 id="search-title">站内搜索</h1>
-      <p class="hero-copy">从一个关键词出发，在文章、页面、评论、标签与分类里找东西。</p>
-      <form class="search-form" method="get" action="/search" role="search">
+      <p class="eyebrow">{t("browse.search.eyebrow")}</p>
+      <h1 id="search-title">{t("browse.search.title")}</h1>
+      <p class="hero-copy">{t("browse.search.heroCopy")}</p>
+      <form class="search-form" method="get" action={localizedHref("/search")} role="search">
         <span class="search-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7"></circle>
             <path d="M20 20l-3.6-3.6"></path>
           </svg>
         </span>
-        <label class="sr-only" for="q">搜索关键词</label>
-        <input id="q" name="q" value={query} placeholder="搜索文章、评论或标签……" autocomplete="off" />
+        <label class="sr-only" for="q">{t("browse.search.inputLabel")}</label>
+        <input id="q" name="q" value={query} placeholder={t("browse.search.placeholder")} autocomplete="off" />
+        {getLang() === "en" && <input type="hidden" name="lang" value="en" />}
         {selectedTypes.length < SEARCH_TYPES.length && selectedTypes.map((type) => <input type="hidden" name="type" value={type} />)}
-        <button type="submit">搜索</button>
+        <button type="submit">{t("browse.search.submit")}</button>
       </form>
     </header>
 
-    <form class="search-filters" method="get" action="/search" aria-label="筛选结果类型">
+    <form class="search-filters" method="get" action={localizedHref("/search")} aria-label={t("browse.search.filterLabel")}>
       {query && <input type="hidden" name="q" value={query} />}
+      {getLang() === "en" && <input type="hidden" name="lang" value="en" />}
       <fieldset>
-        <legend class="sr-only">筛选结果类型</legend>
-        <span class="filter-label" aria-hidden="true">类型</span>
+        <legend class="sr-only">{t("browse.search.filterLabel")}</legend>
+        <span class="filter-label" aria-hidden="true">{t("browse.search.type")}</span>
         <div class="type-options">
           {SEARCH_TYPES.map((type) => (
             <label class={`type-chip ${selectedSet.has(type) ? "active" : ""}`}>
               <input type="checkbox" name="type" value={type} checked={selectedSet.has(type)} />
-              <span class="type-label">{SEARCH_TYPE_LABELS[type]}</span>
+              <span class="type-label">{t(typeLabelKeys[type])}</span>
               {query && !hasError && (
                 <strong aria-hidden="true">{results.groups.find((group) => group.type === type)?.total ?? 0}</strong>
               )}
@@ -152,26 +174,26 @@ function pageWindow(current: number, total: number): Array<number | "gap"> {
           ))}
         </div>
       </fieldset>
-      <button class="filter-submit" type="submit">应用筛选</button>
+      <button class="filter-submit" type="submit">{t("browse.search.apply")}</button>
     </form>
 
     {hasError && (
       <div class="search-state search-state--error">
-        <h2>搜索暂时不可用</h2>
-        <p>搜索服务这次没有响应。稍后重试，或者先去归档按月份翻。</p>
-        <a class="search-retry" href={canonicalPath}>重新搜索</a>
+        <h2>{t("browse.search.errorTitle")}</h2>
+        <p>{t("browse.search.errorCopy")}</p>
+        <a class="search-retry" href={canonicalPath}>{t("browse.search.retry")}</a>
       </div>
     )}
 
     {!query && (
       <div class="search-state">
-        <p class="state-label">还没有关键词</p>
-        <h2>从一个关键词开始</h2>
-        <p>搜索会同时查文章、页面、评论、标签和分类，每类最多加载 50 条。结果页不会被搜索引擎收录，可以放心搜。</p>
+        <p class="state-label">{t("browse.search.noKeyword")}</p>
+        <h2>{t("browse.search.startTitle")}</h2>
+        <p>{t("browse.search.startCopy")}</p>
         <div class="search-suggests">
-          <span class="suggests-label">试试</span>
+          <span class="suggests-label">{t("browse.search.try")}</span>
           {suggestedQueries.map((keyword) => (
-            <a href={`/search?q=${encodeURIComponent(keyword)}`}>{keyword}</a>
+            <a href={localizedHref(`/search?q=${encodeURIComponent(keyword.value)}`)}>{t(keyword.label)}</a>
           ))}
         </div>
       </div>
@@ -179,13 +201,13 @@ function pageWindow(current: number, total: number): Array<number | "gap"> {
 
     {query && !hasError && results.total === 0 && (
       <div class="search-state">
-        <p class="state-label">没有匹配结果</p>
-        <h2>没有找到“{query}”的结果</h2>
-        <p>可以减少关键词，或扩大结果类型筛选范围。</p>
+        <p class="state-label">{t("browse.search.noResults")}</p>
+        <h2>{t("browse.search.queryMissing", { query })}</h2>
+        <p>{t("browse.search.noResultsCopy")}</p>
         <div class="search-suggests">
-          <span class="suggests-label">试试</span>
+          <span class="suggests-label">{t("browse.search.try")}</span>
           {suggestedQueries.map((keyword) => (
-            <a href={`/search?q=${encodeURIComponent(keyword)}`}>{keyword}</a>
+            <a href={localizedHref(`/search?q=${encodeURIComponent(keyword.value)}`)}>{t(keyword.label)}</a>
           ))}
         </div>
       </div>
@@ -195,9 +217,9 @@ function pageWindow(current: number, total: number): Array<number | "gap"> {
       <>
         <div class="search-summary">
           <p>
-            找到 <b>{results.total}</b> 条结果<span class="summary-note">（每类最多加载 50 条）</span>
+            {t("browse.search.found", { count: results.total })}<span class="summary-note">{t("browse.search.limitNote")}</span>
           </p>
-          <p class="summary-page">第 {results.page} / {results.totalPages} 页</p>
+          <p class="summary-page">{t("browse.search.page", { page: results.page, total: results.totalPages })}</p>
         </div>
 
         <div class="search-groups">
@@ -213,11 +235,11 @@ function pageWindow(current: number, total: number): Array<number | "gap"> {
                   <article class={`result-row result-${row.type}`}>
                     <span class="result-type">{typeLabel}</span>
                     <div class="result-body">
-                      <h3 class="result-title"><a href={row.url}>{row.title}</a></h3>
+                      <h3 class="result-title"><a href={localizedHref(row.url)}>{row.title}</a></h3>
                       {snippet && <p class="result-snippet" set:html={highlightSearchText(snippet, query)} />}
                       {row.type === "comment" && row.parentUrl && row.parentTitle && (
-                        <a class="parent-link" href={row.parentUrl}>
-                          <span>所属文章：{row.parentTitle}</span>
+                        <a class="parent-link" href={localizedHref(row.parentUrl)}>
+                          <span>{t("browse.search.parent", { title: row.parentTitle })}</span>
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M4 4v10a4 4 0 004 4h12"></path>
                             <path d="M16 14l4 4-4 4"></path>
@@ -237,11 +259,11 @@ function pageWindow(current: number, total: number): Array<number | "gap"> {
         </div>
 
         {results.totalPages > 1 && (
-          <nav class="search-pagination" aria-label="搜索结果分页">
+          <nav class="search-pagination" aria-label={t("browse.search.pagination")}>
             {results.page > 1 ? (
-              <a class="pager-step" href={pageUrl(results.page - 1)} rel="prev">← 上一页</a>
+              <a class="pager-step" href={pageUrl(results.page - 1)} rel="prev">← {t("browse.pagination.previous")}</a>
             ) : (
-              <span class="pager-step is-disabled" aria-disabled="true">← 上一页</span>
+              <span class="pager-step is-disabled" aria-disabled="true">← {t("browse.pagination.previous")}</span>
             )}
             {pageWindow(results.page, results.totalPages).map((page) =>
               page === "gap" ? (
@@ -249,13 +271,13 @@ function pageWindow(current: number, total: number): Array<number | "gap"> {
               ) : page === results.page ? (
                 <span class="pager-num" aria-current="page">{page}</span>
               ) : (
-                <a class="pager-num" href={pageUrl(page)} aria-label={`第 ${page} 页`}>{page}</a>
+                <a class="pager-num" href={pageUrl(page)} aria-label={t("browse.search.pageAria", { page })}>{page}</a>
               ),
             )}
             {results.page < results.totalPages ? (
-              <a class="pager-step" href={pageUrl(results.page + 1)} rel="next">下一页 →</a>
+              <a class="pager-step" href={pageUrl(results.page + 1)}>{t("browse.pagination.next")} →</a>
             ) : (
-              <span class="pager-step is-disabled" aria-disabled="true">下一页 →</span>
+              <span class="pager-step is-disabled" aria-disabled="true">{t("browse.pagination.next")} →</span>
             )}
           </nav>
         )}

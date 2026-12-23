@@ -1,4 +1,6 @@
 ---
+import { t } from "@/lib/i18n/browse";
+import { localizedHref } from "@/lib/i18n";
 interface Props {
   categories?: { name: string; uri: string; count: number }[];
   currentUri?: string;
@@ -15,17 +17,17 @@ const isHome = currentUri === "/" || currentUri === "/index.html";
 
 {
   visible.length > 0 && (
-    <nav class="cat-tabs" aria-label="文章分类">
-      <a href="/" class={`cat-tab${isHome ? " active" : ""}`}>全部</a>
+    <nav class="cat-tabs" aria-label={t("browse.category.nav")}>
+      <a href={localizedHref("/")} class={`cat-tab${isHome ? " active" : ""}`}>{t("browse.category.all")}</a>
       {visible.map((c) => (
-        <a href={c.uri} class="cat-tab">
+        <a href={localizedHref(c.uri)} class="cat-tab">
           {c.name}
           <span class="cat-count">{c.count}</span>
         </a>
       ))}
       {moreCount > 0 && (
-        <a href="/categories" class="cat-tab cat-more">
-          更多 <span class="cat-count">{moreCount}</span>
+        <a href={localizedHref("/categories")} class="cat-tab cat-more">
+          {t("browse.category.more")} <span class="cat-count">{moreCount}</span>
         </a>
       )}
     </nav>

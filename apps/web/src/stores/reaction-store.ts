@@ -7,6 +7,7 @@ import type {
   ReactionObjectType,
   ReactionSummary,
 } from "@/api/shared/reactions";
+import { t } from "@/lib/i18n/discussion";
 
 export interface ReactionEntry {
   summary: ReactionSummary | null;
@@ -114,7 +115,7 @@ async function flushPending(): Promise<void> {
         setEntry(key, { summary, loading: false });
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "表情加载失败";
+      const message = err instanceof Error ? err.message : t("reactionLoadFailed");
       for (const id of idList) {
         const key = keyOf(type, id);
         if ((versions.get(key) ?? 0) !== startVersions.get(key)) continue;

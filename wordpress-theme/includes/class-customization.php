@@ -612,7 +612,21 @@ HTML;
             'nonce'        => wp_create_nonce('wp_rest'),
             'previewToken' => $token,
             'modulesDefault' => self::defaultLeftSidebar(),
-            'builtinLabels' => self::BUILTIN_LEFT_SIDEBAR_MODULES,
+            'builtinLabels' => array_map(
+                static fn(string $label): string => __($label, 'maltose'),
+                self::BUILTIN_LEFT_SIDEBAR_MODULES
+            ),
+            'i18n' => [
+                'customModule' => __('自定义模块', 'maltose'),
+                'moveUp' => __('上移模块', 'maltose'),
+                'moveDown' => __('下移模块', 'maltose'),
+                'remove' => __('删除', 'maltose'),
+                'title' => __('标题', 'maltose'),
+                'titlePlaceholder' => __('可选，例如：友情链接', 'maltose'),
+                'htmlPlaceholder' => __('<a href="...">链接</a>', 'maltose'),
+                'copyrightHelp' => __('使用页脚设置中的版权文案与年份。', 'maltose'),
+                'addModule' => __('+ 添加自定义模块', 'maltose'),
+            ],
         ]);
     }
 }

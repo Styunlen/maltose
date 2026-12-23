@@ -1,4 +1,6 @@
 ---
+import { messages as content } from "@/lib/i18n/content";
+import { localizedHref } from "@/lib/i18n";
 import { getRandomPosts } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 
@@ -16,14 +18,14 @@ const hasPosts = posts.length > 0;
 {
   hasPosts && (
     <section class="popular-posts">
-      <h2 class="popular-title">随机推荐</h2>
+      <h2 class="popular-title">{content.t("randomRecommendations")}</h2>
       <div class="popular-grid">
         {posts.map((post) => {
           const primaryCategory = post.categories?.nodes?.[0] || null;
           const viewCount = post.viewCount ?? 0;
           const commentCount = post.commentCount ?? 0;
           return (
-            <a href={post.uri} class="popular-card">
+            <a href={localizedHref(post.uri)} class="popular-card">
               {primaryCategory && (
                 <span class="popular-category">{primaryCategory.name}</span>
               )}

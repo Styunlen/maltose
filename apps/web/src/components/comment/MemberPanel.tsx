@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { t } from "@/lib/i18n/discussion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -143,17 +144,17 @@ function MemberRow({
         <span className="truncate">{member.name}</span>
         {isOwner && (
           <span className="shrink-0 rounded-full bg-mint-100 px-1.5 py-px text-[0.62rem] font-semibold leading-4 text-mint-700">
-            博主
+            {t("authorBlogOwner")}
           </span>
         )}
         {isViewer && (
           <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-px text-[0.62rem] font-semibold leading-4 text-primary">
-            我
+            {t("me")}
           </span>
         )}
       </span>
       <span className="ml-auto shrink-0 whitespace-nowrap text-[0.72rem] text-muted-foreground">
-        {member.messageCount} 条 · {member.lastActiveAt}
+        {t(member.messageCount === 1 ? "messageOne" : "messageMany", { count: member.messageCount })} · {member.lastActiveAt}
       </span>
     </li>
   );
@@ -176,19 +177,19 @@ function MemberPanelBody({
   onClose: () => void;
   closeRef?: React.Ref<HTMLButtonElement>;
 }) {
-  const joinLabel = viewer ? "说两句，加入群聊" : "登录后加入";
+  const joinLabel = viewer ? t("joinAsViewer") : t("loginToJoin");
   return (
     <>
       <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3">
-        <span className="text-sm font-bold">群成员</span>
+        <span className="text-sm font-bold">{t("groupMembers")}</span>
         <span className="text-xs text-muted-foreground">
-          {members.length} 位
+          {t(members.length === 1 ? "memberCountOne" : "memberCountMany", { count: members.length })}
         </span>
         <button
           ref={closeRef}
           type="button"
           onClick={onClose}
-          aria-label="关闭"
+          aria-label={t("close")}
           className="ml-auto flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
         >
           ✕
@@ -197,7 +198,7 @@ function MemberPanelBody({
 
       {!viewerHasCommented && (
         <div className="mx-3 my-2 shrink-0 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-2 text-xs text-foreground">
-          你还没加入这个群聊
+          {t("notJoined")}
           {onJoin && (
             <>
               {" "}
@@ -265,7 +266,7 @@ export default function MemberPanel({
           the avatar strip. */}
       <div
         role="dialog"
-        aria-label="群成员"
+        aria-label={t("groupMembers")}
         className="absolute right-0 top-full z-50 mt-2 hidden w-[300px] max-h-[60vh] flex-col overflow-hidden rounded-2xl border border-border bg-background/95 shadow-xl backdrop-blur-lg md:flex"
       >
         <MemberPanelBody
@@ -279,7 +280,7 @@ export default function MemberPanel({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="群成员"
+        aria-label={t("groupMembers")}
         className="fixed inset-0 z-50 md:hidden"
       >
         <div

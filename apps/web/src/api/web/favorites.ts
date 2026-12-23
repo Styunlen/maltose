@@ -1,4 +1,5 @@
 import { browserClient, BrowserClientError } from "@/api/web/client";
+import { feedback } from "@/lib/i18n/feedback";
 import { isReactionKey } from "@/api/shared/reactions";
 import {
   FAVORITES_STORAGE_KEY,
@@ -80,7 +81,7 @@ export async function toggleReactionFavorite(
   loggedIn: boolean,
 ): Promise<string[]> {
   if (!isReactionKey(key)) {
-    throw new Error("无效的表情");
+    throw new Error(feedback("invalidEmoji"));
   }
   if (!loggedIn) {
     const current = readLocalFavorites();
@@ -98,7 +99,7 @@ export async function toggleReactionFavorite(
     silentStatuses: [401],
   });
   if (!Array.isArray(data?.favorites)) {
-    throw new Error(data?.error || "收藏保存失败");
+    throw new Error(data?.error || feedback("favorites"));
   }
   return normalizeFavoriteKeys(data.favorites);
 }

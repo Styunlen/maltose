@@ -4,6 +4,7 @@ import {
   ChartColumnBig,
   Database,
   FlaskConical,
+  Languages,
   Megaphone,
   MonitorCog,
   MoonStar,
@@ -31,20 +32,21 @@ import { OrphansPage } from "./pages/OrphansPage";
 import { TestDataPage } from "./pages/TestDataPage";
 import { CompatibilityPage } from "./pages/CompatibilityPage";
 import { cn } from "@maltose/shared";
+import { setAdminLanguage, useAdminI18n } from "./lib/i18n";
 
 const NAV_GROUPS = [
-  { id: "general", label: "常规", icon: Settings },
-  { id: "preview", label: "阅读增强", icon: MonitorCog },
-  { id: "site-config", label: "站点配置", icon: ChartColumnBig },
-  { id: "customization", label: "外观自定义", icon: Palette },
-  { id: "decorations", label: "节日装饰", icon: Sparkles },
-  { id: "announcements", label: "公告", icon: Megaphone },
-  { id: "reaction-packs", label: "互动表情", icon: SmilePlus },
-  { id: "data", label: "数据管理", icon: Database },
-  { id: "test-data", label: "测试数据", icon: FlaskConical },
-  { id: "uninstall", label: "卸载向导", icon: Archive },
-  { id: "orphans", label: "悬空评论", icon: Orbit },
-  { id: "compatibility", label: "兼容性", icon: ShieldCheck },
+  { id: "general", key: "nav.general", icon: Settings },
+  { id: "preview", key: "nav.preview", icon: MonitorCog },
+  { id: "site-config", key: "nav.siteConfig", icon: ChartColumnBig },
+  { id: "customization", key: "nav.customization", icon: Palette },
+  { id: "decorations", key: "nav.decorations", icon: Sparkles },
+  { id: "announcements", key: "nav.announcements", icon: Megaphone },
+  { id: "reaction-packs", key: "nav.reactions", icon: SmilePlus },
+  { id: "data", key: "nav.data", icon: Database },
+  { id: "test-data", key: "nav.testData", icon: FlaskConical },
+  { id: "uninstall", key: "nav.uninstall", icon: Archive },
+  { id: "orphans", key: "nav.orphans", icon: Orbit },
+  { id: "compatibility", key: "nav.compatibility", icon: ShieldCheck },
 ] as const;
 
 type NavId = (typeof NAV_GROUPS)[number]["id"];
@@ -79,18 +81,19 @@ function useAdminTheme() {
 
 export function App() {
   const { dark, toggle } = useAdminTheme();
+  const { lang, t } = useAdminI18n();
   const [active, setActive] = React.useState<NavId>("general");
 
   // Session-expiry / fetch errors from the api layer surface here.
   React.useEffect(() => {
     const onApiError = (event: Event) => {
       const detail = (event as CustomEvent<{ message: string }>).detail;
-      toast.error(detail?.message || "请求失败");
+      toast.error(detail?.message || t("error.requestFailed"));
     };
     window.addEventListener("maltose:admin-api-error", onApiError);
     return () =>
       window.removeEventListener("maltose:admin-api-error", onApiError);
-  }, []);
+  }, [t]);
 
   return (
     <Toast.Provider toastManager={toastManager} limit={3} timeout={4000}>
@@ -104,7 +107,7 @@ export function App() {
               <div>
                 <div className="text-sm font-bold text-foreground">Maltose</div>
                 <div className="text-[11px] text-muted-foreground">
-                  主题后台
+                  {t("brand.admin")}
                 </div>
               </div>
             </div>
@@ -125,7 +128,7 @@ export function App() {
                     )}
                   >
                     <Icon className="size-4" />
-                    {group.label}
+                    {t(group.key)}
                   </button>
                 );
               })}
@@ -140,7 +143,16 @@ export function App() {
               ) : (
                 <MoonStar className="size-4" />
               )}
-              {dark ? "浅色" : "深色"}
+              {dark ? t("theme.light") : t("theme.dark")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminLanguage(lang === "zh" ? "en" : "zh")}
+              aria-label={t(lang === "zh" ? "language.switchToEnglish" : "language.switchToChinese")}
+              className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Languages aria-hidden="true" className="size-4" />
+              {lang === "zh" ? t("language.english") : t("language.chinese")}
             </button>
           </div>
         </aside>

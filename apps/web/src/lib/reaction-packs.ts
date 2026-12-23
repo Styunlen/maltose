@@ -4,6 +4,7 @@ import type {
   ReactionEmojiPack,
   ReactionPackEmoji,
 } from "@/api/shared/reactions";
+import { t } from "@/lib/i18n/discussion";
 
 const PACKS_CACHE_KEY = "__maltoseReactionPacksPromise";
 
@@ -153,7 +154,7 @@ export function resolveReactionVisual(
   }
   if (key.startsWith("custom:")) {
     const resolved = meta ?? catalog?.get(key) ?? null;
-    const name = resolved?.name?.trim() || "自定义表情";
+    const name = resolved?.name?.trim() || t("reactionCustomEmoji");
     const url = resolved?.url ?? "";
     return {
       kind: "custom",

@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { t as c } from "@/lib/i18n/chrome";
 
 const Drawer = DrawerPrimitive.Root;
 const DrawerTrigger = DrawerPrimitive.Trigger;
@@ -167,7 +168,7 @@ function DrawerCloseButton() {
           className="absolute right-4 top-4 rounded-xl hover:bg-primary/20 hover:text-primary"
         />
       }
-      aria-label="关闭设置"
+      aria-label={c("chrome.closeSettings")}
     >
       <X data-icon="inline-start" />
     </DrawerClose>

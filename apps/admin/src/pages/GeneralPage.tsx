@@ -10,8 +10,10 @@ import {
 import { adminApi } from "../lib/api";
 import { toast } from "../lib/toast";
 import { useSettingsForm } from "../lib/useSettingsForm";
+import { useAdminI18n } from "../lib/i18n";
 
 export function GeneralPage() {
+  const { t } = useAdminI18n();
   const { form, saving, set, save } = useSettingsForm();
   const [migrating, setMigrating] = React.useState(false);
   const [migrateResult, setMigrateResult] = React.useState<string | null>(null);
@@ -21,25 +23,25 @@ export function GeneralPage() {
     try {
       const result = await adminApi.dataMigrateClientIds();
       setMigrateResult(
-        `已完成：检查 ${result.total} 篇文章（含页面），其中 ${result.updated} 篇补写了段落锚点` +
-          (result.updated === 0 ? "——所有段落均已有标识，无需处理。" : "。"),
+        t("general.migrateResult", { total: result.total, updated: result.updated }) +
+          (result.updated === 0 ? t("general.migrateNoop") : t("general.period")),
       );
-      toast.success("段落锚定迁移完成");
+      toast.success(t("general.migrateToast"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "迁移失败");
+      toast.error(error instanceof Error ? error.message : t("general.migrateError"));
     } finally {
       setMigrating(false);
     }
   };
 
   if (!form)
-    return <PageHeader title="常规" description="签名、调试与站点基础信息" />;
+    return <PageHeader title={t("page.general")} description={t("general.description")} />;
 
   return (
     <>
       <PageHeader
-        title="常规"
-        description="签名、调试与站点基础信息"
+        title={t("page.general")}
+        description={t("general.description")}
         actions={
           <Button
             onClick={() =>
@@ -52,14 +54,14 @@ export function GeneralPage() {
             }
             disabled={saving}
           >
-            {saving ? "保存中…" : "保存"}
+            {saving ? t("common.saving") : t("common.save")}
           </Button>
         }
       />
       <Card>
         <Field
-          label="签名密钥"
-          description="用于 GraphQL 代理请求的 HMAC 签名。更改后前端代理需同步更新。"
+          label={t("general.signatureKey")}
+          description={t("general.signatureHelp")}
         >
           <TextInput
             value={form.secret_key}
@@ -68,8 +70,8 @@ export function GeneralPage() {
           />
         </Field>
         <Field
-          label="签名有效期（秒）"
-          description="GraphQL 代理请求时间戳允许的最大偏差。"
+          label={t("general.expiry")}
+          description={t("general.expiryHelp")}
         >
           <TextInput
             type="number"
@@ -78,16 +80,16 @@ export function GeneralPage() {
             onChange={(e) => set("sign_expire", Number(e.target.value))}
           />
         </Field>
-        <Field label="调试模式" description="开启后输出更详细的诊断日志。">
+        <Field label={t("general.debug")} description={t("general.debugHelp")}>
           <Switch
             checked={form.debug_mode === 1}
             onChange={(v) => set("debug_mode", v ? 1 : 0)}
-            label="调试模式"
+            label={t("general.debug")}
           />
         </Field>
         <Field
-          label="建站日期"
-          description="格式 YYYY-MM-DD，用于站点运行时长展示。"
+          label={t("general.date")}
+          description={t("general.dateHelp")}
         >
           <TextInput
             value={form.site_birthday}
@@ -97,14 +99,13 @@ export function GeneralPage() {
         </Field>
       </Card>
       <Card className="mt-4">
-        <div className="mb-3 text-sm font-semibold">维护</div>
+        <div className="mb-3 text-sm font-semibold">{t("general.maintenance")}</div>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="secondary" onClick={migrate} disabled={migrating}>
-            {migrating ? "处理中…" : "补全段落锚点"}
+            {migrating ? t("general.migrateBusy") : t("general.migrate")}
           </Button>
           <span className="text-xs text-muted-foreground">
-            段落评论依靠段落标识（clientId）定位到具体段落。本功能为旧文章补写缺失的标识；
-            已有标识的段落不会被改动，可安全重复执行。
+            {t("general.migrateHelp")}
           </span>
         </div>
         {migrateResult && (

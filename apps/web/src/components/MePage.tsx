@@ -22,6 +22,8 @@ import {
   subscribeUnreadCount,
 } from "@/lib/notification-state";
 import { authLogoutUrl, fetchAuthMe } from "@/api/web/auth";
+import { localizedHref } from "@/lib/i18n";
+import { messages as t } from "@/lib/i18n/account";
 
 /**
  * "我的" tab (ADR-0045). Rendered as its own island outside LayoutShell's
@@ -51,18 +53,18 @@ type MenuEntry = {
 
 function menuEntries(friendsUrl: string, aboutUrl: string): MenuEntry[] {
   return [
-    { key: "时间轴", note: "碎碎念与更新", href: "/timeline", icon: Clock },
-    { key: "分类", note: "按主题浏览", href: "/categories", icon: FolderTree },
-    { key: "标签", note: "按关键词检索", href: "/tags", icon: Tag },
-    { key: "友链", note: "朋友们的传送门", href: friendsUrl, icon: Link2 },
-    { key: "关于", note: "关于本站与留言", href: aboutUrl, icon: Info },
-    { key: "设置", note: "主题与特效", icon: Settings2, action: "settings" },
-    { key: "RSS", note: "订阅更新", href: "/rss.xml", icon: Rss, accent: true },
+    { key: t("account.timeline"), note: t("account.timelineNote"), href: localizedHref("/timeline"), icon: Clock },
+    { key: t("account.categories"), note: t("account.categoriesNote"), href: localizedHref("/categories"), icon: FolderTree },
+    { key: t("account.tags"), note: t("account.tagsNote"), href: localizedHref("/tags"), icon: Tag },
+    { key: t("account.friends"), note: t("account.friendsNote"), href: localizedHref(friendsUrl), icon: Link2 },
+    { key: t("account.about"), note: t("account.aboutNote"), href: localizedHref(aboutUrl), icon: Info },
+    { key: t("account.settings"), note: t("account.settingsNote"), icon: Settings2, action: "settings" },
+    { key: t("account.rss"), note: t("account.rssNote"), href: localizedHref("/rss.xml"), icon: Rss, accent: true },
   ];
 }
 
 function displayName(user: AuthUser): string {
-  return user.preferred_username || user.name || user.email || "已登录用户";
+  return user.preferred_username || user.name || user.email || t("account.loggedInUser");
 }
 
 function userInitial(user: AuthUser): string {
@@ -199,19 +201,19 @@ export default function MePage({
   }, [user]);
 
   const login = () => {
-    window.location.href = `/login?redirect=${encodeURIComponent("/me")}`;
+    window.location.href = localizedHref(`/login?redirect=${encodeURIComponent("/me")}`);
   };
 
   const statItems = [
-    { value: stats.posts, label: "文章" },
-    { value: stats.categories, label: "分类" },
-    { value: stats.since || "—", label: "始于" },
+    { value: stats.posts, label: t("account.posts") },
+    { value: stats.categories, label: t("account.categories") },
+    { value: stats.since || "—", label: t("account.since") },
   ];
 
   return (
     <div className="mx-auto w-full max-w-xl">
       <div className="mb-4 hidden font-display text-2xl font-bold tracking-tight text-foreground md:block">
-        我的
+        {t("account.my")}
       </div>
 
       {/* ── Auth card ─────────────────────────────────────────────── */}
@@ -228,39 +230,39 @@ export default function MePage({
                 {displayName(user)}
               </div>
               <div className="mt-0.5 truncate text-[0.7rem] text-muted-foreground">
-                {user.email || "已登录"} · 已登录
+                {user.email || t("account.loggedIn")} · {t("account.loggedIn")}
               </div>
             </div>
           </div>
           <div className="border-t border-border/35">
             <Row
               icon={Inbox}
-              label="消息中心"
-              note="回复与文章新评论通知"
-              href="/me/notifications"
+              label={t("account.notificationCenter")}
+              note={t("account.notificationNote")}
+              href={localizedHref("/me/notifications")}
               badge={unread}
             />
             <Row
               icon={BellRing}
-              label="通知设置"
-              note="邮件开关与重新订阅"
-              href="/me/notification-settings"
+              label={t("account.notificationSettings")}
+              note={t("account.notificationSettingsNote")}
+              href={localizedHref("/me/notification-settings")}
             />
             <Row
               icon={MessageSquare}
-              label="我的评论"
-              note="查看与管理我的评论"
-              href="/user/comments"
+              label={t("account.myComments")}
+              note={t("account.myCommentsNote")}
+              href={localizedHref("/user/comments")}
             />
             <Row
               icon={UserRound}
-              label="个人资料"
-              note="昵称、头像与账户信息"
-              href="/user/profile"
+              label={t("account.profile")}
+              note={t("account.profileNote")}
+              href={localizedHref("/user/profile")}
             />
             <Row
               icon={LogOut}
-              label="退出登录"
+              label={t("account.logout")}
               href={authLogoutUrl()}
               danger
               last
@@ -274,9 +276,9 @@ export default function MePage({
               <UserRound className="size-6" />
             </span>
             <div className="min-w-0">
-              <div className="font-display text-base font-bold">未登录</div>
+              <div className="font-display text-base font-bold">{t("account.notSignedIn")}</div>
               <div className="mt-0.5 text-[0.7rem] leading-relaxed text-muted-foreground">
-                登录后可发表评论、同步个人资料
+                {t("account.signInForFeatures")}
               </div>
             </div>
           </div>
@@ -286,7 +288,7 @@ export default function MePage({
             className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-primary-foreground transition-transform active:scale-[0.99]"
           >
             <UserRound className="size-4" />
-            登录 / 注册
+            {t("account.signInRegister")}
           </button>
         </div>
       )}
@@ -334,7 +336,7 @@ export default function MePage({
 
       {/* ── Menu entries ──────────────────────────────────────────── */}
       <div className="mb-2 px-1 text-[0.65rem] font-bold uppercase tracking-[0.22em] text-muted-foreground">
-        Menu · 菜单
+        {t("account.menu")}
       </div>
       <div className="overflow-hidden rounded-2xl border border-border/50 bg-card/60">
         {menuEntries(friendsUrl, aboutUrl).map((entry, index, list) => (
@@ -352,7 +354,7 @@ export default function MePage({
       </div>
 
       <p className="mt-6 pb-2 text-center text-[0.65rem] leading-relaxed text-muted-foreground/70">
-        {siteName} · Mobile WebApp
+        {siteName} · {t("account.mobileWebApp")}
       </p>
     </div>
   );

@@ -25,21 +25,17 @@ import {
   restoreNotifications,
   trashNotifications,
 } from "@/api/web/notifications";
+import { getLang, localizedHref } from "@/lib/i18n";
+import { messages as t } from "@/lib/i18n/account";
 
 type Status = "all" | "unread" | "trash";
-
-const TABS: Array<{ id: Status; label: string }> = [
-  { id: "all", label: "全部" },
-  { id: "unread", label: "未读" },
-  { id: "trash", label: "回收站" },
-];
 
 function timeLabel(value: string): string {
   const date = new Date(
     value.includes("T") ? value : value.replace(" ", "T") + "Z",
   );
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("zh-CN", {
+  return date.toLocaleString(getLang() === "en" ? "en-US" : "zh-CN", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -90,7 +86,7 @@ export default function NotificationsPage() {
         setTrashCount(Number(data?.trashCount || 0));
       } catch (err) {
         setError(
-          err instanceof Error && err.message ? err.message : "读取通知失败",
+          err instanceof Error && err.message ? err.message : t("account.readNotificationsFailed"),
         );
       } finally {
         setLoading(false);
@@ -122,7 +118,7 @@ export default function NotificationsPage() {
         setItems((list) => list.filter((entry) => entry.id !== item.id));
       }
     } catch {
-      setError("操作失败，请稍后重试");
+      setError(t("account.operationFailed"));
     } finally {
       setBusyId(null);
     }
@@ -136,7 +132,7 @@ export default function NotificationsPage() {
       setTrashCount((count) => count + 1);
       if (!item.isRead) syncUnread(Math.max(0, unreadCount - 1));
     } catch {
-      setError("操作失败，请稍后重试");
+      setError(t("account.operationFailed"));
     } finally {
       setBusyId(null);
     }
@@ -150,7 +146,7 @@ export default function NotificationsPage() {
       setTrashCount((count) => Math.max(0, count - 1));
       if (!item.isRead) syncUnread(unreadCount + 1);
     } catch {
-      setError("操作失败，请稍后重试");
+      setError(t("account.operationFailed"));
     } finally {
       setBusyId(null);
     }
@@ -171,7 +167,7 @@ export default function NotificationsPage() {
     } catch {
       // Navigate anyway; the badge reconciles on the next summary refresh.
     }
-    window.location.href = item.url;
+    window.location.href = localizedHref(item.url);
   };
 
   const markAllRead = async () => {
@@ -182,7 +178,7 @@ export default function NotificationsPage() {
       syncUnread(0);
       void refreshUnreadCount();
     } catch {
-      setError("操作失败，请稍后重试");
+      setError(t("account.operationFailed"));
     }
   };
 
@@ -194,7 +190,7 @@ export default function NotificationsPage() {
       setTrashCount(0);
       setConfirmEmpty(false);
     } catch {
-      setError("操作失败，请稍后重试");
+      setError(t("account.operationFailed"));
     }
   };
 
@@ -208,24 +204,28 @@ export default function NotificationsPage() {
     <div className="mx-auto w-full max-w-2xl pb-16">
       <div className="mb-4 flex items-center gap-2">
         <a
-          href="/me"
-          aria-label="返回我的"
+          href={localizedHref("/me")}
+          aria-label={t("account.backToMe")}
           className="hidden size-8 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:flex"
         >
           <ArrowLeft className="size-4" />
         </a>
-        <h1 className="font-display text-xl font-bold">消息中心</h1>
+        <h1 className="font-display text-xl font-bold">{t("account.notificationCenter")}</h1>
         <a
-          href="/me/notification-settings"
+          href={localizedHref("/me/notification-settings")}
           className="ml-auto flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Settings2 className="size-3.5" />
-          通知设置
+          {t("account.notificationSettings")}
         </a>
       </div>
 
       <div className="mb-3 flex items-center gap-1 rounded-xl border border-border/50 bg-card/60 p-1">
-        {TABS.map((tab) => {
+        {([
+          { id: "all", label: t("account.all") },
+          { id: "unread", label: t("account.unread") },
+          { id: "trash", label: t("account.trash") },
+        ] as Array<{ id: Status; label: string }>).map((tab) => {
           const active = status === tab.id;
           const count =
             tab.id === "unread"
@@ -276,7 +276,7 @@ export default function NotificationsPage() {
             className="flex items-center gap-1 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
           >
             <CheckCheck className="size-3.5" />
-            全部已读
+            {t("account.markAllRead")}
           </button>
         ) : (
           <span />
@@ -290,14 +290,14 @@ export default function NotificationsPage() {
                   onClick={() => void emptyTrash()}
                   className="font-semibold text-destructive transition-opacity hover:opacity-80"
                 >
-                  确认清空
+                  {t("account.confirmEmpty")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmEmpty(false)}
                   className="font-semibold text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  取消
+                  {t("account.cancel")}
                 </button>
               </span>
             ) : (
@@ -307,7 +307,7 @@ export default function NotificationsPage() {
                 className="flex items-center gap-1 text-xs font-semibold text-destructive transition-opacity hover:opacity-80"
               >
                 <Trash2 className="size-3.5" />
-                清空回收站
+                {t("account.emptyTrash")}
               </button>
             )}
           </>
@@ -317,19 +317,19 @@ export default function NotificationsPage() {
       <div className="overflow-hidden rounded-2xl border border-border/50 bg-card/60">
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-xs text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> 加载中…
+            <Loader2 className="size-4 animate-spin" /> {t("account.loading")}
           </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-16 text-center text-xs text-muted-foreground">
             <Inbox className="size-6" />
             {status === "trash"
-              ? "回收站是空的"
+              ? t("account.emptyTrashEmpty")
               : status === "unread"
-                ? "没有未读通知"
-                : "还没有收到通知"}
+                ? t("account.noUnread")
+                : t("account.noNotificationsReceived")}
             {status === "trash" && (
               <span className="mt-1 text-[0.65rem] text-muted-foreground/70">
-                回收站里的通知会在 7 天后自动删除
+                {t("account.trashAutoDelete")}
               </span>
             )}
           </div>
@@ -366,13 +366,13 @@ export default function NotificationsPage() {
                       <div className="flex items-start gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-semibold">
-                            {item.actorName || "有人"}{" "}
+                            {item.actorName || t("account.someone")}{" "}
                             <span className="font-normal text-muted-foreground">
                               {actionLabel(item)}
                             </span>
                           </div>
                           <a
-                            href={item.url || undefined}
+                            href={item.url ? localizedHref(item.url) : undefined}
                             onClick={(event) => void openItem(item, event)}
                             className="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground transition-colors hover:text-foreground"
                           >
@@ -386,7 +386,7 @@ export default function NotificationsPage() {
                             </span>
                             {status === "trash" && (
                               <span className="shrink-0 rounded bg-muted px-1 py-0.5">
-                                回收站
+                                {t("account.trash")}
                               </span>
                             )}
                           </div>
@@ -398,7 +398,7 @@ export default function NotificationsPage() {
                             <button
                               type="button"
                               onClick={() => void restore(item)}
-                              title="恢复"
+                              title={t("account.restore")}
                               className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                             >
                               <RotateCcw className="size-3.5" />
@@ -408,7 +408,7 @@ export default function NotificationsPage() {
                               <button
                                 type="button"
                                 onClick={() => void toggleRead(item)}
-                                title={item.isRead ? "标为未读" : "标为已读"}
+                                title={item.isRead ? t("account.markUnread") : t("account.markRead")}
                                 className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                               >
                                 <Check className="size-3.5" />
@@ -416,7 +416,7 @@ export default function NotificationsPage() {
                               <button
                                 type="button"
                                 onClick={() => void moveToTrash(item)}
-                                title="移入回收站"
+                                title={t("account.moveToTrash")}
                                 className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                               >
                                 <Trash2 className="size-3.5" />
@@ -442,7 +442,7 @@ export default function NotificationsPage() {
           className="mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-border/60 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
         >
           {loadingMore && <Loader2 className="size-3.5 animate-spin" />}
-          {loadingMore ? "加载中…" : "加载更多"}
+          {loadingMore ? t("account.loading") : t("account.loadMore")}
         </button>
       )}
     </div>

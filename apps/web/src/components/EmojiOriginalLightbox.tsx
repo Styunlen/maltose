@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { t } from "@/lib/copy";
+import { t } from "@/lib/i18n/discussion";
 
 export interface EmojiPreviewTarget {
   key?: string;
@@ -56,7 +56,7 @@ export default function EmojiOriginalLightbox({
   }, [emoji]);
 
   if (!emoji || typeof document === "undefined") return null;
-  const name = emoji.name || t("reactions.custom");
+  const name = emoji.name || t("reactionCustom");
   const src = fallbackToThumb
     ? emoji.url
     : emoji.originalUrl || emoji.url;
@@ -66,7 +66,7 @@ export default function EmojiOriginalLightbox({
       className="emoji-original-lightbox"
       role="dialog"
       aria-modal="true"
-      aria-label={t("reactions.originalTitle", { name })}
+      aria-label={t("reactionOriginalTitle", { name })}
       data-emoji-original-lightbox
       onClick={(event) => {
         if (event.target === event.currentTarget) onCloseRef.current();
@@ -77,8 +77,8 @@ export default function EmojiOriginalLightbox({
           ref={closeRef}
           type="button"
           className="emoji-original-lightbox__close"
-          aria-label={t("common.close")}
-          title={t("common.close")}
+          aria-label={t("close")}
+          title={t("close")}
           onClick={() => onCloseRef.current()}
         >
           <X className="size-5" />

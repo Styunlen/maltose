@@ -1,6 +1,7 @@
 ---
 import HeroAceternityEffects from "./HeroAceternityEffects";
 import { getBannerUrls } from "../lib/banner-urls";
+import { t } from "@/lib/i18n/browse";
 
 const {
   title = "九仞之行",
@@ -94,11 +95,11 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
       </p>
     </div>
 
-    <div class="brand-visual" aria-label="九仞之行插画">
+    <div class="brand-visual" aria-label={t("browse.hero.illustrationLabel")}>
       <div class="visual-shell">
         <img
           src="https://styunlen.cn/hello.png"
-          alt="九仞之行品牌插画"
+          alt={t("browse.hero.illustrationAlt")}
           width="640"
           height="640"
           loading="eager"

@@ -3,6 +3,7 @@ import type { SupportedBlock, BlockRendererProps } from "@lib/blocks/types";
 import { COMMENTABLE_BLOCK_TYPES, INLINE_TAIL_BLOCK_TYPES } from "@maltose/blocks";
 import { canRenderUnsupportedInnerBlocks } from "@/lib/block-segments";
 import WordPressBlocks from "./WordPressBlocks";
+import { messages as content } from "@/lib/i18n/content";
 
 // Core block components
 import wpBlocks from "./wp-blocks/";
@@ -200,7 +201,9 @@ export default function BlockRenderer({
     <button
       type="button"
       className={chipClass}
-      aria-label={`评论这段${count > 0 ? `（${count} 条）` : ""}`}
+      aria-label={content.t("paragraphCommentLabel", {
+        count: count > 0 ? content.t("paragraphCommentCount", { count }) : "",
+      })}
       data-comment-trigger
       // No React onClick here: ParagraphComments handles the click via
       // document-level delegation so the affordance works even if this block

@@ -1,6 +1,9 @@
 ---
+import { messages as content } from "@/lib/i18n/content";
+import { localizedHref } from "@/lib/i18n";
 import { LAZY_PLACEHOLDER } from "@/lib/lazy";
-import { formatPostRelative, isPostNew } from "@maltose/core/time";
+import { isPostNew } from "@maltose/core/time";
+import { formatPostRelative } from "@/lib/relative-time";
 import { categoryHue } from "@maltose/core/design";
 
 const { post } = Astro.props;
@@ -68,7 +71,7 @@ const hasHiddenTags = hiddenTags.length > 0;
 
 <article class="post-card mb-8" data-decoration-cap="post-card">
   <!-- Cover (clickable, links to post) -->
-  <a href={post.uri} class="card-image-link" tabindex="-1" aria-hidden="true">
+  <a href={localizedHref(post.uri)} class="card-image-link" tabindex="-1" aria-hidden="true">
     <div class="card-image-wrap skeleton-shimmer">
       <img
         src={LAZY_PLACEHOLDER}
@@ -85,7 +88,7 @@ const hasHiddenTags = hiddenTags.length > 0;
       {
         primaryCategory && (
           <a
-            href={primaryCategory.uri}
+            href={localizedHref(primaryCategory.uri)}
             class={`card-category cat-${categoryHue(primaryCategory.name)}`}
           >
             <svg class="term-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -99,7 +102,7 @@ const hasHiddenTags = hiddenTags.length > 0;
         <>
           {visibleTags.map((tag) => (
             <a
-              href={tag.uri}
+              href={localizedHref(tag.uri)}
               class={`card-tag tag-${categoryHue(tag.name)}`}
             >
               <svg class="term-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -110,12 +113,12 @@ const hasHiddenTags = hiddenTags.length > 0;
             </a>
           ))}
           {hasHiddenTags && (
-            <span class="card-tags-more" tabindex="0" aria-label={`展开其余 ${hiddenTags.length} 个标签`}>
+            <span class="card-tags-more" tabindex="0" aria-label={content.t("expandMoreTags", { count: hiddenTags.length })}>
               {`+${hiddenTags.length}`}
               <span class="card-tags-popover">
                 {hiddenTags.map((tag) => (
                   <a
-                    href={tag.uri}
+                    href={localizedHref(tag.uri)}
                     class={`card-tag-pop tag-${categoryHue(tag.name)}`}
                   >
                     <svg class="term-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -133,7 +136,7 @@ const hasHiddenTags = hiddenTags.length > 0;
     </div>
 
     <div class="card-title-row">
-      <a href={post.uri} class="card-title-link">
+      <a href={localizedHref(post.uri)} class="card-title-link">
         <h3 class="card-title">{post.title}</h3>
       </a>
       {isRecent && <span class="new-badge">NEW</span>}
@@ -159,7 +162,7 @@ const hasHiddenTags = hiddenTags.length > 0;
           </svg>
           {commentCount}
         </span>
-        <span class="card-comments" title="浏览次数">
+        <span class="card-comments" title={content.t("viewCountTitle")}>
           <svg
             class="meta-icon"
             viewBox="0 0 24 24"

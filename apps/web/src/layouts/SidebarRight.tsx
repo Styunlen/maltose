@@ -53,9 +53,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatCommentTime, formatPostDate } from "@maltose/core/time";
+import { formatPostDate } from "@maltose/core/time";
+import { formatCommentTime } from "@/lib/relative-time";
 import { setRightRailOpen, useRightRailOpen } from "@/lib/right-rail-store";
 import { MotionHighlight } from "@/components/animate-ui/effects/motion-highlight";
+import { getLang, localizedHref } from "@/lib/i18n";
+import { t as c } from "@/lib/i18n/chrome";
+
+const locale = () => getLang() === "en" ? "en-US" : "zh-CN";
 
 interface SidebarRightProps {
   menu?: {
@@ -191,11 +196,11 @@ function NavUser() {
               </svg>
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-semibold text-foreground">
-                登录
+                <span className="truncate font-semibold text-foreground">
+                {c("chrome.login")}
               </span>
-              <span className="truncate text-xs text-muted-foreground">
-                点击登录你的账号
+                <span className="truncate text-xs text-muted-foreground">
+                {c("chrome.loginHint")}
               </span>
             </div>
           </SidebarMenuButton>
@@ -206,7 +211,7 @@ function NavUser() {
             onClick={() => login()}
             className="justify-center text-xs text-muted-foreground hover:text-primary transition-all duration-200 cursor-pointer"
           >
-            还没有账号？注册
+            {c("chrome.registerPrompt")}
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
@@ -269,21 +274,21 @@ function NavUser() {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {
-                window.location.href = "/user/comments";
+                window.location.href = localizedHref("/user/comments");
               }}
               className="cursor-pointer"
             >
               <MessageSquare className="size-4" />
-              我的评论
+              {c("chrome.myComments")}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
-                window.location.href = "/user/profile";
+                window.location.href = localizedHref("/user/profile");
               }}
               className="cursor-pointer"
             >
               <UserRound className="size-4" />
-              个人资料
+              {c("chrome.profile")}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
@@ -304,15 +309,15 @@ function NavUser() {
                 <path d="M12 2v7l3-3-3-3z" />
               </svg>
               {wpChecking
-                ? "检查中…"
+                ? c("chrome.wpChecking")
                 : wpConnected
-                  ? "✓ WordPress 已连接"
-                  : "连接 WordPress 账号"}
+                  ? c("chrome.wpConnected")
+                  : c("chrome.wpConnect")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logout} className="cursor-pointer">
               <LogOut />
-              退出登录
+              {c("chrome.logout")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -333,20 +338,9 @@ function CalendarWidget() {
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  const monthNames = [
-    "一月",
-    "二月",
-    "三月",
-    "四月",
-    "五月",
-    "六月",
-    "七月",
-    "八月",
-    "九月",
-    "十月",
-    "十一月",
-    "十二月",
-  ];
+  const monthNames = Array.from({ length: 12 }, (_, index) =>
+    new Intl.DateTimeFormat(locale(), { month: "long" }).format(new Date(year, index, 1)),
+  );
 
   const days: (number | null)[] = [];
   for (let i = 0; i < firstDay; i++) days.push(null);
@@ -360,7 +354,7 @@ function CalendarWidget() {
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel className="font-bold tracking-wider uppercase text-[0.65rem] text-sidebar-foreground/60">
-        日历
+        {c("chrome.calendar")}
       </SidebarGroupLabel>
       <div className="px-2">
         <div className="flex items-center justify-between mb-2">
@@ -372,7 +366,7 @@ function CalendarWidget() {
             ◀
           </button>
           <span className="text-[0.75rem] font-bold text-sidebar-foreground">
-            {year}年 {monthNames[month]}
+            {new Intl.DateTimeFormat(locale(), { year: "numeric", month: "long" }).format(new Date(year, month, 1))}
           </span>
           <button
             type="button"
@@ -383,7 +377,7 @@ function CalendarWidget() {
           </button>
         </div>
         <div className="grid grid-cols-7 gap-0.5 mb-1">
-          {["日", "一", "二", "三", "四", "五", "六"].map((d) => (
+          {(getLang() === "en" ? ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] : ["日", "一", "二", "三", "四", "五", "六"]).map((d) => (
             <div
               key={d}
               className="text-center text-[0.55rem] font-bold text-sidebar-foreground/40"
@@ -423,7 +417,7 @@ function TabsSection({ posts, comments }: { posts: any[]; comments: any[] }) {
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel className="font-bold tracking-wider uppercase text-[0.65rem] text-sidebar-foreground/60">
-        动态
+        {c("chrome.activity")}
       </SidebarGroupLabel>
       <div className="flex gap-0.5 px-2 mb-2">
         <button
@@ -435,7 +429,7 @@ function TabsSection({ posts, comments }: { posts: any[]; comments: any[] }) {
               : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
           }`}
         >
-          最新文章
+          {c("chrome.latestPosts")}
         </button>
         <button
           type="button"
@@ -446,7 +440,7 @@ function TabsSection({ posts, comments }: { posts: any[]; comments: any[] }) {
               : "text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
           }`}
         >
-          最新评论
+          {c("chrome.latestComments")}
         </button>
       </div>
       <div className="px-2">
@@ -459,7 +453,7 @@ function TabsSection({ posts, comments }: { posts: any[]; comments: any[] }) {
                   size="sm"
                   className="text-[0.7rem] font-medium h-auto flex-col py-1 px-2 text-sidebar-foreground hover:text-primary"
                 >
-                  <a href={post.uri}>
+                  <a href={localizedHref(post.uri)}>
                     <p className="w-full truncate text-left text-[0.68rem] mt-0.5">
                       {post.title}
                     </p>
@@ -484,7 +478,7 @@ function TabsSection({ posts, comments }: { posts: any[]; comments: any[] }) {
                   className="h-auto py-1.5 px-2 flex-col items-start gap-0.5"
                 >
                   <a
-                    href={`${c.commentedOn?.node?.uri ?? ""}#chat-comment-${c?.databaseId}`}
+                    href={localizedHref(`${c.commentedOn?.node?.uri ?? ""}#chat-comment-${c?.databaseId}`)}
                     className="w-full"
                   >
                     <div className="flex items-center gap-1.5 w-full">
@@ -554,7 +548,7 @@ function CategoryList({
   const renderItem = (c: (typeof categories)[number]) => (
     <SidebarMenuItem key={c.name}>
       <SidebarMenuButton asChild tooltip={c.name} size="sm">
-        <a href={c.uri || "/"}>
+        <a href={localizedHref(c.uri || "/")}>
           <span className="text-[0.7rem] flex-1">{c.name}</span>
           <span className="text-[0.65rem] text-sidebar-foreground/40">
             {c.count}
@@ -569,7 +563,7 @@ function CategoryList({
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel className="font-bold tracking-wider uppercase text-[0.65rem] text-sidebar-foreground/60">
-        文章分类
+        {c("chrome.postCategories")}
       </SidebarGroupLabel>
       <SidebarMenu>
         {sortedParents.map((p) => {
@@ -590,7 +584,7 @@ function CategoryList({
                     toggle(p.name);
                   }}
                 >
-                  <a href={p.uri || "/"}>
+                  <a href={localizedHref(p.uri || "/")}>
                     <span className="text-[0.65rem] text-sidebar-foreground/40">
                       {isOpen ? "▾" : "▸"}
                     </span>
@@ -635,18 +629,18 @@ function ArchiveList({
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel className="font-bold tracking-wider uppercase text-[0.65rem] text-sidebar-foreground/60">
-        文章归档
+        {c("chrome.postArchive")}
       </SidebarGroupLabel>
       <div className="px-2 pb-2">
         <Select
           value=""
           onValueChange={(v) => {
             const [y, mo] = v.split("-");
-            window.location.href = `/archives/post-date/${y}/${mo}`;
+            window.location.href = localizedHref(`/archives/post-date/${y}/${mo}`);
           }}
         >
           <SelectTrigger className="w-full justify-between text-[0.7rem]">
-            <SelectValue placeholder="选择月份" />
+            <SelectValue placeholder={c("chrome.selectMonth")} />
           </SelectTrigger>
           <SelectContent>
             {archives.map((a) => (
@@ -678,8 +672,10 @@ function buildArchive(posts: { date: string }[]) {
 }
 
 function formatMonth(month: string): string {
-  const [y, m] = month.split("-");
-  return `${y}年${Number(m)}月`;
+  const date = new Date(`${month}-01T12:00:00+08:00`);
+  return Number.isNaN(date.getTime())
+    ? month
+    : new Intl.DateTimeFormat(locale(), { year: "numeric", month: "long", timeZone: "Asia/Shanghai" }).format(date);
 }
 
 function TagCloud({
@@ -690,13 +686,13 @@ function TagCloud({
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel className="font-bold tracking-wider uppercase text-[0.65rem] text-sidebar-foreground/60">
-        标签云
+        {c("chrome.tagCloud")}
       </SidebarGroupLabel>
       <div className="flex flex-wrap gap-1.5 px-2 pt-1 pb-2">
         {tags.map((tag) => (
           <a
             key={tag.name}
-            href={tag.uri}
+            href={localizedHref(tag.uri)}
             className={`inline-block px-2 py-0.5 rounded-full border border-border/50 text-sidebar-foreground/70 hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-all duration-200 cursor-pointer ${
               tag.count >= 4
                 ? "text-[0.72rem] font-bold"
@@ -796,10 +792,10 @@ function ArticleToc({ pathname }: { pathname?: string }) {
     return (
       <SidebarGroup className="group-data-[collapsible=icon]:hidden">
         <SidebarGroupLabel className="font-bold tracking-wider uppercase text-[0.65rem] text-sidebar-foreground/60">
-          文章目录
+          {c("chrome.readingContents")}
         </SidebarGroupLabel>
         <p className="text-[0.7rem] text-sidebar-foreground/40 px-2 py-3 text-center">
-          暂无目录
+          {c("chrome.noContents")}
         </p>
       </SidebarGroup>
     );
@@ -808,7 +804,7 @@ function ArticleToc({ pathname }: { pathname?: string }) {
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel className="font-bold tracking-wider uppercase text-[0.65rem] text-sidebar-foreground/60">
-        文章目录
+        {c("chrome.readingContents")}
       </SidebarGroupLabel>
       <div
         data-lenis-prevent
@@ -864,7 +860,7 @@ function ArticleComments({ pathname }: { pathname?: string }) {
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
           </svg>
           <span className="group-data-[collapsible=icon]:hidden">
-            查看评论 ({commentCount})
+            {c("chrome.viewCommentsCount", { count: commentCount })}
           </span>
         </button>
       </div>
@@ -924,16 +920,16 @@ function SiteStats({
   if (!postCount && !commentCount) return null;
 
   const stats = [
-    { label: "文章", value: postCount },
-    { label: "分类", value: categoryCount },
-    { label: "标签", value: tagCount },
-    { label: "评论", value: commentCount },
+    { label: c("chrome.postCount"), value: postCount },
+    { label: c("chrome.categoryCount"), value: categoryCount },
+    { label: c("chrome.tagCount"), value: tagCount },
+    { label: c("chrome.commentCountLabel"), value: commentCount },
   ];
 
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel className="font-bold tracking-wider uppercase text-[0.65rem] text-sidebar-foreground/60">
-        网站统计
+        {c("chrome.siteStats")}
       </SidebarGroupLabel>
       <div className="grid grid-cols-2 gap-1.5 px-2 pb-2">
         {stats.map((s) => (
@@ -997,17 +993,17 @@ function HomepageSidebar({
         data-lenis-prevent
         className="custom-scrollbar overflow-y-auto"
       >
-        <RailSection title="登录" icon={<UserRound className="size-3.5" />}>
+        <RailSection title={c("chrome.login")} icon={<UserRound className="size-3.5" />}>
           <NavUser />
         </RailSection>
-        <RailSection title="日历" icon={<CalendarDays className="size-3.5" />}>
+        <RailSection title={c("chrome.calendar")} icon={<CalendarDays className="size-3.5" />}>
           <CalendarWidget />
         </RailSection>
-        <RailSection title="网站统计" icon={<BarChart3 className="size-3.5" />}>
+        <RailSection title={c("chrome.siteStats")} icon={<BarChart3 className="size-3.5" />}>
           <SiteStats sidebarData={data} />
         </RailSection>
         <RailSection
-          title="动态"
+          title={c("chrome.activity")}
           icon={<MessageSquare className="size-3.5" />}
           defaultOpen
         >
@@ -1017,15 +1013,15 @@ function HomepageSidebar({
           />
         </RailSection>
         <RailSection
-          title="文章分类"
+          title={c("chrome.postCategories")}
           icon={<FolderOpen className="size-3.5" />}
         >
           <CategoryList categories={data?.categories || []} />
         </RailSection>
-        <RailSection title="标签云" icon={<Tags className="size-3.5" />}>
+        <RailSection title={c("chrome.tagCloud")} icon={<Tags className="size-3.5" />}>
           <TagCloud tags={data?.tags || []} />
         </RailSection>
-        <RailSection title="文章归档" icon={<Archive className="size-3.5" />}>
+        <RailSection title={c("chrome.postArchive")} icon={<Archive className="size-3.5" />}>
           <ArchiveList
             posts={data?.archivePosts || []}
             months={data?.archiveMonths}
@@ -1123,7 +1119,7 @@ export default function SidebarRight({
           />
           <div
             role="dialog"
-            aria-label="右侧栏"
+            aria-label={c("chrome.rightRail")}
             className="fixed top-(--header-height) right-0 z-50 hidden h-[calc(100svh-var(--header-height))] w-(--sidebar-width) flex-col border-l border-border/40 bg-sidebar/80 backdrop-blur-[18px] backdrop-saturate-125 xl:flex 2xl:hidden"
           >
             {/* The overlay lives outside the Sidebar's MotionHighlight, so it

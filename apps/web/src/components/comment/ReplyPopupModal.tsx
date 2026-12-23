@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { t } from "@/lib/i18n/discussion";
 import { useStore } from "@nanostores/react";
 import {
   useCommentEditing,
@@ -123,7 +124,7 @@ export function ReplyPopupModal({
         }
       } catch (err) {
         console.error("Expand discussion failed:", err);
-        setExpandError("展开失败，请重试");
+        setExpandError(t("expandFailed"));
       } finally {
         setExpanding(false);
       }
@@ -200,12 +201,12 @@ export function ReplyPopupModal({
         (!rootSubtreeCount && rootDirectCount > 0)),
   );
   const expandLabel = flat
-    ? "收起，只看直接回复"
+    ? t("collapseReplies")
     : expanding
-      ? "展开中…"
+      ? t("expanding")
       : rootSubtreeCount > 0
-        ? `展开全部讨论（${rootSubtreeCount}）`
-        : "展开全部讨论";
+        ? t("expandDiscussionCount", { count: rootSubtreeCount })
+        : t("expandDiscussion");
   const toggleExpand = () => {
     if (flat) {
       collapseFlat();
@@ -283,7 +284,7 @@ export function ReplyPopupModal({
               }}
             >
               <span style={{ fontSize: "0.95rem", fontWeight: 700 }}>
-                回复
+                {t("replies")}
               </span>
               {stack.map((level, index) => (
                 <span
@@ -309,7 +310,7 @@ export function ReplyPopupModal({
                         padding: 0,
                       }}
                     >
-                      {level.parent?.author?.node?.name || "回复"}
+                      {level.parent?.author?.node?.name || t("replies")}
                     </button>
                   ) : (
                     <span
@@ -319,7 +320,7 @@ export function ReplyPopupModal({
                         color: "var(--muted-foreground)",
                       }}
                     >
-                      {level.parent?.author?.node?.name || "回复"}
+                      {level.parent?.author?.node?.name || t("replies")}
                     </span>
                   )}
                 </span>
@@ -347,7 +348,7 @@ export function ReplyPopupModal({
             <button
               type="button"
               onClick={requestClose}
-              aria-label="关闭"
+              aria-label={t("close")}
               style={{
                 width: 28,
                 height: 28,
@@ -400,7 +401,7 @@ export function ReplyPopupModal({
                       marginBottom: "0.2rem",
                     }}
                   >
-                    回复 {current.parent.author?.node?.name || "匿名"}
+                    {t("replyTo", { name: current.parent.author?.node?.name || t("anonymous") })}
                   </div>
                   <div
                     className="chat-content cherry-markdown"
@@ -461,7 +462,7 @@ export function ReplyPopupModal({
                   padding: "1rem",
                 }}
               >
-                暂无回复
+                {t("noReplies")}
               </p>
             ) : (
               scrollElement && (
@@ -477,7 +478,7 @@ export function ReplyPopupModal({
                     comments={replies}
                     scrollElement={scrollElement}
                     focusRequest={flat ? flatFocus : undefined}
-                    label={flat ? "全部讨论" : "子回复"}
+                    label={flat ? t("allDiscussion") : t("childReplies")}
                   />
                   {flat && truncated && (
                     <div style={{ padding: "0.75rem 0", textAlign: "center" }}>
@@ -496,7 +497,7 @@ export function ReplyPopupModal({
                           color: "var(--muted-foreground)",
                         }}
                       >
-                        {expanding ? "展开中…" : "继续展开"}
+                        {expanding ? t("expanding") : t("continueExpand")}
                       </button>
                     </div>
                   )}
@@ -528,7 +529,7 @@ export function ReplyPopupModal({
                           color: "var(--muted-foreground)",
                         }}
                       >
-                        {loadingMore ? "加载中…" : "加载更多回复"}
+                        {loadingMore ? t("loading") : t("loadMoreReplies")}
                       </button>
                     </div>
                   )}
@@ -566,7 +567,7 @@ export function ReplyPopupModal({
               title={ui.groupTitle}
               joinCopy={ui.groupJoinCopy}
               joinLabel={ui.groupJoinLabel}
-              closedLabel="评论已关闭"
+              closedLabel={t("commentsClosed")}
               restore={{
                 surface: "popup",
                 originSurface: state.surface,
@@ -586,10 +587,10 @@ export function ReplyPopupModal({
         onOpenChange={(open) => {
           if (!open) setPendingClose(false);
         }}
-        title="关闭弹窗？"
-        description="当前有正在编辑的回复，关闭弹窗将丢弃未保存的内容。"
-        confirmLabel="关闭并丢弃"
-        cancelLabel="取消"
+        title={t("closePopupTitle")}
+        description={t("closePopupDescription")}
+        confirmLabel={t("closeAndDiscard")}
+        cancelLabel={t("cancel")}
         onConfirm={discardAndClose}
       />
     </>

@@ -1,6 +1,8 @@
 ---
 import MainLayout from "@/layouts/MainLayout.astro";
 import TermsIndex from "@/components/TermsIndex.astro";
+import { t } from "@/lib/i18n/browse";
+import { localizedHref } from "@/lib/i18n";
 import { termsIndexQuery } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 
@@ -31,21 +33,21 @@ try {
 }
 ---
 
-<MainLayout title="标签" description="按标签浏览全部文章">
+<MainLayout title={t("browse.terms.tagsTitle")} description={t("browse.terms.tagsDescription")}>
   <TermsIndex
     kicker="Tags"
-    title="标签"
-    description={`共 ${items.length} 个标签 · 按文章数排序`}
+    title={t("browse.terms.tagsTitle")}
+    description={t("browse.terms.tagsSummary", { count: items.length })}
   >
     {
       hasError ? (
-        <p class="terms-empty">加载失败，请稍后重试。</p>
+        <p class="terms-empty">{t("browse.terms.loadFailed")}</p>
       ) : items.length === 0 ? (
-        <p class="terms-empty">暂无标签。</p>
+        <p class="terms-empty">{t("browse.terms.tagsEmpty")}</p>
       ) : (
         <div class="term-cloud">
           {items.map((item) => (
-            <a href={item.uri} class="term-chip">
+            <a href={localizedHref(item.uri)} class="term-chip">
               <span>{item.name}</span>
               <span class="term-chip-count">{item.count}</span>
             </a>

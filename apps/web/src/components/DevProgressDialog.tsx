@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Wrench } from "lucide-react";
 import CenteredModal from "./CenteredModal";
-import { t } from "@/lib/copy";
+import { t } from "@/lib/i18n";
 
 export default function DevProgressDialog({
   open,

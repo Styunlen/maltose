@@ -15,13 +15,15 @@ import {
 import type { NotificationItem } from "@/lib/notifications";
 import { notificationActionLabel } from "@/lib/notification-copy";
 import { fetchNotifications, markNotifications } from "@/api/web/notifications";
+import { getLang, localizedHref } from "@/lib/i18n";
+import { messages as t } from "@/lib/i18n/account";
 
 function timeLabel(value: string): string {
   const date = new Date(
     value.includes("T") ? value : value.replace(" ", "T") + "Z",
   );
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("zh-CN", {
+  return date.toLocaleString(getLang() === "en" ? "en-US" : "zh-CN", {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -51,7 +53,7 @@ export default function NotificationBell() {
       setUnreadCount(Number(data?.unreadCount || 0));
     } catch (err) {
       setError(
-        err instanceof Error && err.message ? err.message : "读取通知失败",
+        err instanceof Error && err.message ? err.message : t("account.readNotificationsFailed"),
       );
     } finally {
       setLoading(false);
@@ -92,7 +94,7 @@ export default function NotificationBell() {
       );
     }
     setOpen(false);
-    window.location.href = item.url || "/me/notifications";
+    window.location.href = localizedHref(item.url || "/me/notifications");
   };
 
   const markAll = async () => {
@@ -110,8 +112,8 @@ export default function NotificationBell() {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        aria-label="通知"
-        title="通知"
+        aria-label={t("account.notification")}
+        title={t("account.notification")}
         className="relative flex size-8 items-center justify-center rounded-xl text-foreground/70 transition-all duration-200 hover:bg-primary/20 hover:text-primary"
       >
         <Bell className="size-4" />
@@ -130,7 +132,7 @@ export default function NotificationBell() {
         >
           <Popover.Popup className="z-[80] w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border/70 bg-background shadow-xl outline-none">
             <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
-              <div className="text-sm font-bold">通知</div>
+              <div className="text-sm font-bold">{t("account.notification")}</div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -139,7 +141,7 @@ export default function NotificationBell() {
                   className="flex items-center gap-1 rounded-lg px-2 py-1 text-[0.7rem] font-semibold text-muted-foreground hover:bg-muted disabled:opacity-40"
                 >
                   <CheckCheck className="size-3.5" />
-                  全部已读
+                  {t("account.markAllRead")}
                 </button>
               </div>
             </div>
@@ -149,7 +151,7 @@ export default function NotificationBell() {
             >
               {loading ? (
                 <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
-                  <Loader2 className="size-4 animate-spin" /> 加载中…
+                  <Loader2 className="size-4 animate-spin" /> {t("account.loading")}
                 </div>
               ) : error ? (
                 <div className="px-4 py-8 text-center text-xs text-destructive">
@@ -158,7 +160,7 @@ export default function NotificationBell() {
               ) : items.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-xs text-muted-foreground">
                   <Inbox className="size-5" />
-                  还没有通知
+                  {t("account.noNotifications")}
                 </div>
               ) : (
                 <ul>
@@ -180,7 +182,7 @@ export default function NotificationBell() {
                         />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-semibold text-foreground">
-                            {item.actorName || "有人"}{" "}
+                            {item.actorName || t("account.someone")}{" "}
                             {notificationActionLabel(item, "inline")}
                           </span>
                           <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-muted-foreground">
@@ -197,10 +199,10 @@ export default function NotificationBell() {
               )}
             </div>
             <a
-              href="/me/notifications"
+              href={localizedHref("/me/notifications")}
               className="block border-t border-border/50 px-4 py-2.5 text-center text-xs font-bold text-primary hover:bg-primary/[0.06]"
             >
-              查看全部通知
+              {t("account.viewAllNotifications")}
             </a>
           </Popover.Popup>
         </Popover.Positioner>

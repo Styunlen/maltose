@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { messages as i18n } from "@/lib/i18n/content";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -56,7 +57,7 @@ export default function CollapseShortcode({
         <ChevronDown
           className={`size-4 shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
         />
-        {attrs.title || "展开查看"}
+        {attrs.title || i18n.t("collapseExpand")}
       </CollapsibleTrigger>
       <CollapsibleContent
         className="mt-3 border-l-2 border-primary/40 pl-4"

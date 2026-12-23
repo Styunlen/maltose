@@ -5,12 +5,15 @@ import { subscribePageScroll } from "@/lib/page-scroll-ticker";
 import { Menu, PanelRightOpen, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
+import LanguageSwitch from "@/components/LanguageSwitch";
 import NotificationBell from "@/components/NotificationBell";
 import SettingsDrawer from "@/components/SettingsDrawer";
 import DevSiteNotice from "@/components/DevSiteNotice";
 import VersionLogButton from "@/components/VersionLogButton";
 import { toggleRightRail } from "@/lib/right-rail-store";
 import type { ChangelogVersion } from "@/lib/changelog";
+import { localizedHref } from "@/lib/i18n";
+import { t as chromeT, translatedNavLabel } from "@/lib/i18n/chrome";
 
 interface SiteHeaderProps {
   menu?: {
@@ -176,7 +179,7 @@ export default function SiteHeader({
           className={`flex h-(--header-height) w-full items-center gap-2 px-4 transition-[height] duration-200 motion-reduce:transition-none${isBanner ? " md:h-20" : ""}`}
         >
           <a
-            href="/"
+            href={localizedHref("/")}
             data-decoration-cap="desktop-title"
             className="font-extrabold text-lg tracking-tight text-primary shrink-0 px-1"
           >
@@ -194,10 +197,10 @@ export default function SiteHeader({
               .map((item) => (
                 <a
                   key={item.label}
-                  href={item.uri || "/"}
+                  href={localizedHref(item.uri || "/")}
                   className="px-3 py-1.5 rounded-xl text-sm font-semibold text-foreground/70 hover:text-primary hover:bg-primary/10 transition-all duration-200"
                 >
-                  {item.label}
+                  {translatedNavLabel(item.uri || "/", item.label)}
                 </a>
               ))}
           </nav>
@@ -210,6 +213,7 @@ export default function SiteHeader({
               />
             )}
             <ThemeToggle />
+            <LanguageSwitch />
             <NotificationBell />
             {/* Right-rail toggle for 1280–1536px where the fixed right rail is
                 hidden but can be opened as an overlay (ADR-0043). */}
@@ -219,8 +223,8 @@ export default function SiteHeader({
               size="icon"
               className="size-8 hidden xl:inline-flex 2xl:hidden rounded-xl hover:bg-primary/20 hover:text-primary transition-all duration-200"
               onClick={toggleRightRail}
-              aria-label="展开右侧栏"
-              title="右侧栏"
+              aria-label={chromeT("chrome.openRightRail")}
+              title={chromeT("chrome.rightRail")}
             >
               <PanelRightOpen data-icon="inline-start" />
             </Button>
@@ -230,7 +234,7 @@ export default function SiteHeader({
               size="icon"
               className="size-8 rounded-xl hover:bg-primary/20 hover:text-primary transition-all duration-200"
             >
-              <a href="/search" aria-label="搜索" title="搜索">
+              <a href={localizedHref("/search")} aria-label={chromeT("chrome.openSearch")} title={chromeT("chrome.openSearch")}>
                 <Search data-icon="inline-start" />
               </a>
             </Button>
@@ -264,11 +268,11 @@ export default function SiteHeader({
                 .map((item) => (
                   <a
                     key={item.label}
-                    href={item.uri || "/"}
+                    href={localizedHref(item.uri || "/")}
                     className="px-4 py-2.5 rounded-xl text-sm font-semibold text-foreground/70 hover:text-primary hover:bg-primary/10 transition-all duration-200"
                     onClick={() => setMobileOpen(false)}
                   >
-                    {item.label}
+                    {translatedNavLabel(item.uri || "/", item.label)}
                   </a>
                 ))}
             </nav>

@@ -55,6 +55,7 @@ import { CommentTooltipProvider } from "@/components/comment/CommentTooltipProvi
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { scrollToElement } from "@/lib/scroll";
+import { t } from "@/lib/i18n/discussion";
 import {
   clearCommentAuthReturn,
   peekCommentAuthReturn,
@@ -101,7 +102,7 @@ export default function ParagraphComments({
   currentUserId,
   user,
   commentStatus = "open",
-  groupTitle = "群聊",
+  groupTitle = t("groupChat"),
   groupJoinCopy,
   groupJoinLabel,
   commentReplyCounts,
@@ -223,7 +224,7 @@ export default function ParagraphComments({
       if (target.parentId != null) {
         setPanelInitialReply({
           id: target.parentId,
-          name: target.replyTargetName || "回复",
+          name: target.replyTargetName || t("replies"),
         });
       }
       window.setTimeout(() => {
@@ -901,10 +902,10 @@ export default function ParagraphComments({
           onOpenChange={(o) => {
             if (!o) setPendingEdit(null);
           }}
-          title="丢弃未保存的编辑？"
-          description="当前有一条评论正在编辑中。切换编辑目标将丢弃其未保存的内容。"
-          confirmLabel="丢弃并切换"
-          cancelLabel="取消"
+          title={t("discardEditTitle")}
+          description={t("discardEditDescription")}
+          confirmLabel={t("discardAndSwitch")}
+          cancelLabel={t("cancel")}
           onConfirm={() => {
             if (!pendingEdit) return;
             const { id, scope } = pendingEdit;
@@ -919,10 +920,10 @@ export default function ParagraphComments({
           onOpenChange={(o) => {
             if (!o) setConfirmClose(false);
           }}
-          title="关闭段落评论？"
-          description="当前有正在编辑的评论，关闭将丢弃未保存的内容。"
-          confirmLabel="关闭并丢弃"
-          cancelLabel="取消"
+          title={t("closeParagraphTitle")}
+          description={t("closeParagraphDescription")}
+          confirmLabel={t("closeAndDiscard")}
+          cancelLabel={t("cancel")}
           onConfirm={() => {
             setConfirmClose(false);
             cancelCommentEdit();
@@ -936,10 +937,10 @@ export default function ParagraphComments({
           onOpenChange={(o) => {
             if (!o) setDeleteTarget(null);
           }}
-          title="删除评论"
-          description="确定要删除此评论吗？删除后不可恢复。"
-          confirmLabel="删除"
-          cancelLabel="取消"
+          title={t("deleteComment")}
+          description={t("deleteCommentDescription")}
+          confirmLabel={t("delete")}
+          cancelLabel={t("cancel")}
           onConfirm={async () => {
             if (!deleteTarget) return;
             try {
@@ -1173,7 +1174,7 @@ function ParagraphCommentPanel({
         data-block-comment-panel
       >
         <div className="paragraph-comment-panel__head">
-          <span className="paragraph-comment-panel__title">这段的评论</span>
+          <span className="paragraph-comment-panel__title">{t("paragraphCommentsTitle")}</span>
           <span className="paragraph-comment-panel__count">
             {totalCount}
           </span>
@@ -1181,7 +1182,7 @@ function ParagraphCommentPanel({
             type="button"
             className="paragraph-comment-panel__close"
             onClick={onClose}
-            aria-label="关闭"
+            aria-label={t("close")}
           >
             <svg
               viewBox="0 0 24 24"
@@ -1199,7 +1200,7 @@ function ParagraphCommentPanel({
         </div>
         {comments.length === 0 ? (
           <p className="paragraph-comment-panel__empty">
-            还没有评论，来说两句？
+            {t("paragraphCommentsEmpty")}
           </p>
         ) : (
           <div
@@ -1213,7 +1214,7 @@ function ParagraphCommentPanel({
                 comments={comments}
                 scrollElement={scrollElement}
                 initialScroll="bottom"
-                label="这段的评论"
+                label={t("paragraphCommentsTitle")}
               />
             )}
           </div>
@@ -1236,7 +1237,7 @@ function ParagraphCommentPanel({
             title={groupTitle}
             joinCopy={groupJoinCopy}
             joinLabel={groupJoinLabel}
-            closedLabel="这段的评论已关闭"
+            closedLabel={t("paragraphCommentsClosed")}
             restore={{
               surface: "panel",
               blockId,

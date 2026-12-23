@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { EmojiClickData, EmojiRenderProps } from "emoji-picker-react";
 import { Star, ZoomIn } from "lucide-react";
-import { t, type CopyKey } from "@/lib/copy";
+import { t } from "@/lib/i18n/discussion";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { BrowserClientError } from "@/api/web/client";
@@ -105,10 +105,10 @@ function EmojiCellWithFavorite({
           role="button"
           tabIndex={-1}
           aria-label={
-            favorite ? t("reactions.favoriteRemove") : t("reactions.favoriteAdd")
+            favorite ? t("reactionFavoriteRemove") : t("reactionFavoriteAdd")
           }
           title={
-            favorite ? t("reactions.favoriteRemove") : t("reactions.favoriteAdd")
+            favorite ? t("reactionFavoriteRemove") : t("reactionFavoriteAdd")
           }
           className={cn("reaction-emoji-star", favorite && "is-favorite")}
         >
@@ -179,8 +179,8 @@ function ReactionPickCell({
         <button
           type="button"
           className="reaction-pick-preview"
-          title={t("reactions.viewOriginal")}
-          aria-label={t("reactions.viewOriginal")}
+          title={t("reactionViewOriginal")}
+          aria-label={t("reactionViewOriginal")}
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -194,10 +194,10 @@ function ReactionPickCell({
         type="button"
         className={cn("reaction-pick-star", favorite && "is-favorite")}
         aria-label={
-          favorite ? t("reactions.favoriteRemove") : t("reactions.favoriteAdd")
+          favorite ? t("reactionFavoriteRemove") : t("reactionFavoriteAdd")
         }
         title={
-          favorite ? t("reactions.favoriteRemove") : t("reactions.favoriteAdd")
+          favorite ? t("reactionFavoriteRemove") : t("reactionFavoriteAdd")
         }
         onClick={(event) => {
           event.preventDefault();
@@ -325,7 +325,7 @@ export default function EmojiPicker({
           // expected 401s silent); only local validation errors toast here.
           if (err instanceof BrowserClientError) return;
           toast.error(
-            err instanceof Error ? err.message : t("reactions.toggleFailed"),
+            err instanceof Error ? err.message : t("reactionToggleFailed"),
           );
         });
     },
@@ -382,7 +382,7 @@ export default function EmojiPicker({
     onPick(key);
   };
 
-  const renderKeyGrid = (keys: string[], emptyKey: CopyKey) => {
+  const renderKeyGrid = (keys: string[], emptyKey: "reactionCustomEmpty" | "reactionRecentEmpty" | "reactionFavoritesEmpty") => {
     const visible = keys.filter((key) => {
       if (!key.startsWith("custom:")) return true;
       return Boolean(resolveReactionVisual(key, null, catalog).url);
@@ -439,7 +439,7 @@ export default function EmojiPicker({
     if (catalogLoading) {
       return (
         <div className="reaction-picker-pack-pane">
-          <div className="reaction-picker-empty">{t("common.loading")}</div>
+          <div className="reaction-picker-empty">{t("loading")}</div>
         </div>
       );
     }
@@ -447,13 +447,13 @@ export default function EmojiPicker({
       return (
         <div className="reaction-picker-pack-pane">
           <div className="reaction-picker-empty">
-            {t("reactions.loadFailed")}{" "}
+            {t("reactionLoadFailed")}{" "}
             <button
               type="button"
               className="reaction-picker-retry"
               onClick={() => setReloadKey((value) => value + 1)}
             >
-              {t("common.retry")}
+              {t("retry")}
             </button>
           </div>
         </div>
@@ -463,7 +463,7 @@ export default function EmojiPicker({
       return (
         <div className="reaction-picker-pack-pane">
           <div className="reaction-picker-empty">
-            {t("reactions.customEmpty")}
+            {t("reactionCustomEmpty")}
           </div>
         </div>
       );
@@ -473,7 +473,7 @@ export default function EmojiPicker({
         <div
           className="reaction-picker-packs"
           role="tablist"
-          aria-label={t("reactions.packSelectorLabel")}
+            aria-label={t("reactionPackSelectorLabel")}
         >
           {visiblePacks.map((pack) => {
             const active = pack.id === activePack.id;
@@ -483,9 +483,7 @@ export default function EmojiPicker({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                title={t("reactions.packEmojiCount", {
-                  count: pack.emojis.length,
-                })}
+                title={t(pack.emojis.length === 1 ? "reactionPackOne" : "reactionPackMany", { count: pack.emojis.length })}
                 className={cn(
                   "reaction-picker-tab",
                   "reaction-picker-pack",
@@ -501,11 +499,11 @@ export default function EmojiPicker({
         <div className="reaction-picker-grid-pane" data-lenis-prevent>
           {renderKeyGrid(
             activePack.emojis.map((emoji) => emoji.key),
-            "reactions.customEmpty",
+            "reactionCustomEmpty",
           )}
         </div>
         <div className="reaction-picker-note reaction-picker-touch-hint">
-          {t("reactions.longPressHint")}
+          {t("reactionLongPressHint")}
         </div>
       </div>
     );
@@ -514,13 +512,13 @@ export default function EmojiPicker({
   return (
     <>
       <div className="reaction-picker">
-      <div className="reaction-picker-tabs" role="tablist" aria-label={t("reactions.pickerTitle")}>
+      <div className="reaction-picker-tabs" role="tablist" aria-label={t("reactionPickerTitle")}>
         {(
           [
-            ["builtin", "reactions.builtin"],
-            ["custom", "reactions.custom"],
-            ["recent", "reactions.recent"],
-            ["favorites", "reactions.favorites"],
+            ["builtin", "reactionBuiltin"],
+            ["custom", "reactionCustom"],
+            ["recent", "reactionRecent"],
+            ["favorites", "reactionFavorites"],
           ] as const
         ).map(([id, copyKey]) => (
           <button
@@ -548,7 +546,7 @@ export default function EmojiPicker({
             <React.Suspense
               fallback={
                 <div className="flex h-80 items-center justify-center text-xs text-muted-foreground">
-                  {t("common.loading")}
+                   {t("loading")}
                 </div>
               }
             >
@@ -559,7 +557,7 @@ export default function EmojiPicker({
                 height={320}
                 lazyLoadEmojis
                 previewConfig={{ showPreview: false }}
-                searchPlaceholder={t("reactions.pickerSearch")}
+                searchPlaceholder={t("reactionSearch")}
                 components={{ Emoji: EmojiCellWithFavorite }}
               />
             </React.Suspense>
@@ -572,8 +570,8 @@ export default function EmojiPicker({
       {(tab === "recent" || tab === "favorites") && (
         <div className="reaction-picker-grid-pane" data-lenis-prevent>
           {tab === "recent"
-            ? renderKeyGrid(recent, "reactions.recentEmpty")
-            : renderKeyGrid(favorites, "reactions.favoritesEmpty")}
+             ? renderKeyGrid(recent, "reactionRecentEmpty")
+             : renderKeyGrid(favorites, "reactionFavoritesEmpty")}
         </div>
       )}
       </div>

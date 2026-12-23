@@ -154,3 +154,11 @@ exclude drafts and uninstall/cleanup removes them.
   preview draft save/read/delete and atomic admin option validation.
 - Real Customizer UI / WP-CLI option + DataRegistry E2E still require syncing
   the theme to production/staging and are tracked as release approval steps.
+- Stage 3 (header nav menu preview) was verified in the real production
+  Customizer on 2026-12-23 by temporarily uploading the current `develop` Web
+  build to the production Web directory (because the customizer preview iframe
+  targets the production Web, which was still `v1.5.0` and lacked the
+  `navMenu` override); after verifying title/order/hide updates, the production
+  Web was restored from backup to `v1.5.0` (`eab1dca`) and verified healthy.
+  Production preview will use the stage 3 override automatically after the
+  unified release deploys the new Web build.

@@ -12,7 +12,7 @@
 | 阶段 0：两个线上 bug 修复 | done | 已在生产 WordPress 同步并验证；媒体库后续修复已同步生产主题、待仓库提交 |
 | 阶段 1：开发站点提示与版本日志 | done | 已合并 `develop`（`908c4fc`）并部署 `dev.styunlen.cn`，Playwright 验收通过 |
 | 阶段 2：i18n 一期（中文默认 + 英文） | done（本地/dev 验收通过，待统一发版） | 用户于 2026-12-23 确认验收通过（「验证通过」）。提交 `c1a214e` 合并 `develop@40b8795` 并推送，Deploy Staging `51257765711` 成功；共享 WordPress 已备份并同步。生产 Web 仍为 `v1.5.0`，最终统一发版及 EdgeOne 实测另审。详见 §3。 |
-| 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | in progress（dev 已部署并同步共享 WP，待验收） | 提交 `49c2bd5` 合并 `develop@64486b4` 并推送，Deploy Staging `51271778610` 成功；共享 WordPress 阶段 3 主题文件已备份同步并通过 PHP 8.6 lint。待你本人验收 Customizer 菜单预览。详见 §4。 |
+| 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | done（dev/用户验收通过，待统一发版） | 用户于 2026-12-23 确认「验收完毕, 没有问题」。提交 `49c2bd5` 合并 `develop@64486b4` 并推送，共享 WordPress 主题文件已备份同步；真实 Customizer 预览经临时上传 develop Web 验证（标题/排序/隐藏即时更新），随后已恢复生产 Web `v1.5.0`（`eab1dca`）。详见 §4。 |
 | 阶段 4：说说独立标签、归档页与搜索 | pending | 未开始 |
 | 阶段 5：SSE 稳定性修复 | pending（部分必要项已提前完成） | 为全站匿名装饰频道提前完成 10s 心跳、断线/中断清理、公开频道校验与单测；nginx 真机与生产长连接复验仍待阶段 5 |
 | 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
@@ -184,7 +184,8 @@
 - **本地验证**：`apps/web/src/lib/customization.test.ts` 覆盖 `navMenu` 正常/隐藏/旧草稿缺失/非法节点；新增 `apps/web/src/lib/customizer-controls.test.ts` 以 JSDOM 模拟 `wp.customize` 覆盖隐藏、排序、无关菜单不刷新、新建菜单分配 primary、指定菜单与删除。`bun --bun run test` 通过（Web 60 文件/319 项、core 11/63、blocks 3/12，日志 `.omo/tmp/stage3-tests.log`）；`bun --bun run build` 退出 0（`.omo/tmp/stage3-build.log`）；`bun run check:php`（47 文件）、`node --check`、`git diff --check` 通过；Web `tsc` 仅既有 41 条、无新增，`apps/admin` tsc 退出 0。本地 Astro 构建 + 桩端点验证预览 URL 覆盖 `primaryMenu`（`Preview Home/Docs`）、`null` 隐藏、旧草稿保留已发布菜单，且均带 `private, no-store` 与 `noindex`（`.omo/tmp/stage3-preview.log`）。真实 WordPress Customizer 与发布后 GraphQL/REST 一致性需获批同步共享 WP 后验收（本机无 PHP CLI）。
 - **done（dev Web 部署）**：按「部署到 develop」将 `feature/customizer-nav-menu-preview`（`49c2bd5`）非快进合并 `develop@64486b4` 并推送；Deploy Staging run `51271778610` 的 Test & Build 与 Deploy to Staging 均成功（`.omo/tmp/stage3-deploy-run.log`）；`dev.styunlen.cn/api/health` 指向 `64486b4`，dev 首页 200 且中英文页面正常。部署记录提交 `6082f10`，Deploy Staging `51272126874` 成功，dev 健康接口指向 `6082f10`。
 - **done（共享 WordPress 同步）**：按「批准」同步前只读核对 5 个文件（`functions.php`、`class-site-config.php`、`class-customization.php`、`includes/i18n/en.php`、`assets/customizer/customizer-controls.js`）与 `aeec97a` 基线 MD5 完全一致，无漂移；备份 `/root/maltose-customizer-backup-20261223-162834/` 后同步上述 5 个文件，远端 MD5 与本地一致、owner `www:www` 644；生产 PHP 8.6.0 lint 全部通过；`styunlen.cn` 首页与 `/wp-json/` 返回 200；带版本参数的 Customizer 脚本 MD5 与本地一致（`1a09b7d1…`，无参数 URL 仍被 CDN 旧缓存命中，Customizer 通过 `filemtime` 版本参数取新文件）。无选项、菜单数据、表或迁移变更；未执行迁移。
-- **pending（验收与统一发版）**：真实 WordPress Customizer 的顶部导航选择、菜单项新增/改名/改 URL/排序、新建菜单分配 `primary`、隐藏与发布后一致性由你本人验收；生产 Web 仍为 `v1.5.0`，最终统一发版与 EdgeOne 另审。
+- **调试与真机验收（2026-12-23）**：用户反馈「改菜单项名称和排序不会动态刷新」。在已登录的真实 WordPress Customizer 中复现：`nav_menu_item` 变更已正确触发草稿 POST（`nav_menu_snapshot` 含新标题/新顺序），iframe 也带上新 token 重载；根因是生产 Web 仍为 `v1.5.0`（`eab1dca`），其 `MainLayout` 不含阶段 3 的 `navMenu` 预览覆盖，而 Customizer 默认预览固定加载生产 `https://styunlen.cn/`。按用户批准的修订方案，将当前 `develop@c83f700` Web 构建临时上传生产替换 `apps/web/dist` 并 `pm2 reload maltose-production` 后，已登录浏览器实测：改名、排序、隐藏/恢复导航均即时反映在预览 iframe，无页面错误；未发布任何菜单或选项，测试 transient 已清理。用户确认「验收完毕, 没有问题」。随后从备份 `/root/maltose-tempweb-backup-20261223-190717/dist.tar.gz` 原样恢复生产 Web 并 reload，`/api/health` 回到 `eab1dca`、生产首页 200、页面无临时中英文切换按钮或开发提示；临时上传目录已清理，备份保留。未修改阶段 3 源码；生产统一发版后默认 Customizer 预览即可直接命中阶段 3 Web。
+- **待统一发版**：阶段 3 状态 done（验收通过）；最终统一发版、生产 Web 更新及 EdgeOne 另审。
 
 ---
 

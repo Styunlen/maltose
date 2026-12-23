@@ -1,4 +1,4 @@
-> 状态：`release/1.5.0` 候选已准备，等待生产上线批准；开发站修复验证见文末。
+> 状态：首屏配色已通过 dev 验收，用户批准提交剩余修复并推送 `release/1.5.0`。生产发布另审。
 
 # 节日限定装饰：冰雪首发与独立交付
 
@@ -127,6 +127,13 @@
 - **done（本地）**：修复 `apps/web/src/layouts/SidebarRight.tsx` 最新文章标题误用 `text-primary-foreground`：移除标题显式颜色，父菜单项使用 `text-sidebar-foreground` 与既有 `hover:text-primary`，使普通浅/深色和冰雪晴雪/雪夜都跟随侧栏前景色。仅改这一处配色，不改日期、评论、主按钮/选中 Tab/头像/日历及全局配色变量。
 - **本地验证**：Playwright（1600×1000，本地构建 + mock WP）4 态标题计算色与侧栏前景色一致：普通浅色 `#000000`/白底（21.0:1）、普通深色 `#d6d8d8`/`#232424`（10.87:1）、冰雪晴雪 `#0f2c3c`/白底（14.52:1）、冰雪雪夜 `#d7eaf5`/`#101e2b`（13.66:1）；悬停标题变为冰雪主色 `#1d78a3`，切换最新评论/最新文章正常。`bun --bun --filter @maltose/web test`（50 文件/255 测试）、`bun run build`、`bunx react-doctor --scope changed --base develop`、`git diff --check` 均 exit 0；日志 `.omo/tmp/sidebar-fix-*.log`。
 - **pending**：合并 `develop` 部署 dev 复核；随后从 `40e07a2` 准备独立 `release/1.5.0` 候选，待用户批准后合并 `main` 上线生产。
+
+### 1.5.0 首屏配色修订（2026-12-23）
+
+- **done（dev 验收）**：修复 `71ce275` 合入 `develop@b8ad5d2`，Deploy Staging `51172775218` 成功。桌面浅色和手机深色在正常刷新与延迟状态响应时均未闪回个人色。下文「仅本地」指候选验证阶段；本次追加授权只覆盖候选提交及分支推送，不含 PR、合并、打标签或上线。
+
+- **done**：在 `840236c` 上只移入 `fix/decoration-first-paint` 的 Web 首屏脚本、状态复用与回归测试。已复现旧候选刷新个人色闪烁。首屏按环境和展示段恢复有效配色，保留关闭/仅静态；最多 5 分钟且不跨已知边界。首访不阻塞，实时校准，预览隔离。无 WordPress、配置、数据或接口改动。
+- **done（本地验证）**：`bun --bun run test`（260 Web、63 core、12 blocks）、`bun run build`、`git diff --check` 均 exit 0，见 `.omo/tmp/paint-candidate-*.log`。重启本地候选后 `/api/health` 200。`.omo/tmp/first-paint-release-check.js` 先在旧版检出闪色，修复后 1440×900、390×844 延迟响应刷新各采样 84 帧，无个人色。每端 4 次加载各 4 次状态请求、4 次 SSE；关闭和仅静态逐帧正常。`.omo/tmp/paint-release-edge.js` 验证深色、减弱动效、换段、接口失败后过期、存储异常、预览隔离及文章往返。仅本地，不提交、推送或上线；回退只撤本次初始化及接管。
 
 ### 生产发布候选（2026-12-23）
 

@@ -193,6 +193,12 @@ export function setVisitorDecorationChoice(choice: VisitorDecorationChoice): Dec
 export function setDecorationReducedMotion(reduced: boolean): DecorationState {
   const current = decorationStore.get();
   if (current.reducedMotion === reduced) return current;
+  // No snapshot yet: the document head still owns the provisional palette.
+  if (!current.hydrated) {
+    const next = { ...current, reducedMotion: reduced };
+    decorationStore.set(next);
+    return next;
+  }
   return applyState(current.snapshot, { reducedMotion: reduced });
 }
 

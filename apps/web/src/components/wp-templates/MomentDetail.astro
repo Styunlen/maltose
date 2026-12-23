@@ -18,6 +18,12 @@ import {
 import { renderCommentMd } from "@lib/markdown";
 import { collectCommentReactionIds } from "@/lib/comment-reaction-ids";
 import { momentDisplayTitle } from "@/lib/moments";
+import {
+  linkMomentTagsInBlocks,
+  momentTagsNotInContent,
+  momentTagHref,
+  type MomentTagTerm,
+} from "@/lib/moment-tags";
 import { collectArticleMediaIds } from "@/lib/article-media-originals";
 import CommentSection from "../CommentSection";
 import ReactionBar from "../ReactionBar";
@@ -147,6 +153,21 @@ if (!rawBlocks) {
 }
 
 const rootBlocks = buildBlockTree(normalizeEditorBlocks(rawBlocks || []));
+const momentTagTerms: MomentTagTerm[] = Array.isArray(node.momentTags?.nodes)
+  ? node.momentTags.nodes
+      .filter((tag: any) => tag && tag.name && tag.slug)
+      .map((tag: any) => ({
+        databaseId: Number(tag.databaseId) || 0,
+        name: String(tag.name),
+        slug: String(tag.slug),
+        uri: String(tag.uri ?? ""),
+      }))
+  : [];
+const taggedBlocks = linkMomentTagsInBlocks(rootBlocks || [], momentTagTerms);
+const extraMomentTags = momentTagsNotInContent(
+  String(node.content ?? ""),
+  momentTagTerms,
+);
 const shortcodesHtml = documentSlots?.shortcodesHtml ?? {};
 const blockClientIds = [
   ...collectClientIds(rootBlocks),
@@ -198,12 +219,19 @@ const modifiedLabel =
   <div class="moment-content">
     <WordPressBlocks
       client:load
-      blocks={rootBlocks || []}
+      blocks={taggedBlocks || []}
       commentsByBlock={commentsByBlock}
       shortcodesHtml={shortcodesHtml}
       enableBlockComments={true}
     />
   </div>
+  {extraMomentTags.length > 0 && (
+    <div class="moment-tags" aria-label={content.t("momentTagLabel")}>
+      {extraMomentTags.map((tag) => (
+        <a class="moment-tag-link" href={momentTagHref(tag.slug)}>#{tag.name}</a>
+      ))}
+    </div>
+  )}
 
   <ParagraphComments
     client:load
@@ -308,5 +336,24 @@ const modifiedLabel =
   }
   .moment-content :global(.wp-blocks-container) {
     margin: 0;
+  }
+  .moment-content :global(.moment-tag-link),
+  .moment-tags :global(.moment-tag-link) {
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .moment-content :global(.moment-tag-link:hover),
+  .moment-tags :global(.moment-tag-link:hover) {
+    text-decoration: underline;
+  }
+  .moment-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.6rem;
+    margin-top: 0.75rem;
+    font-size: 0.9rem;
+    font-weight: 600;
   }
 </style>

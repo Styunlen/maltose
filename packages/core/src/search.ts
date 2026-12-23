@@ -1,4 +1,4 @@
-export const SEARCH_TYPES = ["post", "page", "comment", "tag", "category"] as const;
+export const SEARCH_TYPES = ["post", "page", "moment", "comment", "tag", "category"] as const;
 
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
@@ -35,6 +35,7 @@ type UnknownRecord = Record<string, unknown>;
 export const SEARCH_TYPE_LABELS: Record<SearchType, string> = {
   post: "文章",
   page: "页面",
+  moment: "说说",
   comment: "评论",
   tag: "标签",
   category: "分类",
@@ -160,6 +161,7 @@ export function normalizeSiteSearchData(data: unknown, query: string): SearchRes
   return [
     ...connectionNodes(root.posts).map((node) => normalizePostLike(node, "post", query)),
     ...connectionNodes(root.pages).map((node) => normalizePostLike(node, "page", query)),
+    ...connectionNodes(root.moments).map((node) => normalizeMoment(node, query)),
     ...connectionNodes(root.comments).map((node) => normalizeComment(node, query)),
     ...connectionNodes(root.tags).map((node) => normalizeTerm(node, "tag", query)),
     ...connectionNodes(root.categories).map((node) => normalizeTerm(node, "category", query)),
@@ -189,6 +191,28 @@ function normalizePostLike(node: UnknownRecord, type: "post" | "page", query: st
     url,
     snippet: makeSnippet(content || excerpt, query),
     date: stringField(node.date) || undefined,
+    count: numberField(node.commentCount),
+  };
+}
+
+const MOMENT_AUTO_TITLE_PREFIX = "说说 · ";
+
+function normalizeMoment(node: UnknownRecord, query: string): SearchResultItem | null {
+  const url = stringField(node.uri);
+  const id = numberOrStringField(node.databaseId);
+  if (!url || !id) return null;
+  const date = stringField(node.date);
+  const rawTitle = stringField(node.title).trim();
+  const title = rawTitle && !rawTitle.startsWith(MOMENT_AUTO_TITLE_PREFIX)
+    ? rawTitle
+    : date || "说说";
+  return {
+    id: `moment:${id}`,
+    type: "moment",
+    title,
+    url,
+    snippet: makeSnippet(stringField(node.content) || stringField(node.excerpt), query),
+    date: date || undefined,
     count: numberField(node.commentCount),
   };
 }

@@ -69,6 +69,7 @@ const suggestedQueries = [
 const typeLabelKeys = {
   post: "browse.search.type.post",
   page: "browse.search.type.page",
+  moment: "browse.search.type.moment",
   comment: "browse.search.type.comment",
   tag: "browse.search.type.tag",
   category: "browse.search.type.category",
@@ -84,7 +85,7 @@ function shortDate(value?: string): string | undefined {
   return match ? `${match[1]}-${match[2]}-${match[3]}` : undefined;
 }
 
-/** 结果行右列的计数：文章/页面是评论数，标签/分类是文章数。 */
+/** 结果行右列的计数：文章/页面/说说 是评论数，标签/分类是文章数。 */
 function metaCount(item: SearchResultItem): string | undefined {
   if (item.type === "tag" || item.type === "category") {
     return item.count === undefined

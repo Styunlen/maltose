@@ -78,6 +78,14 @@ class MaltoseMigrations {
             'description' => '为 maltose_reaction_packs 表新增可空的 picker_size_px 列（16–200 px 固定表情显示大小），幂等，不改动既有数据。',
             'callback'    => static fn() => MaltoseReactionPacks::install(),
         ]);
+
+        self::register([
+            'id'          => 'moment-tags',
+            'version'     => 1,
+            'label'       => __('说说标签迁移', 'maltose'),
+            'description' => __('扫描现有说说正文底部话题标签并写入 moment_tag 词条，写入同步快照，不改写正文、不调用全局缓存 flush。', 'maltose'),
+            'callback'    => static fn() => MaltoseMomentTags::migrateExisting(),
+        ]);
     }
 
     public static function register(array $def): void {

@@ -28,6 +28,8 @@ describe("browse translations", () => {
     expect(t("browse.archive.summary", { count: 4 }, "en")).toBe(
       "4 posts · browse by year and month",
     );
+    expect(t("browse.search.type.moment")).toBe("说说");
+    expect(t("browse.search.type.moment", undefined, "en")).toBe("Moments");
   });
 
   it("keeps English search canonical URLs explicit and stable", () => {

@@ -1,0 +1,136 @@
+---
+export const prerender = false;
+import MainLayout from "@/layouts/MainLayout.astro";
+import { getMomentTags } from "@/lib/moments";
+import { messages as content } from "@/lib/i18n/content";
+import { localizedHref } from "@/lib/i18n";
+import { momentTagHref } from "@/lib/moment-tags";
+import { logger } from "@/lib/logger";
+import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";
+
+let tags: Awaited<ReturnType<typeof getMomentTags>> = [];
+let hasError = false;
+try {
+  tags = await getMomentTags();
+} catch (err) {
+  logger.warn({ err, module: "MomentTagsIndexPage" }, "Failed to load moment tags");
+  hasError = true;
+}
+
+if (hasError) {
+  Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
+} else {
+  applyHtmlCacheHeaders(Astro, await getHtmlCachePolicy());
+}
+---
+
+<MainLayout
+  title={content.t("momentTagsIndexTitle")}
+  description={content.t("momentTagsIndexSubtitle")}
+>
+  <div class="moment-tags-page">
+    <header class="moment-tags-head">
+      <div class="moment-tags-kicker">{content.t("momentKind")}</div>
+      <h1 class="moment-tags-title font-display">{content.t("momentTagsIndexTitle")}</h1>
+      <p class="moment-tags-sub">{content.t("momentTagsIndexSubtitle")}</p>
+      <div class="moment-tags-nav">
+        <a class="moment-tags-nav__link" href={localizedHref("/moments")}>{content.t("momentBack")}</a>
+      </div>
+    </header>
+
+    {hasError ? (
+      <p class="moment-tags-empty">{content.t("momentsLoadFailed")}</p>
+    ) : tags.length === 0 ? (
+      <p class="moment-tags-empty">{content.t("momentsTagsEmpty")}</p>
+    ) : (
+      <div class="moment-tags-list">
+        {tags.map((tag) => (
+          <a class="moment-tags-item" href={momentTagHref(tag.slug)}>
+            <span class="moment-tags-item__name">#{tag.name}</span>
+            <span class="moment-tags-item__count">
+              {content.t((tag.count ?? 0) === 1 ? "momentTagCountOne" : "momentTagCount", { count: tag.count ?? 0 })}
+            </span>
+          </a>
+        ))}
+      </div>
+    )}
+  </div>
+</MainLayout>
+
+<style>
+  .moment-tags-page {
+    max-width: 800px;
+    width: 100%;
+    min-width: 0;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+  }
+  .moment-tags-head {
+    margin-bottom: 1.5rem;
+    text-align: center;
+  }
+  .moment-tags-kicker {
+    color: var(--primary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .moment-tags-title {
+    margin: 0.35rem 0 0;
+    font-size: clamp(1.75rem, 4vw, 2.25rem);
+    font-weight: 800;
+  }
+  .moment-tags-sub {
+    margin: 0.45rem 0 0;
+    color: var(--muted-foreground);
+    font-size: 0.85rem;
+  }
+  .moment-tags-nav {
+    display: flex;
+    justify-content: center;
+    margin-top: 0.9rem;
+  }
+  .moment-tags-nav__link {
+    color: var(--muted-foreground);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .moment-tags-nav__link:hover {
+    color: var(--primary);
+  }
+  .moment-tags-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .moment-tags-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--foreground);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .moment-tags-item:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .moment-tags-item__count {
+    color: var(--muted-foreground);
+    font-size: 0.72rem;
+    font-weight: 500;
+  }
+  .moment-tags-empty {
+    padding: 3rem 1rem;
+    text-align: center;
+    color: var(--muted-foreground);
+    font-size: 0.9rem;
+  }
+</style>

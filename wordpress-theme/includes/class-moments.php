@@ -18,9 +18,43 @@ class MaltoseMoments {
 
     public static function init(): void {
         self::registerPostType();
+        self::registerTaxonomy();
         self::registerHooks();
         self::registerRewriteRules();
         self::maybeFlushRewrites();
+    }
+
+    /** Dedicated non-hierarchical tags for moments; never post_tag. */
+    private static function registerTaxonomy(): void {
+        register_taxonomy('moment_tag', self::POST_TYPE, [
+            'labels'              => [
+                'name'                       => __('说说标签', 'maltose'),
+                'singular_name'              => __('说说标签', 'maltose'),
+                'search_items'               => __('搜索说说标签', 'maltose'),
+                'all_items'                  => __('全部说说标签', 'maltose'),
+                'edit_item'                  => __('编辑说说标签', 'maltose'),
+                'update_item'                => __('更新说说标签', 'maltose'),
+                'add_new_item'               => __('添加说说标签', 'maltose'),
+                'new_item_name'              => __('新说说标签名称', 'maltose'),
+                'menu_name'                  => __('说说标签', 'maltose'),
+                'not_found'                  => __('未找到说说标签', 'maltose'),
+                'no_terms'                   => __('没有说说标签', 'maltose'),
+                'items_list_navigation'      => __('说说标签列表导航', 'maltose'),
+                'items_list'                 => __('说说标签列表', 'maltose'),
+            ],
+            'public'              => true,
+            'publicly_queryable'  => false,
+            'hierarchical'        => false,
+            'show_ui'             => true,
+            'show_admin_column'   => true,
+            'show_in_nav_menus'   => false,
+            'show_in_rest'        => true,
+            'show_in_graphql'     => true,
+            'graphql_single_name' => 'MomentTag',
+            'graphql_plural_name' => 'MomentTags',
+            'rewrite'             => false,
+            'query_var'           => false,
+        ]);
     }
 
     private static function registerPostType(): void {

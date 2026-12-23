@@ -13,7 +13,7 @@
 | 阶段 1：开发站点提示与版本日志 | done | 已合并 `develop`（`908c4fc`）并部署 `dev.styunlen.cn`，Playwright 验收通过 |
 | 阶段 2：i18n 一期（中文默认 + 英文） | done（本地/dev 验收通过，待统一发版） | 用户于 2026-12-23 确认验收通过（「验证通过」）。提交 `c1a214e` 合并 `develop@40b8795` 并推送，Deploy Staging `51257765711` 成功；共享 WordPress 已备份并同步。生产 Web 仍为 `v1.5.0`，最终统一发版及 EdgeOne 实测另审。详见 §3。 |
 | 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | done（dev/用户验收通过，待统一发版） | 用户于 2026-12-23 确认「验收完毕, 没有问题」。提交 `49c2bd5` 合并 `develop@64486b4` 并推送，共享 WordPress 主题文件已备份同步；真实 Customizer 预览经临时上传 develop Web 验证（标题/排序/隐藏即时更新），随后已恢复生产 Web `v1.5.0`（`eab1dca`）。详见 §4。 |
-| 阶段 4：说说独立标签、归档页与搜索 | pending | 未开始 |
+| 阶段 4：说说独立标签、归档页与搜索 | in progress（本地实现完成，待同步/部署） | 分支 `feature/moment-tags` 基于 `develop@4bcbc20`；本地代码、单元测试与构建完成并推送；尚未同步共享 WP、执行迁移或部署 dev。详见 §5。 |
 | 阶段 5：SSE 稳定性修复 | pending（部分必要项已提前完成） | 为全站匿名装饰频道提前完成 10s 心跳、断线/中断清理、公开频道校验与单测；nginx 真机与生产长连接复验仍待阶段 5 |
 | 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
 | 追加批次 B（2026-12-22）：`/分页测试` 插件区块修复 | done | 已合并 `develop`（`9d6471e`）并部署 `dev.styunlen.cn`；Playwright 直接/ClientRouter/重复进入验证通过（NextGEN 幻灯片 500px/11 slides；Kadence Posts 3 个 `.loop-entry`、缩略图 219×146）；待你本人验收后统一发版 |
@@ -213,6 +213,14 @@
 
 **验证**：解析器单元测试（中英文标签、数字、底部空白/HTML 块、代码块忽略、正文中间 `#` 不误判、面板与正文双向同步）；`bun run test`、`bun run build`；GraphQL 查询验证；`/moments` 无标签 chips；卡片/详情标签跳转、标签归档分页、`/moments/tags` 索引；`/search` 命中说说并支持类型筛选；说说评论/reactions 正常。
 
+### 实施记录（2026-12-23，方案已批准）
+
+- 分支：`feature/moment-tags` 基于 `develop@4bcbc20`；本地实现与验证完成并已提交推送，待同步共享 WP、执行迁移与部署 dev。
+- **WordPress**：`class-moments.php` 注册 `moment_tag` taxonomy（`MomentTag`/`MomentTags`，无 rewrite/query var）；新增 `class-moment-tags.php` 实现底部标签解析、`wp_after_insert_post` 双向同步（meta 快照、自动保存/修订/auto-draft 跳过、重入保护、两侧变更时正文优先）与幂等 `migrateExisting()`；`class-migrations.php` 注册 `moment-tags@1`（未执行）；`includes/i18n/en.php` 补充标签与迁移英文文案。
+- **Web**：新增 `apps/web/src/lib/moment-tags.ts` 镜像解析/内联链接/面板补充标签与 block 转换；`MomentCard.astro` 复用于 `/moments` 与 `/moments/tag/[slug]`；新增 `/moments/tags` 索引页；`moments.ts` 增加标签字段、按 tag 查询与标签列表；`MomentDetail.astro`/`article-bundle.ts`/`getNodeByURI` 接入 `momentTags`；`search` 支持 `type=moment`（见子任务改动）；`content.ts` 新增说说标签归档文案。
+- **本地验证**：`bun --bun run test` 通过（Web 61 文件/330 项、core 11/65、blocks 3/12，日志 `.omo/tmp/stage4-tests.log`）；`bun --bun run build`、`bun run build:admin`、`bun run check:php`（48 文件）、admin tsc、`git diff --check` 通过，Web tsc 无新增（仍 41 条既有）；PHP 8.6 CLI 通过 stdin 桩执行解析器 10 组向量与同步/迁移四场景 harness（不改远端文件）通过。真实 WordPress 编辑器同步、GraphQL schema 字段/枚举（`MOMENT_TAG`、`momentTags`、`taxArray`）与迁移结果待获批同步共享 WP 后验证；PHP 8.6 CLI 未在本地执行，真实 WP 侧尚未验收。
+
+
 ---
 
 ## 6. 阶段 5：SSE 稳定性修复
@@ -304,6 +312,8 @@
 > 用户要求（2026-12-22）：当前开发期在 WordPress 侧做的文件与数据变更必须持续登记，等到最终发版时统一整合为一个数据迁移，不按零散增量迁移发布。
 
 阶段 2（2026-12-23，**已备份同步共享 WP，未发生产 Web**）：`wordpress-theme/functions.php`、新增 `includes/i18n/en.php`、`includes/class-{admin-app,admin-settings,announcements,moments,customization}.php`、`assets/customizer/customizer-controls.js`，以及重新构建的 `assets/admin/admin.js`、`assets/admin/admin.css`。主题自有后台按当前主机语言偏好加载英语词条，不切换全局 WP 语言，不增加选项、表或迁移。备份 `/root/maltose-i18n-backup-20261223-133631/` 后同步上述 10 个文件（远端 MD5 与本地一致、owner `www:www` 644，PHP 8.6 lint 通过）；同步前核对与本地 HEAD 无漂移。生产 Web 仍为 `v1.5.0`，上线另审。
+
+阶段 4（2026-12-23，**仅本地实现，未同步/未迁移**）：`wordpress-theme/functions.php`（require/init `MaltoseMomentTags`）、`includes/class-moments.php`（注册 `moment_tag` taxonomy）、新增 `includes/class-moment-tags.php`（解析/同步/迁移）、`includes/class-migrations.php`（注册 `moment-tags@1`）、`includes/i18n/en.php` 新文案。新增 WP 数据：taxonomy `moment_tag` 词条、post meta `_maltose_moment_tag_content_snapshot` / `_maltose_moment_tag_terms_snapshot`；迁移 `moment-tags@1` 需另行批准后在 dev/共享 WP 验收，统一发版时再纳入迁移。无表结构改动。
 
 阶段 3（2026-12-23，**已备份同步共享 WP，未发生产 Web**）：`wordpress-theme/functions.php`（仅注册 `primary` 菜单位置、移除 `footer`）、`includes/class-site-config.php`（预览菜单快照清洗与共享 URI 规则）、`includes/class-customization.php`（Customizer「顶部导航」section/控件与草稿 `navMenu` payload）、`includes/i18n/en.php`（新增 Customizer 文案、移除 `页脚菜单`）、`assets/customizer/customizer-controls.js`（收集相关菜单设置快照并防抖刷新预览）。备份 `/root/maltose-customizer-backup-20261223-162834/` 后同步上述 5 个文件（远端 MD5 与本地一致、owner `www:www` 644，PHP 8.6 lint 通过）；同步前核对与 `aeec97a` 基线无漂移；无选项、菜单数据、表或迁移变更。
 

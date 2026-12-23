@@ -12,7 +12,7 @@
 | 阶段 0：两个线上 bug 修复 | done | 已在生产 WordPress 同步并验证；媒体库后续修复已同步生产主题、待仓库提交 |
 | 阶段 1：开发站点提示与版本日志 | done | 已合并 `develop`（`908c4fc`）并部署 `dev.styunlen.cn`，Playwright 验收通过 |
 | 阶段 2：i18n 一期（中文默认 + 英文） | done（本地/dev 验收通过，待统一发版） | 用户于 2026-12-23 确认验收通过（「验证通过」）。提交 `c1a214e` 合并 `develop@40b8795` 并推送，Deploy Staging `51257765711` 成功；共享 WordPress 已备份并同步。生产 Web 仍为 `v1.5.0`，最终统一发版及 EdgeOne 实测另审。详见 §3。 |
-| 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | in progress（dev Web 已部署；共享 WP 待同步与验收） | 提交 `49c2bd5` 合并 `develop@64486b4` 并推送，Deploy Staging `51271778610` 成功，dev 健康接口指向 `64486b4`；共享 WordPress 阶段 3 主题文件尚未同步。详见 §4。 |
+| 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | in progress（dev 已部署并同步共享 WP，待验收） | 提交 `49c2bd5` 合并 `develop@64486b4` 并推送，Deploy Staging `51271778610` 成功；共享 WordPress 阶段 3 主题文件已备份同步并通过 PHP 8.6 lint。待你本人验收 Customizer 菜单预览。详见 §4。 |
 | 阶段 4：说说独立标签、归档页与搜索 | pending | 未开始 |
 | 阶段 5：SSE 稳定性修复 | pending（部分必要项已提前完成） | 为全站匿名装饰频道提前完成 10s 心跳、断线/中断清理、公开频道校验与单测；nginx 真机与生产长连接复验仍待阶段 5 |
 | 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
@@ -182,7 +182,9 @@
 - 分支：`feature/customizer-nav-menu-preview` 基于 `develop@aeec97a`；本地实现与验证完成并已提交推送，尚未合并 `develop`、部署 dev 或同步共享 WP。
 - **本地实现**：`functions.php` 只保留 `primary` 菜单位置并清理 `页脚菜单` 英语词条；`MaltoseSiteConfig` 抽出 `deriveNavMenuUri()` 与 `sanitizeNavMenuSnapshot()`，供现有 GraphQL 输出和预览草稿共用 URL→URI 规则；`MaltoseCustomization` 注册「顶部导航」section 与 `maltose_nav_menu` 控件（复用 `sanitizeNavMenu`），草稿 payload 增加 `navMenu`（隐藏/无菜单为 `null`；旧客户端未携带导航字段时不覆盖已发布菜单）；`customizer-controls.js` 从 `wp.customize` 设置收集当前/primary 菜单快照（含新建菜单负占位 ID），只对相关菜单设置触发既有 400ms 防抖刷新；`apps/web/src/lib/customization.ts` 解析 `navMenu`（区分缺失属性与 `null`），`MainLayout.astro` 在草稿显式携带时覆盖 `primaryMenu` 并保留 `private, no-store` / `noindex`。同步更新 ADR-0069、CONTEXT 与 `includes/i18n/en.php` 新文案。
 - **本地验证**：`apps/web/src/lib/customization.test.ts` 覆盖 `navMenu` 正常/隐藏/旧草稿缺失/非法节点；新增 `apps/web/src/lib/customizer-controls.test.ts` 以 JSDOM 模拟 `wp.customize` 覆盖隐藏、排序、无关菜单不刷新、新建菜单分配 primary、指定菜单与删除。`bun --bun run test` 通过（Web 60 文件/319 项、core 11/63、blocks 3/12，日志 `.omo/tmp/stage3-tests.log`）；`bun --bun run build` 退出 0（`.omo/tmp/stage3-build.log`）；`bun run check:php`（47 文件）、`node --check`、`git diff --check` 通过；Web `tsc` 仅既有 41 条、无新增，`apps/admin` tsc 退出 0。本地 Astro 构建 + 桩端点验证预览 URL 覆盖 `primaryMenu`（`Preview Home/Docs`）、`null` 隐藏、旧草稿保留已发布菜单，且均带 `private, no-store` 与 `noindex`（`.omo/tmp/stage3-preview.log`）。真实 WordPress Customizer 与发布后 GraphQL/REST 一致性需获批同步共享 WP 后验收（本机无 PHP CLI）。
-- **done（dev Web 部署）**：按「部署到 develop」将 `feature/customizer-nav-menu-preview`（`49c2bd5`）非快进合并 `develop@64486b4` 并推送；Deploy Staging run `51271778610` 的 Test & Build 与 Deploy to Staging 均成功（`.omo/tmp/stage3-deploy-run.log`）；`dev.styunlen.cn/api/health` 指向 `64486b4`，dev 首页 200 且中英文页面正常。**pending**：共享 WordPress 主题文件（`functions.php`、`class-site-config.php`、`class-customization.php`、`includes/i18n/en.php`、`assets/customizer/customizer-controls.js`）尚未同步，真实 Customizer 操作与验收需另行批准同步后进行。
+- **done（dev Web 部署）**：按「部署到 develop」将 `feature/customizer-nav-menu-preview`（`49c2bd5`）非快进合并 `develop@64486b4` 并推送；Deploy Staging run `51271778610` 的 Test & Build 与 Deploy to Staging 均成功（`.omo/tmp/stage3-deploy-run.log`）；`dev.styunlen.cn/api/health` 指向 `64486b4`，dev 首页 200 且中英文页面正常。部署记录提交 `6082f10`，Deploy Staging `51272126874` 成功，dev 健康接口指向 `6082f10`。
+- **done（共享 WordPress 同步）**：按「批准」同步前只读核对 5 个文件（`functions.php`、`class-site-config.php`、`class-customization.php`、`includes/i18n/en.php`、`assets/customizer/customizer-controls.js`）与 `aeec97a` 基线 MD5 完全一致，无漂移；备份 `/root/maltose-customizer-backup-20261223-162834/` 后同步上述 5 个文件，远端 MD5 与本地一致、owner `www:www` 644；生产 PHP 8.6.0 lint 全部通过；`styunlen.cn` 首页与 `/wp-json/` 返回 200；带版本参数的 Customizer 脚本 MD5 与本地一致（`1a09b7d1…`，无参数 URL 仍被 CDN 旧缓存命中，Customizer 通过 `filemtime` 版本参数取新文件）。无选项、菜单数据、表或迁移变更；未执行迁移。
+- **pending（验收与统一发版）**：真实 WordPress Customizer 的顶部导航选择、菜单项新增/改名/改 URL/排序、新建菜单分配 `primary`、隐藏与发布后一致性由你本人验收；生产 Web 仍为 `v1.5.0`，最终统一发版与 EdgeOne 另审。
 
 ---
 
@@ -301,6 +303,8 @@
 > 用户要求（2026-12-22）：当前开发期在 WordPress 侧做的文件与数据变更必须持续登记，等到最终发版时统一整合为一个数据迁移，不按零散增量迁移发布。
 
 阶段 2（2026-12-23，**已备份同步共享 WP，未发生产 Web**）：`wordpress-theme/functions.php`、新增 `includes/i18n/en.php`、`includes/class-{admin-app,admin-settings,announcements,moments,customization}.php`、`assets/customizer/customizer-controls.js`，以及重新构建的 `assets/admin/admin.js`、`assets/admin/admin.css`。主题自有后台按当前主机语言偏好加载英语词条，不切换全局 WP 语言，不增加选项、表或迁移。备份 `/root/maltose-i18n-backup-20261223-133631/` 后同步上述 10 个文件（远端 MD5 与本地一致、owner `www:www` 644，PHP 8.6 lint 通过）；同步前核对与本地 HEAD 无漂移。生产 Web 仍为 `v1.5.0`，上线另审。
+
+阶段 3（2026-12-23，**已备份同步共享 WP，未发生产 Web**）：`wordpress-theme/functions.php`（仅注册 `primary` 菜单位置、移除 `footer`）、`includes/class-site-config.php`（预览菜单快照清洗与共享 URI 规则）、`includes/class-customization.php`（Customizer「顶部导航」section/控件与草稿 `navMenu` payload）、`includes/i18n/en.php`（新增 Customizer 文案、移除 `页脚菜单`）、`assets/customizer/customizer-controls.js`（收集相关菜单设置快照并防抖刷新预览）。备份 `/root/maltose-customizer-backup-20261223-162834/` 后同步上述 5 个文件（远端 MD5 与本地一致、owner `www:www` 644，PHP 8.6 lint 通过）；同步前核对与 `aeec97a` 基线无漂移；无选项、菜单数据、表或迁移变更。
 
 开发期 WP 侧文件变更（自 `v1.4.1` 基线以来已在生产 WordPress 验证/同步）：
 - 阶段 0 已有变更：`wordpress-theme/includes/class-admin-app.php`（`wp_enqueue_media()` 先行 + `media-editor` 依赖）、`wordpress-theme/includes/class-moments.php`（`repairCachedPostTypes()`）、`wordpress-theme/includes/class-migrations.php`、`wordpress-theme/assets/admin/admin.js`；

@@ -11,7 +11,7 @@
 |---|---|---|
 | 阶段 0：两个线上 bug 修复 | done | 已在生产 WordPress 同步并验证；媒体库后续修复已同步生产主题、待仓库提交 |
 | 阶段 1：开发站点提示与版本日志 | done | 已合并 `develop`（`908c4fc`）并部署 `dev.styunlen.cn`，Playwright 验收通过 |
-| 阶段 2：i18n 一期（中文默认 + 英文） | in progress（本地完成，待验收） | `feature/i18n-zh-en` 基于 `develop@9ee4019`；本地实现、测试、构建与浏览器复验完成，未提交/推送/部署，待审批下一步。详见 §3。 |
+| 阶段 2：i18n 一期（中文默认 + 英文） | in progress（dev 已部署，待验收） | 提交 `c1a214e` 合并 `develop@40b8795` 并推送，Deploy Staging `51257765711` 成功，dev 健康接口指向 `40b8795`；共享 WordPress 已备份并同步。待你本人验收及生产/EdgeOne 另审。详见 §3。 |
 | 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | pending | 未开始 |
 | 阶段 4：说说独立标签、归档页与搜索 | pending | 未开始 |
 | 阶段 5：SSE 稳定性修复 | pending（部分必要项已提前完成） | 为全站匿名装饰频道提前完成 10s 心跳、断线/中断清理、公开频道校验与单测；nginx 真机与生产长连接复验仍待阶段 5 |
@@ -131,7 +131,9 @@
 - **done（本地实现）**：桌面 `SiteHeader` 与手机 `MobileChrome` 顶栏在主题按钮旁加入目标语言按钮（`EN`/`中`），保留路径、查询与锚点；站内默认路径与默认中文名称同时匹配时才翻译 WP 菜单，自定义名称、内容及管理员配置不译。覆盖导航/设置、公开内容页、归档/检索/统计、账户/消息、评论/表情/反应、提示与错误；`relative-time` 沿用 core 的时区与日历切分并适配英文单复数。后台 12 页就近切换，保留未保存表单和当前页，读写同主机 `maltose_lang`；装饰包名、清单字段/说明/选项、状态原因、农历摘要与校验错误在显示层翻译稳定 ID，未知包回退清单文案。主题自有后台只对 `maltose` 文本域按 cookie 加载英语词条，Customizer JS 从 `maltoseCustomizerConfig.i18n` 读取，不改全局 WP locale、业务数据或 API 契约。ADR/CONTEXT/术语及 WP 台账已同步。
 - **done（本地验证）**：共享词典键/占位符与非空检查；`bun --bun run test`（Web 59 文件/313 项、core 11 文件/63 项、blocks 3 文件/12 项）通过；`bun x tsc --noEmit -p apps/admin/tsconfig.json` 退出码 0；Web `tsc` 仅原有 41 条、无新增；`bun run build`、`bun run build:admin`、`bun run check:php`（47 文件）和 `git diff --check` 通过。后台轻量单测 5 项通过。证据见 `.omo/tmp/i18n-final-*.log`。
 - **done（本地浏览器与 HTTP）**：本地构建 + mock WP 验证默认中文共享缓存不变，显式 `?lang=en`、写语言偏好和英文 302 使用 `private, no-store` 与 `Vary: Cookie`；API 不参与语言跳转，无循环；12 个并发中英文 SSR 响应一致。Playwright 1440×900、390×844、320px 下顶栏无重叠/横向溢出，切换保留查询与锚点、刷新保持，正文不变；设置抽屉与预览横幅包名英文化；后台切换保留未保存表单、刷新保持 cookie，12 页英文标题与装饰设置无残留中文。服务端运行时的 `node:async_hooks` 未进入浏览器产物。
-- **pending（需另行审批）**：提交、推送 `feature/i18n-zh-en`、部署 dev 验收、同步共享 WordPress 的 `includes/i18n/en.php`、主题源码和 `assets/admin/admin.{js,css}`，以及最终发布前在 EdgeOne 实测英文参数/ Cookie 的缓存隔离。本机无 PHP CLI，真实 WordPress 后台与 Customizer 仅做了 PHP 静态解析与 JS DOM 模拟，未声称真机验收。Web 构建客户端 JS 合计约 24.08 MB（gzip 5.50 MB）；后台 `admin.js` 从 736,834 B/gzip 239,112 B 增至 819,274 B/gzip 263,958 B。
+- **done（dev 部署）**：按「批准」提交 `c1a214e`（`feature/i18n-zh-en`），非快进合并 `develop@40b8795` 并推送；Deploy Staging run `51257765711` 的 Test & Build 与 Deploy to Staging 均成功（日志 `.omo/tmp/i18n-deploy-run.log`）。`dev.styunlen.cn/api/health` 指向 `40b8795`；dev 中文默认返回 `zh-CN`、`public, s-maxage=30, stale-while-revalidate=120`，`?lang=en` 返回 `en`、`private, no-store`、`Vary: Cookie` 及 `maltose_lang=en` Cookie，英文 cookie 无参数请求 302 到 `?lang=en`。
+- **done（共享 WordPress 同步）**：同步前只读核对无不一致（本地 HEAD 与线上 9 个基线文件 MD5 一致，`includes/i18n/en.php` 不存在）。备份到 `/root/maltose-i18n-backup-20261223-133631/` 后同步 10 个文件（`functions.php`、`includes/i18n/en.php`、`includes/class-{admin-app,admin-settings,announcements,moments,customization}.php`、`assets/customizer/customizer-controls.js`、`assets/admin/admin.{js,css}`），远端 MD5 与本地一致、owner `www:www` 644；生产 PHP 8.6.0 lint 全部通过；`styunlen.cn` 首页 200，线上带 `?nocache=1` 拉取 `admin.js`/`admin.css` 与本地 MD5 一致（无参数 URL 被 CDN 旧缓存命中，后台通过 `filemtime` 版本参数取新包）。无选项、表或迁移变更。
+- **pending（验收与上线另审）**：真实 WordPress 后台与 Customizer 的英文切换由你本人在 dev/共享 WP 验收（本机无 PHP CLI，线上仅做 PHP lint 与存活检查）；生产 Web 仍为 `v1.5.0`，尚未发布阶段 2；最终发布前需在 EdgeOne 实测英文参数/Cookie 的缓存隔离。Web 构建客户端 JS 合计约 24.08 MB（gzip 5.50 MB）；后台 `admin.js` 从 736,834 B/gzip 239,112 B 增至 819,274 B/gzip 263,958 B。
 - 不改正文、管理员自定义内容、WP 核心/第三方/用户语言、邮件/通知模板、数据、API 契约、小程序或 CDN。无迁移，撤回本阶段代码和产物即可回退。未授权提交、推送、部署或同步共享 WP。
 
 **范围**：
@@ -290,7 +292,7 @@
 
 > 用户要求（2026-12-22）：当前开发期在 WordPress 侧做的文件与数据变更必须持续登记，等到最终发版时统一整合为一个数据迁移，不按零散增量迁移发布。
 
-阶段 2（2026-12-23，**仅本地，未同步**）：`wordpress-theme/functions.php`、新增 `includes/i18n/en.php`、`includes/class-{admin-app,admin-settings,announcements,moments,customization}.php`、`assets/customizer/customizer-controls.js`，以及重新构建的 `assets/admin/admin.js`、`assets/admin/admin.css`。主题自有后台按当前主机语言偏好加载英语词条，不切换全局 WP 语言，不增加选项、表或迁移。同步前先核对生产主题与后台资源的漂移及备份，不能用未验收的本地产物直接覆盖；WP 既有 11 个候选文件的线上 MD5 基线仍记录在 `holiday-decoration.md`。
+阶段 2（2026-12-23，**已备份同步共享 WP，未发生产 Web**）：`wordpress-theme/functions.php`、新增 `includes/i18n/en.php`、`includes/class-{admin-app,admin-settings,announcements,moments,customization}.php`、`assets/customizer/customizer-controls.js`，以及重新构建的 `assets/admin/admin.js`、`assets/admin/admin.css`。主题自有后台按当前主机语言偏好加载英语词条，不切换全局 WP 语言，不增加选项、表或迁移。备份 `/root/maltose-i18n-backup-20261223-133631/` 后同步上述 10 个文件（远端 MD5 与本地一致、owner `www:www` 644，PHP 8.6 lint 通过）；同步前核对与本地 HEAD 无漂移。生产 Web 仍为 `v1.5.0`，上线另审。
 
 开发期 WP 侧文件变更（自 `v1.4.1` 基线以来已在生产 WordPress 验证/同步）：
 - 阶段 0 已有变更：`wordpress-theme/includes/class-admin-app.php`（`wp_enqueue_media()` 先行 + `media-editor` 依赖）、`wordpress-theme/includes/class-moments.php`（`repairCachedPostTypes()`）、`wordpress-theme/includes/class-migrations.php`、`wordpress-theme/assets/admin/admin.js`；

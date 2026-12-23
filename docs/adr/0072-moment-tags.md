@@ -57,7 +57,11 @@ vectors.
   slugs; `moments/tags.astro` lists all tags with counts. Both link back to
   `/moments` and to each other.
 - `apps/web/src/lib/moments.ts` exposes `getMomentsByTag`, `getMomentTags` and
-  `getMomentTag`; GraphQL moment lists include `momentTags` nodes.
+  `getMomentTag`; GraphQL moment lists include `momentTags` nodes. The tag
+  archive uses `momentTag(id: $slug, idType: SLUG).contentNodes(first, after,
+  where: { orderby: { field: DATE, order: DESC } })` after verifying that the
+  installed WPGraphQL 2.x `where` args do not expose a generic `taxQuery` for
+  custom post types.
 
 ### 4. Search
 
@@ -84,6 +88,8 @@ recorded in the WP development ledger.
   content as authoritative; documented in the plan and tests.
 - Taxonomy terms and the two snapshot post metas are additive; rolling back the
   feature can stop syncing/rendering without deleting terms or post bodies.
-- GraphQL field/enum names (`MOMENT_TAG`, `momentTags`, `taxArray`) must be
-  verified on the real schema after the theme is synced; WPGraphQL handles the
-  taxonomy fields automatically from the registration.
+- WPGraphQL field names (`momentTags`, `momentTag.contentNodes`, `Moments`
+  search) were verified against the real schema after syncing the theme;
+  `momentTags` root/taxonomy fields come from the taxonomy registration,
+  while custom-post-type filtering uses the term `contentNodes` connection
+  rather than a generic `taxQuery` input arg.

@@ -13,8 +13,8 @@
 | 阶段 1：开发站点提示与版本日志 | done | 已合并 `develop`（`908c4fc`）并部署 `dev.styunlen.cn`，Playwright 验收通过 |
 | 阶段 2：i18n 一期（中文默认 + 英文） | done（本地/dev 验收通过，待统一发版） | 用户于 2026-12-23 确认验收通过（「验证通过」）。提交 `c1a214e` 合并 `develop@40b8795` 并推送，Deploy Staging `51257765711` 成功；共享 WordPress 已备份并同步。生产 Web 仍为 `v1.5.0`，最终统一发版及 EdgeOne 实测另审。详见 §3。 |
 | 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | done（dev/用户验收通过，待统一发版） | 用户于 2026-12-23 确认「验收完毕, 没有问题」。提交 `49c2bd5` 合并 `develop@64486b4` 并推送，共享 WordPress 主题文件已备份同步；真实 Customizer 预览经临时上传 develop Web 验证（标题/排序/隐藏即时更新），随后已恢复生产 Web `v1.5.0`（`eab1dca`）。详见 §4。 |
-| 阶段 4：说说独立标签、归档页与搜索 | in progress（dev 已部署并同步共享 WP，待验收） | 提交 `7754f88`/`a4bb8a3`/`eaf1a32` 合并 `develop@a412c76` 并部署 dev；共享 WordPress 已备份同步并通过 PHP 8.5/8.6 lint，`moment-tags@1` 已执行（2 个说说均无底部标签，0 词条）；待你本人验收。详见 §5。 |
-| 阶段 5：SSE 稳定性修复 | pending（部分必要项已提前完成） | 为全站匿名装饰频道提前完成 10s 心跳、断线/中断清理、公开频道校验与单测；nginx 真机与生产长连接复验仍待阶段 5 |
+| 阶段 4：说说独立标签、归档页与搜索 | done（用户验收通过，待统一发版） | 用户于 2026-12-24 确认阶段 4 本地验收通过；提交 `7754f88`/`a4bb8a3`/`eaf1a32` 合并 `develop@a412c76` 并部署 dev；共享 WordPress 已备份同步，`moment-tags@1` 已执行（2 个说说均无底部标签，0 词条）；说说详情灯箱补充修复 `acf974f` 待与阶段 5 统一推送。详见 §5。 |
+| 阶段 5：SSE 稳定性修复 | in progress（本地实现与验证完成，待统一推送/部署 dev） | 10s 心跳/headers/abort+cancel 清理/频道校验已有；本轮补齐 nginx 模板 `Connection ""` 与 `proxy_send_timeout 1h`、SSE 取消与页面隐藏→可见自动重连测试；本地 36s SSE 与浏览器验证通过；dev nginx 补丁已准备未应用。详见 §6。 |
 | 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
 | 追加批次 B（2026-12-22）：`/分页测试` 插件区块修复 | done | 已合并 `develop`（`9d6471e`）并部署 `dev.styunlen.cn`；Playwright 直接/ClientRouter/重复进入验证通过（NextGEN 幻灯片 500px/11 slides；Kadence Posts 3 个 `.loop-entry`、缩略图 219×146）；待你本人验收后统一发版 |
 | 追加批次 C（2026-12-22）：表情包尺寸设置与原图查看 | done | 已合并 `develop`（`9d6471e`、`4d7e572`）并部署 dev；WP 主题已同步并执行迁移（备份 `/root/maltose-size-backup-20261222-221259/`）；dev Playwright 验证尺寸/原图/长按/Escape 保留选择器；待你本人验收后统一发版 |
@@ -220,7 +220,7 @@
 - **Web**：新增 `apps/web/src/lib/moment-tags.ts` 镜像解析/内联链接/面板补充标签与 block 转换；`MomentCard.astro` 复用于 `/moments` 与 `/moments/tag/[slug]`；新增 `/moments/tags` 索引页；`moments.ts` 增加标签字段、按 tag 查询与标签列表；`MomentDetail.astro`/`article-bundle.ts`/`getNodeByURI` 接入 `momentTags`；`search` 支持 `type=moment`（见子任务改动）；`content.ts` 新增说说标签归档文案。
 - **本地验证**：`bun --bun run test` 通过（Web 61 文件/330 项、core 11/65、blocks 3/12，日志 `.omo/tmp/stage4-tests.log`）；`bun --bun run build`、`bun run build:admin`、`bun run check:php`（48 文件）、admin tsc、`git diff --check` 通过，Web tsc 无新增（仍 41 条既有）；PHP 8.6 CLI 通过 stdin 桩执行解析器 10 组向量与同步/迁移四场景 harness（不改远端文件）通过。真实 WordPress 编辑器同步、GraphQL schema 字段/枚举（`MOMENT_TAG`、`momentTags`、`taxArray`）与迁移结果待获批同步共享 WP 后验证；PHP 8.6 CLI 未在本地执行，真实 WP 侧尚未验收。
 - **done（共享 WordPress 同步与迁移，2026-12-23）**：按「批准」提交并推送 `feature/moment-tags`（`7754f88`、`a4bb8a3`、`eaf1a32`），非快进合并 `develop@a412c76`并部署 dev，Deploy Staging `51354426605`（`bc00b71`）与 `51355398314`（`a412c76`）均成功，dev 健康接口指向 `a412c76`。共享 WP 同步前核对 4 个基线文件与 `4bcbc20` 一致、`class-moment-tags.php` 不存在，无漂移；备份 `/root/maltose-moment-tags-backup-20261223-221604/` 后同步 `functions.php`、`includes/class-moments.php`、`includes/class-moment-tags.php`、`includes/class-migrations.php`、`includes/i18n/en.php`（远端 MD5 与本地一致、owner `www:www` 644，PHP 8.5.13 与 8.6.0 `php -l` 均通过）。WordPress 已注册 `moment_tag`（GraphQL `MomentTag`/`MomentTags`）；实测 WPGraphQL 2.x 的自定义 post type `where` 参数不提供 `taxQuery`，因此 Web 标签归档改用已验证有效的 `momentTag(id: $slug, idType: SLUG).contentNodes(...)` 查询（`a4bb8a3`）。执行幂等迁移 `moment-tags@1`：首次 `moments=2, with_tags=0, updated=0, terms=0`，第二次 `already=true`；两个现存说说均无底部标签，未创建词条、未改写正文，仅写入空快照 meta。dev 实测 `/moments`、`/moments/tags`（空态）、`/moments/tag/nonexistent-tag`（404）、`/search?q=Github&type=moment`（命中说说分组）与 `/moments/post-1591.html` 均 200/正常；修复了标签索引空态文案 key 拼写（`eaf1a32`）。真实编辑页分类面板与带标签的保存/渲染因现有两个说说无底部标签，待你添加/编辑测试说说验收。
-- **pending**：用户验收阶段 4（编辑页标签面板与正文 hashtag 双向同步、带标签卡片/详情与归档页、搜索筛选）；最终统一发版与 EdgeOne 另审。
+- **done（用户验收与说说详情灯箱补充修复，2026-12-24）**：用户确认阶段 4 本地验收通过。用户另报说说详情页图片灯箱未生效：根因 `ArticleImageLightbox.tsx` 的 `BODY_SELECTOR` 只匹配 `article.post-content, article.page-content`，未包含 `article.moment-detail .moment-content`，导致点击图片 `resolveSurface()` 返回 null；已在 `fix/moment-detail-lightbox` 提交 `acf974f`（选择器扩展 + CONTEXT 说明），本地构建验证 `/moments/post-1593.html` 图片可打开灯箱且 Esc 关闭，与阶段 5 一并待统一推送 `develop`。最终统一发版与 EdgeOne 另审。
 
 
 ---
@@ -234,6 +234,12 @@
 4. `sse-client.ts` 保留现有单一共享 EventSource + 30 秒轮询兜底，不加协议复杂度；仅当上述修复后 EdgeOne/HTTP2 仍周期性断开时，再立项在同一订阅契约后增加 WebSocket transport（保留 SSE/轮询降级），另行方案与审批。
 
 **验证**：`deploy/nginx` 配置检查与 `nginx -t`；先在 `dev.styunlen.cn` 通过 `curl -N --http2 "https://dev.styunlen.cn/api/events/stream?channels=post:1591"` 持有 3 分钟以上，确认约每 10s 收到 `: ping`、无中断；浏览器 DevTools EventSource 持续连接；双浏览器窗口验证评论提交后另一端评论区实时更新；30s 轮询兜底仍可用；`/api/internal/events` 公网不可访问；文章与说说评论订阅均正常。最终发版到生产后按同一脚本复验。
+
+### 实施记录（2026-12-24，方案已批准）
+
+- **实现**：`apps/web/src/pages/api/events/stream.ts` 的 10s 心跳、初始 `: connected`、频道白名单/20 上限、登录用户频道、headers 与 abort/cancel 清理已在前期完成并复核；`sse-client.ts` 保持单例 EventSource、页面 hidden 主动 close、visible 自动重建并分发 open（`post-events` 映射 `stream.open` 触发补偿刷新），失败仍降级 30s 轮询。`deploy/nginx/maltose-locations.conf` 的 SSE 专用 location 增加 `proxy_set_header Connection "";`（覆盖 proxy include 的 upgrade）与 `proxy_send_timeout 1h;`，保留 `proxy_buffering off`、`proxy_cache off`、`proxy_read_timeout 1h`、`gzip off`、internal events deny 与 document query 白名单。
+- **测试与本地验证**：`stream.test.ts` 补 Connection 头断言与 reader cancel 释放订阅测试；`sse-client.test.ts` 补页面 hidden→visible 自动重建单连接并触发 open 测试。`bun --bun run test` 通过（Web 61 文件/332 项、core 11/65、blocks 3/12，日志 `.omo/tmp/stage5-tests.log`）；`bun --bun run build`、`bun run check:php`（48 文件）、`git diff --check` 通过，Web tsc 无新增（仍 41 条既有）。本地构建服务 36s SSE 实测：`post:1591` 与 `decorations` 均返回 200、`text/event-stream; charset=utf-8`、`no-store, no-transform`、`X-Accel-Buffering: no`，收到 `: connected` 及约 10.0s/20.0s/30.0s 的 `: ping`（`.omo/tmp/sse-local-test.log`）；Playwright 实测本地说说详情页仅 1 个共享 EventSource（`channels=decorations,post:1591`、`readyState=1` OPEN、3 个注册）无页面错误。
+- **待推送/远程验收**：本机无 nginx 二进制；已按当前 dev nginx 配置生成补丁 `.omo/tmp/dev-nginx-sse.conf`（仅增加 `/api/internal/events` deny 与 `/api/events/stream` 专用 location，未应用）。本地验证通过后待统一提交推送 `develop`（包含 `fix/moment-detail-lightbox` 的 `acf974f` 与阶段 5 改动）并部署 dev，随后备份 dev nginx、`nginx -t`、reload 并做 3 分钟长连接/双浏览器评论/双方评论订阅与轮询降级验收；生产 nginx 留待最终统一发版另审。
 
 ---
 

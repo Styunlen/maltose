@@ -89,39 +89,38 @@ const MOMENTS_QUERY = gql`
   }
 `;
 
+// WPGraphQL exposes custom taxonomy filtering through the term's
+// `contentNodes` connection (not a generic taxQuery where arg).
 const MOMENTS_BY_TAG_QUERY = gql`
-  query MomentsByTag($first: Int!, $after: String, $slug: String!) {
-    moments(
-      first: $first
-      after: $after
-      where: {
-        orderby: { field: DATE, order: DESC }
-        taxQuery: {
-          taxArray: [
-            {
-              taxonomy: MOMENT_TAG
-              field: SLUG
-              terms: [$slug]
-              operator: IN
-            }
-          ]
+  query MomentTagArchive($slug: ID!, $first: Int!, $after: String) {
+    momentTag(id: $slug, idType: SLUG) {
+      databaseId
+      name
+      slug
+      count
+      contentNodes(
+        first: $first
+        after: $after
+        where: { orderby: { field: DATE, order: DESC } }
+      ) {
+        pageInfo {
+          hasNextPage
+          endCursor
         }
-      }
-    ) {
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      nodes {
-        databaseId
-        title
-        date
-        modified
-        uri
-        commentCount
-        commentStatus
-        content
-        ${MOMENT_TAG_FIELDS}
+        nodes {
+          __typename
+          ... on Moment {
+            databaseId
+            title
+            date
+            modified
+            uri
+            commentCount
+            commentStatus
+            content
+            ${MOMENT_TAG_FIELDS}
+          }
+        }
       }
     }
   }
@@ -220,7 +219,7 @@ export async function getMomentsByTag(
     after: after || null,
     slug: normalizedSlug,
   })) as any;
-  return normalizeMomentsConnection(data?.moments);
+  return normalizeMomentsConnection(data?.momentTag?.contentNodes);
 }
 
 export async function getMomentTags(first = 100): Promise<MomentTagSummary[]> {

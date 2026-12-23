@@ -13,7 +13,9 @@
     footer_start_year: "maltose_footer_start_year",
     footer_html: "maltose_footer_html",
     left_sidebar: "maltose_left_sidebar",
+    nav_menu: "maltose_nav_menu",
   };
+  var NAV_LOCATION = "nav_menu_locations[primary]";
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -197,12 +199,79 @@
     var saving = false;
     var pending = false;
 
+    function settingValue(id) {
+      var setting = wp.customize(id);
+      return setting ? setting.get() : undefined;
+    }
+
+    function isSelectedNavMenu(menuId) {
+      if (menuId === undefined || menuId === null || menuId === "") return false;
+      var id = parseInt(menuId, 10);
+      if (!id) return false;
+      var choice = settingValue(SETTINGS.nav_menu);
+      choice = choice === undefined || choice === null ? "" : String(choice);
+      var selected = 0;
+      if (choice === "" || choice === "primary") {
+        selected = parseInt(settingValue(NAV_LOCATION), 10) || 0;
+      } else if (choice !== "0") {
+        selected = parseInt(choice, 10) || 0;
+      }
+      return selected !== 0 && selected === id;
+    }
+
+    function collectNavMenuSnapshot(choice) {
+      if (String(choice) === "0") return null;
+      var menuId = 0;
+      if (!choice || String(choice) === "primary") {
+        menuId = parseInt(settingValue(NAV_LOCATION), 10) || 0;
+      } else {
+        menuId = parseInt(choice, 10) || 0;
+      }
+      if (!menuId) return null;
+      var menuSetting = wp.customize("nav_menu[" + menuId + "]");
+      var menuValue = menuSetting ? menuSetting.get() : null;
+      if (menuValue === false) return null;
+      var items = [];
+      if (typeof wp.customize.each === "function") {
+        wp.customize.each(function (setting) {
+          if (!setting || !setting.id || !/^nav_menu_item\[/.test(setting.id)) return;
+          var item = setting.get();
+          if (!item || item === false || typeof item !== "object") return;
+          if (parseInt(item.nav_menu_term_id, 10) !== menuId) return;
+          var label =
+            typeof item.title === "string" && item.title !== ""
+              ? item.title
+              : typeof item.original_title === "string"
+                ? item.original_title
+                : "";
+          var url = typeof item.url === "string" ? item.url : "";
+          var order = parseInt(item.position, 10);
+          if (isNaN(order)) order = items.length;
+          items.push({ label: label, url: url, order: order });
+        });
+      }
+      items.sort(function (a, b) {
+        return a.order - b.order;
+      });
+      return {
+        id: menuId,
+        name:
+          menuValue && typeof menuValue === "object" && typeof menuValue.name === "string"
+            ? menuValue.name
+            : "",
+        items: items,
+      };
+    }
+
     function collectValues() {
       var values = {};
       Object.keys(SETTINGS).forEach(function (key) {
         var setting = wp.customize(SETTINGS[key]);
         values[key] = setting ? setting.get() : "";
       });
+      var navChoice = values.nav_menu;
+      values.nav_menu = navChoice === undefined || navChoice === null ? "" : String(navChoice);
+      values.nav_menu_snapshot = collectNavMenuSnapshot(values.nav_menu);
       return values;
     }
 
@@ -289,10 +358,59 @@
       timer = window.setTimeout(flush, 400);
     }
 
+    function bindNavSetting(setting) {
+      if (!setting || !setting.id || typeof setting.bind !== "function") return;
+      var id = setting.id;
+      if (id === SETTINGS.nav_menu) return; // bound by the generic loop below
+      if (id === NAV_LOCATION) {
+        setting.bind(function () {
+          var choice = settingValue(SETTINGS.nav_menu);
+          if (choice === undefined || choice === null || choice === "" || String(choice) === "primary") {
+            schedule();
+          }
+        });
+        return;
+      }
+      if (/^nav_menu\[/.test(id)) {
+        var menuMatch = /^nav_menu\[(-?\d+)\]$/.exec(id);
+        if (!menuMatch) return;
+        var menuId = parseInt(menuMatch[1], 10);
+        setting.bind(function () {
+          if (isSelectedNavMenu(menuId)) schedule();
+        });
+        return;
+      }
+      if (/^nav_menu_item\[/.test(id)) {
+        setting.bind(function (value, previousValue) {
+          if (
+            isSelectedNavMenu(value && value.nav_menu_term_id) ||
+            isSelectedNavMenu(previousValue && previousValue.nav_menu_term_id)
+          ) {
+            schedule();
+          }
+        });
+      }
+    }
+
+    function bindAllNavSettings() {
+      if (typeof wp.customize.each !== "function") return;
+      wp.customize.each(bindNavSetting);
+      if (typeof wp.customize.bind === "function") {
+        wp.customize.bind("add", function (setting) {
+          bindNavSetting(setting);
+          if (setting && setting.id && /^nav_menu_item\[/.test(setting.id)) {
+            var item = typeof setting.get === "function" ? setting.get() : null;
+            if (item && isSelectedNavMenu(item.nav_menu_term_id)) schedule();
+          }
+        });
+      }
+    }
+
     Object.keys(SETTINGS).forEach(function (key) {
       var setting = wp.customize(SETTINGS[key]);
       if (setting) setting.bind(schedule);
     });
+    bindAllNavSettings();
   }
 
   if (typeof wp !== "undefined" && wp.customize) {

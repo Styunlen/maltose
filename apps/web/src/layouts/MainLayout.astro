@@ -69,6 +69,9 @@ if (previewToken) {
       footerHtml: draft.footerHtml,
       leftSidebarModules: draft.leftSidebarModules,
     };
+    if (Object.prototype.hasOwnProperty.call(draft, "navMenu")) {
+      primaryMenu = draft.navMenu ?? null;
+    }
   }
   Astro.response.headers.set("Cache-Control", "private, no-store");
   Astro.response.headers.set("X-Robots-Tag", "noindex");

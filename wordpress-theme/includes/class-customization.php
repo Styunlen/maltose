@@ -383,12 +383,23 @@ HTML;
             (string) ($values['footer_start_year'] ?? self::DEFAULT_FOOTER_START_YEAR)
         );
         $sidebar = self::normalizeLeftSidebar($values['left_sidebar'] ?? self::defaultLeftSidebar(), false);
-        return [
+        $payload = [
             'customHeadHtml'     => (string) ($values['head_html'] ?? ''),
             'footerCopyright'    => $copyright,
             'footerHtml'         => (string) ($values['footer_html'] ?? self::DEFAULT_FOOTER_HTML),
             'leftSidebarModules' => $sidebar['modules'] ?? [],
         ];
+        // Only include navMenu when the request actually carried nav fields,
+        // so a stale Customizer client that posts the old five fields cannot
+        // accidentally hide the published navigation in preview.
+        if (array_key_exists('nav_menu', $values) || array_key_exists('nav_menu_snapshot', $values)) {
+            $rawChoice = $values['nav_menu'] ?? MaltoseSiteConfig::DEFAULT_NAV_MENU;
+            $choice = MaltoseSiteConfig::sanitizeNavMenu(is_scalar($rawChoice) ? (string) $rawChoice : '');
+            $payload['navMenu'] = $choice === '0'
+                ? null
+                : MaltoseSiteConfig::sanitizeNavMenuSnapshot($values['nav_menu_snapshot'] ?? null);
+        }
+        return $payload;
     }
 
     // ── Customizer preview drafts ──────────────────────────────────────────
@@ -413,6 +424,12 @@ HTML;
             'footer_html'       => self::sanitizeFooterHtml($values['footer_html'] ?? ''),
             'left_sidebar'      => self::sanitizeLeftSidebar($values['left_sidebar'] ?? self::defaultLeftSidebar()),
         ];
+        if (array_key_exists('nav_menu', $values)) {
+            $sanitized['nav_menu'] = is_scalar($values['nav_menu']) ? (string) $values['nav_menu'] : '';
+        }
+        if (array_key_exists('nav_menu_snapshot', $values)) {
+            $sanitized['nav_menu_snapshot'] = $values['nav_menu_snapshot'];
+        }
         $payload = self::frontendPayloadFromValues($sanitized);
         set_transient(self::previewTransientKey($token), [
             'userId'  => get_current_user_id(),
@@ -513,6 +530,12 @@ HTML;
             'priority'    => 30,
             'description' => __('调整桌面端左侧栏模块的启用状态与顺序，可添加包含标题和 HTML 的自定义模块。移动端不显示左侧栏。', 'maltose'),
         ]);
+        $wp_customize->add_section('maltose_nav', [
+            'title'       => __('顶部导航', 'maltose'),
+            'panel'       => 'maltose_customization',
+            'priority'    => 40,
+            'description' => __('选择前台顶栏使用的菜单，并在右侧实时预览。菜单项内容在「外观 → 菜单」中维护；默认跟随主题的主菜单位置，选择「不显示」会隐藏顶栏导航。', 'maltose'),
+        ]);
 
         $settings = [
             self::OPTION_HEAD_HTML => [
@@ -534,6 +557,10 @@ HTML;
             self::OPTION_LEFT_SIDEBAR => [
                 'default'           => wp_json_encode(self::defaultLeftSidebar(), JSON_UNESCAPED_UNICODE),
                 'sanitize_callback' => [self::class, 'sanitizeLeftSidebar'],
+            ],
+            MaltoseSiteConfig::OPTION_NAV_MENU => [
+                'default'           => MaltoseSiteConfig::DEFAULT_NAV_MENU,
+                'sanitize_callback' => [MaltoseSiteConfig::class, 'sanitizeNavMenu'],
             ],
         ];
         foreach ($settings as $id => $config) {
@@ -588,6 +615,24 @@ HTML;
                 'label'    => __('左侧栏模块', 'maltose'),
             ]));
         }
+
+        $navChoices = [
+            MaltoseSiteConfig::DEFAULT_NAV_MENU => __('跟随主菜单位置', 'maltose'),
+            '0'                                 => __('不显示', 'maltose'),
+        ];
+        foreach (wp_get_nav_menus() as $menu) {
+            if ($menu instanceof WP_Term) {
+                $navChoices[(string) $menu->term_id] = (string) $menu->name;
+            }
+        }
+        $wp_customize->add_control(MaltoseSiteConfig::OPTION_NAV_MENU, [
+            'label'       => __('顶部导航菜单', 'maltose'),
+            'description' => __('菜单内容在「外观 → 菜单」中维护；这里只决定使用哪一个。', 'maltose'),
+            'section'     => 'maltose_nav',
+            'settings'    => MaltoseSiteConfig::OPTION_NAV_MENU,
+            'type'        => 'select',
+            'choices'     => $navChoices,
+        ]);
     }
 
     public static function enqueueCustomizerControls(): void {

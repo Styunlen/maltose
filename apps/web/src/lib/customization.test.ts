@@ -91,4 +91,78 @@ describe("getCustomizationPreview", () => {
       await getCustomizationPreview("preview_token_1234567890"),
     ).toBeNull();
   });
+
+  it("normalizes an unsaved preview menu snapshot", async () => {
+    process.env.WP_GRAPHQL_SECRET_KEY = "test-secret";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              ...payload,
+              navMenu: {
+                id: 12,
+                name: "Primary",
+                menuItems: {
+                  nodes: [
+                    { label: "Home", uri: "/", url: "https://wp.test/", order: 1 },
+                    {
+                      label: "Docs",
+                      uri: "https://docs.example/",
+                      url: "https://docs.example/",
+                      order: 2,
+                    },
+                    { label: "Broken", uri: 7, order: "3" },
+                    null,
+                  ],
+                },
+              },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+
+    const preview = await getCustomizationPreview("preview_token_1234567890");
+
+    expect(preview?.navMenu).toEqual({
+      id: 12,
+      name: "Primary",
+      menuItems: {
+        nodes: [
+          { label: "Home", uri: "/", url: "https://wp.test/", order: 1 },
+          {
+            label: "Docs",
+            uri: "https://docs.example/",
+            url: "https://docs.example/",
+            order: 2,
+          },
+          { label: "Broken", uri: "/", url: "", order: 3 },
+        ],
+      },
+    });
+  });
+
+  it("treats an explicit null navMenu as hidden and leaves old drafts untouched", async () => {
+    process.env.WP_GRAPHQL_SECRET_KEY = "test-secret";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ ...payload, navMenu: null }), {
+            status: 200,
+          }),
+      ),
+    );
+    const hidden = await getCustomizationPreview("preview_token_1234567890");
+    expect(hidden).toHaveProperty("navMenu", null);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 })),
+    );
+    const legacy = await getCustomizationPreview("preview_token_1234567890");
+    expect(legacy).not.toHaveProperty("navMenu");
+  });
 });

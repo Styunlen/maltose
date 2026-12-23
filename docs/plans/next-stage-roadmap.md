@@ -11,8 +11,8 @@
 |---|---|---|
 | 阶段 0：两个线上 bug 修复 | done | 已在生产 WordPress 同步并验证；媒体库后续修复已同步生产主题、待仓库提交 |
 | 阶段 1：开发站点提示与版本日志 | done | 已合并 `develop`（`908c4fc`）并部署 `dev.styunlen.cn`，Playwright 验收通过 |
-| 阶段 2：i18n 一期（中文默认 + 英文） | in progress（dev 已部署，待验收） | 提交 `c1a214e` 合并 `develop@40b8795` 并推送，Deploy Staging `51257765711` 成功，dev 健康接口指向 `40b8795`；共享 WordPress 已备份并同步。待你本人验收及生产/EdgeOne 另审。详见 §3。 |
-| 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | pending | 未开始 |
+| 阶段 2：i18n 一期（中文默认 + 英文） | done（本地/dev 验收通过，待统一发版） | 用户于 2026-12-23 确认验收通过（「验证通过」）。提交 `c1a214e` 合并 `develop@40b8795` 并推送，Deploy Staging `51257765711` 成功；共享 WordPress 已备份并同步。生产 Web 仍为 `v1.5.0`，最终统一发版及 EdgeOne 实测另审。详见 §3。 |
+| 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | in progress（本地实现与验证完成，待合并/部署） | 方案 2026-12-23 批准；分支 `feature/customizer-nav-menu-preview` 基于 `develop@aeec97a`，本地验证通过并推送本分支；尚未合并 `develop`、部署 dev 或同步共享 WP。详见 §4。 |
 | 阶段 4：说说独立标签、归档页与搜索 | pending | 未开始 |
 | 阶段 5：SSE 稳定性修复 | pending（部分必要项已提前完成） | 为全站匿名装饰频道提前完成 10s 心跳、断线/中断清理、公开频道校验与单测；nginx 真机与生产长连接复验仍待阶段 5 |
 | 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
@@ -135,6 +135,7 @@
 - **done（共享 WordPress 同步）**：同步前只读核对无不一致（本地 HEAD 与线上 9 个基线文件 MD5 一致，`includes/i18n/en.php` 不存在）。备份到 `/root/maltose-i18n-backup-20261223-133631/` 后同步 10 个文件（`functions.php`、`includes/i18n/en.php`、`includes/class-{admin-app,admin-settings,announcements,moments,customization}.php`、`assets/customizer/customizer-controls.js`、`assets/admin/admin.{js,css}`），远端 MD5 与本地一致、owner `www:www` 644；生产 PHP 8.6.0 lint 全部通过；`styunlen.cn` 首页 200，线上带 `?nocache=1` 拉取 `admin.js`/`admin.css` 与本地 MD5 一致（无参数 URL 被 CDN 旧缓存命中，后台通过 `filemtime` 版本参数取新包）。无选项、表或迁移变更。
 - **pending（验收与上线另审）**：真实 WordPress 后台与 Customizer 的英文切换由你本人在 dev/共享 WP 验收（本机无 PHP CLI，线上仅做 PHP lint 与存活检查）；生产 Web 仍为 `v1.5.0`，尚未发布阶段 2；最终发布前需在 EdgeOne 实测英文参数/Cookie 的缓存隔离。Web 构建客户端 JS 合计约 24.08 MB（gzip 5.50 MB）；后台 `admin.js` 从 736,834 B/gzip 239,112 B 增至 819,274 B/gzip 263,958 B。
 - 不改正文、管理员自定义内容、WP 核心/第三方/用户语言、邮件/通知模板、数据、API 契约、小程序或 CDN。无迁移，撤回本阶段代码和产物即可回退。未授权提交、推送、部署或同步共享 WP。
+- **验收（2026-12-23）**：用户确认「验证通过」，dev 双语切换、共享 WordPress 同步与缓存头验收通过；阶段 2 状态记为 done（待统一发版）。
 
 **范围**：
 - Astro 公开页面与共享 UI 的全部静态文案：导航/页头、移动端抽屉、首页、文章/页面模板 UI、归档/标签/分类/搜索、说说、评论/段落评论、reactions/表情选择器、登录/me/统计/时间线、空态/错误/分页/Toast 等。
@@ -175,6 +176,12 @@
 4. `apps/web/src/layouts/MainLayout.astro`：当 `maltose_customize_preview` 草稿存在且包含 `navMenu` 时，用 draft 的 `navMenu` 覆盖 `primaryMenu`；保留 `private, no-store` 与 `noindex` 响应头；模板和 `SiteHeader` 渲染结构不变。
 
 **验证**：本地/测试站 Customizer：切换菜单/隐藏即时更新 Astro 预览 iframe；在菜单面板增删改/排序已分配给顶栏的菜单项，预览刷新并显示新菜单；左侧栏模块编辑预览仍正常；发布后前台、后台 `SiteConfigPage` 与 GraphQL 读取一致；`footer` 菜单位置从外观→菜单中消失；页面标题/右侧按钮/布局无变化。
+
+### 实施记录（2026-12-23，方案已批准）
+
+- 分支：`feature/customizer-nav-menu-preview` 基于 `develop@aeec97a`；本地实现与验证完成并已提交推送，尚未合并 `develop`、部署 dev 或同步共享 WP。
+- **本地实现**：`functions.php` 只保留 `primary` 菜单位置并清理 `页脚菜单` 英语词条；`MaltoseSiteConfig` 抽出 `deriveNavMenuUri()` 与 `sanitizeNavMenuSnapshot()`，供现有 GraphQL 输出和预览草稿共用 URL→URI 规则；`MaltoseCustomization` 注册「顶部导航」section 与 `maltose_nav_menu` 控件（复用 `sanitizeNavMenu`），草稿 payload 增加 `navMenu`（隐藏/无菜单为 `null`；旧客户端未携带导航字段时不覆盖已发布菜单）；`customizer-controls.js` 从 `wp.customize` 设置收集当前/primary 菜单快照（含新建菜单负占位 ID），只对相关菜单设置触发既有 400ms 防抖刷新；`apps/web/src/lib/customization.ts` 解析 `navMenu`（区分缺失属性与 `null`），`MainLayout.astro` 在草稿显式携带时覆盖 `primaryMenu` 并保留 `private, no-store` / `noindex`。同步更新 ADR-0069、CONTEXT 与 `includes/i18n/en.php` 新文案。
+- **本地验证**：`apps/web/src/lib/customization.test.ts` 覆盖 `navMenu` 正常/隐藏/旧草稿缺失/非法节点；新增 `apps/web/src/lib/customizer-controls.test.ts` 以 JSDOM 模拟 `wp.customize` 覆盖隐藏、排序、无关菜单不刷新、新建菜单分配 primary、指定菜单与删除。`bun --bun run test` 通过（Web 60 文件/319 项、core 11/63、blocks 3/12，日志 `.omo/tmp/stage3-tests.log`）；`bun --bun run build` 退出 0（`.omo/tmp/stage3-build.log`）；`bun run check:php`（47 文件）、`node --check`、`git diff --check` 通过；Web `tsc` 仅既有 41 条、无新增，`apps/admin` tsc 退出 0。本地 Astro 构建 + 桩端点验证预览 URL 覆盖 `primaryMenu`（`Preview Home/Docs`）、`null` 隐藏、旧草稿保留已发布菜单，且均带 `private, no-store` 与 `noindex`（`.omo/tmp/stage3-preview.log`）。真实 WordPress Customizer 与发布后 GraphQL/REST 一致性需获批同步共享 WP 后验收（本机无 PHP CLI）。
 
 ---
 

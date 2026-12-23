@@ -44,7 +44,6 @@ add_action('after_setup_theme', static function (): void {
 
     register_nav_menus([
         'primary' => __('主菜单', 'maltose'),
-        'footer' => __('页脚菜单', 'maltose'),
     ]);
 });
 

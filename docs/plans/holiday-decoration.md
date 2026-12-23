@@ -1,4 +1,4 @@
-> 状态：首屏配色已完成本地验证，获批合入 develop 部署 dev；1.5.0 正式发布仍暂停。
+> 状态：1.5.0 已上线生产（PR #17，`main@eab1dca`），冰雪已启用。发布收尾与生产日志记录见文末；早期计划及各轮快照均为当时状态。
 
 # 节日限定装饰：冰雪首发与独立交付
 
@@ -126,7 +126,7 @@
 
 - **done（本地）**：修复 `apps/web/src/layouts/SidebarRight.tsx` 最新文章标题误用 `text-primary-foreground`：移除标题显式颜色，父菜单项使用 `text-sidebar-foreground` 与既有 `hover:text-primary`，使普通浅/深色和冰雪晴雪/雪夜都跟随侧栏前景色。仅改这一处配色，不改日期、评论、主按钮/选中 Tab/头像/日历及全局配色变量。
 - **本地验证**：Playwright（1600×1000，本地构建 + mock WP）4 态标题计算色与侧栏前景色一致：普通浅色 `#000000`/白底（21.0:1）、普通深色 `#d6d8d8`/`#232424`（10.87:1）、冰雪晴雪 `#0f2c3c`/白底（14.52:1）、冰雪雪夜 `#d7eaf5`/`#101e2b`（13.66:1）；悬停标题变为冰雪主色 `#1d78a3`，切换最新评论/最新文章正常。`bun --bun --filter @maltose/web test`（50 文件/255 测试）、`bun run build`、`bunx react-doctor --scope changed --base develop`、`git diff --check` 均 exit 0；日志 `.omo/tmp/sidebar-fix-*.log`。
-- **pending**：合并 `develop` 部署 dev 复核；随后从 `40e07a2` 准备独立 `release/1.5.0` 候选，待用户批准后合并 `main` 上线生产。
+- **done**：已合入 `develop` 并复核；独立候选包含修复 `61f2e77`。
 
 ### 1.5.0 上线前：首屏配色（2026-12-23）
 
@@ -136,6 +136,22 @@
 - **done（开发分支验证）**：`bun --bun --filter @maltose/web test` 265 项、`bun run build`、React Doctor 相对 develop、`git diff --check` 均 exit 0。额外 `bunx tsc --noEmit -p apps/web/tsconfig.json` exit 2，TypeScript API 用 HEAD 源码对照：41 条诊断一致，无新增。`.omo/tmp/paint-*.log`。原版减少动效初始化会清空配色，回归测试先失败再通过。`.omo/tmp/first-paint-check.js` 模拟延迟响应：1440×900、390×844 刷新分别采样 82、86 帧，仅冰雪色；同段关闭只有个人色，静态只有冰雪色；各 4 次加载共 4 次状态请求、4 次 SSE。`.omo/tmp/paint-edge.js` 验证深色、个人色、换段、减弱动效、接口失败后到期、存储异常、预览隔离及文章往返。
 - **done（独立候选）**：仅移入本轮 6 个 Web 文件，未携带其他开发差异。`bun --bun run test`（260 Web、63 core、12 blocks）、`bun run build`、`git diff --check` 均 exit 0。旧候选延迟响应测试出现个人色；新版桌面与移动刷新各 84 帧均为冰雪色。边界验证与开发分支一致。日志 `.omo/tmp/paint-candidate-*.log`。仅本地，无提交、推送或部署；回退仅撤本轮初始化与接管。
 - 2026-12-23：dev 刷新首屏个人色分别持续 487ms、312ms；浏览器暂扣状态响应时 CSS 已就绪，放行后才切换。`release/1.5.0@840236c` 暂不发布。
+- **done（dev 验收）**：修复 `71ce275` 合入 `develop@b8ad5d2`，Deploy Staging `51172775218` 成功。桌面浅色和手机深色在正常刷新与延迟状态响应时均未闪回个人色。候选通过 `.omo/tmp/first-paint-release-check.js` 与 `.omo/tmp/paint-release-edge.js` 复验后提交 `e8355dc`。
+
+### 生产发布候选（2026-12-23）
+
+- **修复合并与 dev 验证**：最新文章配色修复提交 `dbdb05c`，合并 `develop` 为 `4d77bb0` 并部署 dev（Deploy Staging run `51156029765` 成功；`dev.styunlen.cn/api/health` commit `4d77bb0`）。dev 实测普通浅/深色及实际冰雪（manual）右侧栏「最新文章」标题计算色分别为 `#000000`、`#d6d8d8`、`#0f2c3c`、`#d7eaf5`，与侧栏前景一致；dev 当前配置 `maltose_decorations_dev` 为 manual/ice-snow/medium（用户后台配置）。
+- **候选分支**：从历史基线 `40e07a2` 创建 `release/1.5.0`，合入 `feature/holiday-decoration`；仅移入已验收的冰雪修订（雪帽/底栏积雪、浅色可见度、移动标题宽度、后台设置/预览分栏）与本次右侧栏颜色修复。未包含 develop 上未验收的开发站提示/版本日志、`wp-html` 改动、表情灯箱/原图 Web 端、i18n 等。根 `package.json` 升至 `1.5.0`。
+- **候选验证**：`bun install --frozen-lockfile`、`bun --bun run test`（Web 49 文件/250、core 11/63、blocks 3/12）、`bun run build`、`bun run build:admin`、`bun run check:php`（46 文件）、admin TypeScript、`git diff --check` 均 exit 0。候选本地 Playwright（1600×1000，mock WP）核对普通浅/深色与冰雪浅/深色右侧栏标题颜色，均跟随侧栏前景；无开发站提示/版本日志；冰雪开关、雪帽、底部积雪与默认无装饰状态正常。
+- **生产 WordPress 与数据**：候选 WP 主题 11 个相关文件与生产共享 WP 的 md5 完全一致（含 `class-decorations.php`、`decorations-packs.json`、REST/DataRegistry、兼容基线及重建后 admin 资源）；无需再次同步、无需执行迁移。生产 WordPress 已有 `maltose_decorations_production`（用户配置 manual/ice-snow/light，三项效果开启，revision 1）与 `maltose_decorations_dev`；本候选不写入/覆盖这些选项。生产 Web 当前仍为 `v1.4.1`（`1f27811`）。
+
+### 1.5.0 发布收尾与生产日志（2026-12-23）
+
+- **done（生产）**：PR #17 合并至 `main@eab1dca`，Deploy Production `51233225588` 完成，生产健康接口指向同一提交，首页、文章、说说、匿名装饰 SSE 和状态接口均为 200。正式配置当时为手动冰雪、中雪、三项开启；桌面和移动刷新正常。未覆盖 WP 配置或执行迁移。
+- **done（运维）**：仅原地清空 `maltose-production-out-0.log`（逻辑大小 3,079,546,471 字节，已分配 5,227,020,288 字节），未备份、不可恢复。保留错误及旧实例日志；磁盘使用率 87% → 79%，inode 不变，正常请求后继续追加。应用和 PM2 均未重启。
+- 专用 `maltose-pm2-logrotate.timer` 每 5 分钟以 `deploy` 用户执行 `/etc/maltose-pm2-logrotate.conf`，独立状态目录 `/var/lib/maltose-pm2-logrotate/`。每路 50 MiB、6 份压缩历史加当前文件，`copytruncate` 保持写入句柄；检查间隔内可超量，复制截断间有微小漏记风险。`systemd-analyze verify`、`logrotate -d`（4 个目标）、非强制运行均通过，timer 为 active/enabled。回退仅停用定时器、撤回专用配置和 unit，重读 systemd。
+- **done（回合并校验）**：`main → develop` 非快进回合并保留开发站提示和冰雪标题雪帽，合并双方台账。`apps/`、`packages/`、`wordpress-theme/` 相对 `develop@b8ad5d2` 无差异，根版本与生产一致。`bun --bun run test`（265 Web、63 core、12 blocks）、`bun run build`、`bun run check:php`（46 文件）均 exit 0，见 `.omo/tmp/close-150-*.log`。附注标签 `v1.5.0` 指向 `eab1dca`。
+- **收尾验收**：以远端 `main` 为 `develop` 祖先、标签解引用与生产提交一致、该回合并对应的 Deploy Staging 记录和 dev 健康/刷新实测为准。仅通过后清理已合并的 release 分支、两处干净的临时工作树和三项专用预览。不改 WP、接口、业务或测试数据，不重新部署生产。
 
 ### 部署记录（2026-12-23）
 

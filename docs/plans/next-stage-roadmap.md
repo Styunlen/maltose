@@ -18,10 +18,10 @@
 | 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
 | 追加批次 B（2026-12-22）：`/分页测试` 插件区块修复 | done | 已合并 `develop`（`9d6471e`）并部署 `dev.styunlen.cn`；Playwright 直接/ClientRouter/重复进入验证通过（NextGEN 幻灯片 500px/11 slides；Kadence Posts 3 个 `.loop-entry`、缩略图 219×146）；待你本人验收后统一发版 |
 | 追加批次 C（2026-12-22）：表情包尺寸设置与原图查看 | done | 已合并 `develop`（`9d6471e`、`4d7e572`）并部署 dev；WP 主题已同步并执行迁移（备份 `/root/maltose-size-backup-20261222-221259/`）；dev Playwright 验证尺寸/原图/长按/Escape 保留选择器；待你本人验收后统一发版 |
-| 独立加急功能（2026-12-23）：节日限定装饰「冰雪」 | in progress（dev 已部署最新修订，待你验收） | 独立基线 `40e07a2` → `feature/holiday-decoration`；已合入 `develop` 并部署 dev（`/api/health` commit `cf9faa0`，含雪帽/底栏积雪与后台预览分栏修订）；共享 WP 主题及后台静态资源已备份并同步（最新备份 `/root/maltose-holiday-backup-20261223-032557`），PHP 8.5 lint 通过，未写 option/未执行迁移，正式站关闭；等 dev 验收后按独立 release 路径另审生产发布 |
+| 独立加急功能（2026-12-23）：节日限定装饰「冰雪」 | done（生产） | `v1.5.0`，PR #17 → `main@eab1dca`，生产部署及冒烟验证通过。正式站手动冰雪已生效；未捆绑待验收的其他 Web 功能，未执行迁移。 |
 | 跨阶段：dev 验收、用户审核、统一发版 | pending | 等待后续阶段完成 |
 
-### 当前工作区状态（2026-12-22）
+### 历史工作区快照（2026-12-22）
 
 - 分支：`develop` @ `be2a35c`（本地领先 `origin/develop` 1 个提交）。
 - 已提交内容：`2eff9c4`（admin bundle IIFE + 1593 缓存修复）、`3bc0761`（开发站点提示与版本日志）、`908c4fc`（合并到 develop）、`be2a35c`（本计划文档）；全局 `AGENTS.md` 工作流规则另有 dotfiles 提交 `6f48cb2`。
@@ -40,6 +40,8 @@
 - 2026-12-22 线上「自定义表情加载失败」为事故排查记录（只读）：爬虫 `45.115.26.203` 高频抓取 SSR 页面导致 PHP-FPM 打满、WPGraphQL 慢查询和 EdgeOne 554；停止后已恢复，未修改配置/数据，根因治理（WAF/限流、重页面保护）待单独审批。proxy 缓存评估见 `docs/research/graphql-proxy-cache-evaluation.md`，暂不实施。
 
 ## 执行记录 / 变更日志
+
+- 2026-12-23：冰雪独立发布 `v1.5.0`，含最新文章配色与首屏修复。`main → develop` 保留 dev 提示、版本日志和原有待验功能。另批清理生产单个超大 PM2 输出文件并启用每 5 分钟检查、每路 50 MiB × 7 份的轮转（见 `holiday-decoration.md`）。此前“不清理日志”约束仅对本次明确授权范围解除。后续阶段 2–5、统一验收和 WP 迁移整合仍按原计划。
 
 - 2026-12-21：批准本阶段方案。
 - 2026-12-21：提交 `2eff9c4`、`3bc0761`，合并并推送 `develop`（`908c4fc`）；Deploy Staging 成功，`dev.styunlen.cn` 验收阶段 1。

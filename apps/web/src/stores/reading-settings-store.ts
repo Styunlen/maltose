@@ -1,6 +1,7 @@
 "use client";
 
 import { atom } from "nanostores";
+import { defineMessages } from "@/lib/i18n";
 import {
   DEFAULT_SCROLL_FPS,
   normalizeReadingScrollFps,
@@ -62,16 +63,19 @@ export interface PrimaryPreset {
  * derives the foreground per preset (see `primaryForeground`). Keep this list
  * small and audited — arbitrary colours are intentionally not supported.
  */
-export const PRIMARY_PRESETS: PrimaryPreset[] = [
-  { name: "薄荷", value: "#00f0a0" },
-  { name: "青柠", value: "#a3e635" },
-  { name: "琥珀", value: "#f59e0b" },
-  { name: "珊瑚", value: "#f87171" },
-  { name: "天蓝", value: "#38bdf8" },
-  { name: "青绿", value: "#14b8a6" },
-  { name: "玫红", value: "#ec4899" },
-  { name: "紫罗兰", value: "#7c3aed" },
-];
+const presetNames = {
+  "#00f0a0": ["薄荷", "Mint"],
+  "#a3e635": ["青柠", "Lime"],
+  "#f59e0b": ["琥珀", "Amber"],
+  "#f87171": ["珊瑚", "Coral"],
+  "#38bdf8": ["天蓝", "Sky blue"],
+  "#14b8a6": ["青绿", "Teal"],
+  "#ec4899": ["玫红", "Rose"],
+  "#7c3aed": ["紫罗兰", "Violet"],
+} as const;
+const presetName = defineMessages(presetNames);
+export const PRIMARY_PRESETS: PrimaryPreset[] = (Object.keys(presetNames) as Array<keyof typeof presetNames>)
+  .map((value) => ({ value, get name() { return presetName(value); } }));
 
 export const readingSettingsStore = atom<ReadingSettings>(
   DEFAULT_READING_SETTINGS,

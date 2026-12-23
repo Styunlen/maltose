@@ -4,6 +4,7 @@ import * as React from "react";
 import { CheckCircle2, AlertTriangle, Info, Loader2, X } from "lucide-react";
 import { Toast } from "@animate-ui/react/primitives/base-ui/toast";
 import { cn } from "@/lib/utils";
+import { messages as t } from "@/lib/i18n/account";
 
 const ICONS = {
   success: CheckCircle2,
@@ -64,7 +65,7 @@ export default function Toaster() {
                   )}
                 </div>
                 <Toast.Close
-                  aria-label="关闭"
+          aria-label={t("common.close")}
                   className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   <X className="size-3.5" />

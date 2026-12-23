@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { commentDateValue, formatCommentTime } from "@maltose/core/time";
+import { commentDateValue } from "@maltose/core/time";
+import { formatCommentTime } from "@/lib/relative-time";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { CommentTooltipProvider } from "@/components/comment/CommentTooltipProvider";
@@ -60,7 +61,7 @@ import { ChevronDown, Pencil, Undo2 } from "lucide-react";
 import { scrollToElement, scrollToY } from "@/lib/scroll";
 import { subscribePostEvents } from "@/lib/post-events";
 import { applyReactionEvent } from "@/stores/reaction-store";
-import { t } from "@/lib/copy";
+import { t as dt } from "@/lib/i18n/discussion";
 import {
   clearCommentReturn,
   getCommentReturn,
@@ -464,7 +465,7 @@ export default function CommentSection({
         after: olderCursor,
       });
       const page = data?.nodeByUri?.comments;
-      if (!page) throw new Error("评论加载失败");
+      if (!page) throw new Error(dt("commentLoadFailed"));
       const nodes = withReplyCounts(
         normalizeCommentNodes(page.nodes, renderMd),
       );
@@ -490,7 +491,7 @@ export default function CommentSection({
         before: newerCursor,
       });
       const page = data?.nodeByUri?.comments;
-      if (!page) throw new Error("评论加载失败");
+      if (!page) throw new Error(dt("commentLoadFailed"));
       const nodes = withReplyCounts(
         normalizeCommentNodes(page.nodes, renderMd),
       );
@@ -529,7 +530,7 @@ export default function CommentSection({
    */
   const fetchCommentWindow = React.useCallback(
     async (databaseId: number) => {
-      if (!postUri) throw new Error("缺少文章地址");
+      if (!postUri) throw new Error(dt("missingPostUrl"));
       const cursor = btoa(`arrayconnection:${databaseId}`);
       const [olderData, newerData, targetData] = await Promise.all([
         requestCommentGraphQL(OLDER_COMMENTS_QUERY, {
@@ -553,7 +554,7 @@ export default function CommentSection({
       ]) {
         if (node?.databaseId != null) merged.set(node.databaseId, node);
       }
-      if (!merged.size) throw new Error("目标评论不存在或不可见");
+      if (!merged.size) throw new Error(dt("commentNotFound"));
       return {
         nodes: withReplyCounts(
           normalizeCommentNodes([...merged.values()], renderMd),
@@ -597,7 +598,7 @@ export default function CommentSection({
         setErrorNewer(false);
         scrollToCommentRow(databaseId);
         if (!win.nodes.some((c) => c.databaseId === databaseId)) {
-          throw new Error("目标评论不存在或不可见");
+          throw new Error(dt("commentNotFound"));
         }
       } catch (err) {
         console.error("Jump to comment failed:", err);
@@ -710,7 +711,7 @@ export default function CommentSection({
         uri: postUri,
       });
       const page = data?.nodeByUri?.comments;
-      if (!page) throw new Error("评论加载失败");
+      if (!page) throw new Error(dt("commentLoadFailed"));
       applyLatestPage(page);
       if (shouldScroll) setLatestToken((token) => token + 1);
     } catch (err) {
@@ -903,7 +904,7 @@ export default function CommentSection({
   // WP's `commentGroupMeta` is authoritative when present; otherwise derive
   // members from the loaded window so the header works before the theme
   // fields are deployed.
-  const groupTitle = groupTitleProp?.trim() || "群聊";
+  const groupTitle = groupTitleProp?.trim() || dt("groupChat");
 
   const derivedMembers = React.useMemo<GroupMember[]>(() => {
     const byKey = new Map<string, GroupMember & { last: number }>();
@@ -913,7 +914,7 @@ export default function CommentSection({
         ? `u:${node.databaseId}`
         : node?.email
           ? `e:${node.email}`
-          : `n:${node?.name || "匿名"}`;
+          : `n:${node?.name || dt("anonymous")}`;
       const last = commentDateValue(c);
       const relative = formatCommentTime(c).relative;
       const existing = byKey.get(key);
@@ -926,7 +927,7 @@ export default function CommentSection({
       } else {
         byKey.set(key, {
           databaseId: node?.databaseId ?? null,
-          name: node?.name || "匿名",
+          name: node?.name || dt("anonymous"),
           avatarUrl: node?.avatar?.url || null,
           messageCount: 1,
           lastActiveAt: relative,
@@ -1537,7 +1538,7 @@ export default function CommentSection({
         }}
       >
         <Undo2 aria-hidden="true" />
-        返回阅读
+        {dt("commentsReturnReading")}
       </button>
     ) : null;
 
@@ -1581,7 +1582,7 @@ export default function CommentSection({
               }}
             >
               <span style={{ fontSize: "0.85rem" }}>
-                请点击正文中要绑定到的段落（虚线高亮处）
+                {dt("rebindHint")}
               </span>
               <button
                 type="button"
@@ -1595,7 +1596,7 @@ export default function CommentSection({
                   textDecoration: "underline",
                 }}
               >
-                取消
+                {dt("cancel")}
               </button>
             </div>
           )}
@@ -1660,8 +1661,8 @@ export default function CommentSection({
                 className="absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-primary px-3.5 py-1.5 text-[0.72rem] font-bold text-primary-foreground shadow-md"
               >
                 {pendingNewComments === 1
-                  ? t("comments.newOne")
-                  : t("comments.newMany", { count: pendingNewComments })}
+                  ? dt("newCommentOne")
+                  : dt("newCommentMany", { count: pendingNewComments })}
               </button>
             )}
             {showReturn && (
@@ -1670,7 +1671,7 @@ export default function CommentSection({
                 onClick={() => void handleReturnLatest()}
                 className="absolute bottom-3 right-3 z-20 rounded-full border border-border bg-background/90 px-3.5 py-1.5 text-[0.72rem] font-bold text-foreground shadow-md backdrop-blur transition-colors hover:bg-primary/10 hover:text-primary"
               >
-                回到最新
+                {dt("backToLatest")}
               </button>
             )}
             </div>
@@ -1683,7 +1684,7 @@ export default function CommentSection({
                   color: "var(--foreground)",
                 }}
               >
-                群里还没人说话
+                {dt("groupEmpty")}
               </p>
               <p
                 style={{
@@ -1693,7 +1694,7 @@ export default function CommentSection({
                   color: "var(--muted-foreground)",
                 }}
               >
-                来第一句，开个场？
+                {dt("groupFirstComment")}
               </p>
             </div>
           )}
@@ -1717,17 +1718,17 @@ export default function CommentSection({
                 long drafts and the reading tools are not trapped underneath it. */}
             {isMobileViewport && isOpen && composerDocked && !composerCollapsed && (
               <div className="comments-composer-dock__bar">
-                <span className="comments-composer-dock__bar-label">写评论</span>
+                <span className="comments-composer-dock__bar-label">{dt("writeComment")}</span>
                 <button
                   type="button"
                   className="comments-composer-dock__collapse"
-                  aria-label="收起评论框"
+                  aria-label={dt("collapseCommentBox")}
                   aria-expanded="true"
                   aria-controls="comments-composer-dock"
                   onClick={() => setCollapsedPreference(true)}
                 >
                   <ChevronDown aria-hidden="true" />
-                  收起
+                  {dt("collapse")}
                 </button>
               </div>
             )}
@@ -1757,7 +1758,7 @@ export default function CommentSection({
               title={groupTitle}
               joinCopy={groupJoinCopy}
               joinLabel={groupJoinLabel}
-              closedLabel={`📕 ${groupTitle}已关闭`}
+              closedLabel={dt("closedGroup", { title: groupTitle })}
               restore={{
                 surface: "main",
                 parentId,
@@ -1791,13 +1792,13 @@ export default function CommentSection({
                   type="button"
                   ref={composerFabRef}
                   className="comments-composer-fab"
-                  aria-label="展开评论框"
+                  aria-label={dt("expandCommentBox")}
                   aria-expanded="false"
                   aria-controls="comments-composer-dock"
                   onClick={() => setCollapsedPreference(false)}
                 >
                   <Pencil aria-hidden="true" />
-                  写评论
+                  {dt("writeComment")}
                 </button>
               </div>
             )}
@@ -1811,10 +1812,10 @@ export default function CommentSection({
             onOpenChange={(o) => {
               if (!o) setPendingEdit(null);
             }}
-            title="丢弃未保存的编辑？"
-            description="当前有一条评论正在编辑中。切换编辑目标将丢弃其未保存的内容。"
-            confirmLabel="丢弃并切换"
-            cancelLabel="取消"
+            title={dt("discardEditTitle")}
+            description={dt("discardEditDescription")}
+            confirmLabel={dt("discardAndSwitch")}
+            cancelLabel={dt("cancel")}
             onConfirm={() => {
               if (!pendingEdit) return;
               const { id, scope } = pendingEdit;
@@ -1828,10 +1829,10 @@ export default function CommentSection({
             onOpenChange={(o) => {
               if (!o) setDeleteTarget(null);
             }}
-            title="删除评论"
-            description="确定要删除此评论吗？删除后不可恢复。"
-            confirmLabel="删除"
-            cancelLabel="取消"
+            title={dt("deleteComment")}
+            description={dt("deleteCommentDescription")}
+            confirmLabel={dt("delete")}
+            cancelLabel={dt("cancel")}
             onConfirm={async () => {
               if (!deleteTarget) return;
               try {

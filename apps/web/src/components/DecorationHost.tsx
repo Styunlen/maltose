@@ -19,6 +19,7 @@ import {
   requestDecorationState,
 } from "@/lib/decoration-first-paint";
 import SnowfallCanvas from "@/components/SnowfallCanvas";
+import { t as c, decorationPackName } from "@/lib/i18n/chrome";
 
 export interface DecorationPreviewInput {
   status: "ok" | "expired" | "unavailable" | "invalid-query";
@@ -150,29 +151,32 @@ function preservePreviewLinks(): () => void {
 
 function PreviewBanner({ preview }: { preview: DecorationPreviewInput }) {
   if (preview.status === "ok") {
-    const envLabel = preview.environment === "dev" ? "开发站试运行" : "正式站草稿";
-    const packLabel = preview.snapshot?.current?.name ?? "无生效装饰";
+    const envLabel = preview.environment === "dev" ? c("chrome.previewDev") : c("chrome.previewProduction");
+    const packLabel = decorationPackName(
+      preview.snapshot?.current?.packId,
+      preview.snapshot?.current?.name ?? c("chrome.noDecoration"),
+    );
     return (
       <div className="decor-preview-badge" role="status" aria-live="polite">
-        <span className="decor-preview-badge__tag">预览</span>
+        <span className="decor-preview-badge__tag">{c("chrome.preview")}</span>
         <span>
           {envLabel} · {packLabel}
-          {preview.simulated ? " · 模拟时间" : " · 当前时间"}
-          {preview.forcedPackId ? " · 指定装饰包" : ""}
-          {" · 仅草稿，不影响访客"}
+          {preview.simulated ? ` · ${c("chrome.simulatedTime")}` : ` · ${c("chrome.currentTime")}`}
+          {preview.forcedPackId ? ` · ${c("chrome.forcedPack")}` : ""}
+          {` · ${c("chrome.draftOnly")}`}
         </span>
       </div>
     );
   }
   const message =
     preview.status === "expired"
-      ? "预览草稿已过期，请返回后台重新生成预览。"
+      ? c("chrome.previewExpired")
       : preview.status === "invalid-query"
-        ? preview.details || "预览参数无效，请返回后台调整。"
-        : "无法读取预览草稿，请返回后台重试。";
+        ? preview.details || c("chrome.previewInvalid")
+        : c("chrome.previewReadError");
   return (
     <div className="decor-preview-badge decor-preview-badge--error" role="alert">
-      <span className="decor-preview-badge__tag">预览不可用</span>
+      <span className="decor-preview-badge__tag">{c("chrome.previewUnavailable")}</span>
       <span>{message}</span>
     </div>
   );

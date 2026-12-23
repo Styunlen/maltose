@@ -36,6 +36,8 @@ import ArticleImageLightbox from "../article/ArticleImageLightbox";
 import {
   collectArticleMediaIds,
 } from "@lib/article-media-originals";
+import { messages as content } from "@/lib/i18n/content";
+import { getLang, localizedHref } from "@/lib/i18n";
 
 // Blogger's WordPress user ids (from env, comma-separated, default [1]).
 // Multiple ids cover legacy duplicate accounts (e.g. 1 and 97) so every
@@ -358,7 +360,7 @@ if (articleBundle) {
               ? node.categories.nodes.map((category) => (
                   <LiquidButton
                     className="term-link"
-                    href={category.uri}
+                    href={localizedHref(category.uri)}
                     style={{
                       background:
                         "var(--term-link-bg, color-mix(in oklch, var(--muted) 100%, transparent)) !important",
@@ -382,7 +384,7 @@ if (articleBundle) {
           />
           {wordCount > 0 && (
             <>
-              <span class="meta-item" title="字数">
+              <span class="meta-item" title={content.t("wordCountTitle")}>
                 <span class="meta-icon-chip chip-coral" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M17 10H3" />
@@ -391,16 +393,16 @@ if (articleBundle) {
                     <path d="M17 18H3" />
                   </svg>
                 </span>
-                {wordCount.toLocaleString("en-US")} 字
+                {content.t(wordCount === 1 ? "wordCountOne" : "wordCount", { count: wordCount.toLocaleString(getLang() === "en" ? "en-US" : "zh-CN") })}
               </span>
-              <span class="meta-item" title="阅读时长">
+              <span class="meta-item" title={content.t("readingTimeTitle")}>
                 <span class="meta-icon-chip chip-violet" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10" />
                     <polyline points="12 6 12 12 16 14" />
                   </svg>
                 </span>
-                {readingMinutes} 分钟
+                {content.t(readingMinutes === 1 ? "readingTimeOne" : "readingTime", { count: readingMinutes })}
               </span>
             </>
           )}
@@ -419,16 +421,16 @@ if (articleBundle) {
               <path d="M8 2v4" />
               <path d="M3 10h18" />
             </svg>
-            发布于 {formatPostDate(node.date)}
+            {content.t("publishedAt", { date: formatPostDate(node.date) })}
           </time>
         )}
         {node.modified && node.modified !== node.date && (
-          <time datetime={node.modified} title="最后修改">
+          <time datetime={node.modified} title={content.t("lastModified")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
               <path d="M21 3v5h-5" />
             </svg>
-            更新于 {formatPostDate(node.modified)}
+            {content.t("updatedAt", { date: formatPostDate(node.modified) })}
           </time>
         )}
       </div>
@@ -450,14 +452,14 @@ if (articleBundle) {
               <path d="M8 2v4" />
               <path d="M3 10h18" />
             </svg>
-            发布于 {formatPostDate(node.date, true)}
+            {content.t("publishedAt", { date: formatPostDate(node.date, true) })}
           </time>
-          <time datetime={node.modified} title="最后修改">
+          <time datetime={node.modified} title={content.t("lastModified")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
               <path d="M21 3v5h-5" />
             </svg>
-            更新于 {formatPostDate(node.modified, true)}
+            {content.t("updatedAt", { date: formatPostDate(node.modified, true) })}
           </time>
         </div>
         {
@@ -469,8 +471,10 @@ if (articleBundle) {
                 <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
               </svg>
               <span>
-                本文发布于 {formatPostDate(node.date)}，
-                最后更新于 {daysSinceModified} 天前，其中的信息可能已经有所发展或是发生改变。
+                {content.t("stalenessNotice", {
+                  published: formatPostDate(node.date),
+                  days: daysSinceModified,
+                })}
               </span>
             </div>
           )
@@ -479,13 +483,13 @@ if (articleBundle) {
           showSummary && (
             <section class="summary-card" aria-labelledby="article-summary-title">
               <div class="summary-head">
-                <h2 id="article-summary-title" class="summary-title font-display">文章摘要</h2>
+                <h2 id="article-summary-title" class="summary-title font-display">{content.t("articleSummary")}</h2>
                 <button id="article-summary-shuffle" class="summary-shuffle" type="button">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
                     <path d="M21 3v5h-5" />
                   </svg>
-                  换一条
+                  {content.t("shuffleSummary")}
                 </button>
               </div>
               <p id="article-summary-text" class="summary-text" aria-live="polite">{summaryText}…</p>
@@ -524,12 +528,12 @@ if (articleBundle) {
 
         {
           postTags.length > 0 && (
-            <div class="post-tags" aria-label="文章标签">
+            <div class="post-tags" aria-label={content.t("articleTags")}>
               <div class="post-tags-list">
                 {postTags.map((tag: any) => (
                   <a
                     class={`post-tag tag-${tagHue(tag.name)}`}
-                    href={tag.uri}
+                    href={localizedHref(tag.uri)}
                     key={tag.uri}
                   >
                     <svg class="post-tag-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -557,12 +561,12 @@ if (articleBundle) {
           </div>
         )}
 
-        <section class="post-end" aria-label="作者与相关推荐">
+        <section class="post-end" aria-label={content.t("authorAndRelated")}>
           {
             siteInfo.title && (
               <div class="author-card">
                 <div class="author-avatar" aria-hidden="true">
-                  {siteInfo.title.trim().charAt(0) || "博"}
+                  {siteInfo.title.trim().charAt(0) || content.t("authorInitial")}
                 </div>
                 <div class="author-info">
                   <p class="author-name font-display">{siteInfo.title}</p>
@@ -571,13 +575,13 @@ if (articleBundle) {
                   )}
                 </div>
                 <div class="author-actions">
-                  <a class="author-btn author-btn--primary" href="/about">
+                  <a class="author-btn author-btn--primary" href={localizedHref("/about")}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M4 11a9 9 0 0 1 9 9" />
                       <path d="M4 4a16 16 0 0 1 16 16" />
                       <circle cx="5" cy="19" r="1" />
                     </svg>
-                    <span>订阅</span>
+                    <span>{content.t("subscribe")}</span>
                   </a>
                   <button class="author-btn author-btn--ghost" type="button" data-share-post>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -585,27 +589,27 @@ if (articleBundle) {
                       <polyline points="16 6 12 2 8 6" />
                       <line x1="12" x2="12" y1="2" y2="15" />
                     </svg>
-                    <span data-share-label>分享</span>
+                    <span data-share-label data-copy-success={content.t("copied")}>{content.t("share")}</span>
                   </button>
                 </div>
               </div>
             )
           }
 
-          <div class="copyright-card" aria-label="著作权声明">
+          <div class="copyright-card" aria-label={content.t("copyrightNotice")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10" />
               <path d="M14.5 9a3.5 3.5 0 1 0 0 6" />
             </svg>
             <div class="copyright-body">
               <p class="copyright-license">
-                本文采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> 协议进行授权，如无注明均为原创，转载请注明出处。
+                {content.t("copyrightLicense")} <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>{content.t("copyrightLicenseTail")}
               </p>
               <p class="copyright-facts">
-                <span>标题：{node.title}</span>
-                <span>作者：{siteInfo.title || "本站"}</span>
+                <span>{content.t("titleLabel", { title: node.title })}</span>
+                <span>{content.t("authorLabel", { author: siteInfo.title || content.t("siteName") })}</span>
                 <span>
-                  链接：
+                  {content.t("linkLabel")}
                   <a href={Astro.url.href} rel="nofollow">{Astro.url.href}</a>
                 </span>
               </p>
@@ -614,18 +618,18 @@ if (articleBundle) {
 
           {/* 上一篇/下一篇：读完正文 → 分享/评论互动 → 继续阅读邻接文章 */}
           {(prevPost || nextPost) && (
-            <nav class="adjacent-nav" aria-label="上一篇下一篇">
+            <nav class="adjacent-nav" aria-label={content.t("adjacentPosts")}>
               {prevPost ? (
-                <a class="adjacent-link adjacent-link--prev" href={prevPost.uri}>
-                  <span class="adjacent-direction">← 上一篇</span>
+                <a class="adjacent-link adjacent-link--prev" href={localizedHref(prevPost.uri)}>
+                  <span class="adjacent-direction">{content.t("previousPost")}</span>
                   <span class="adjacent-title">{prevPost.title}</span>
                 </a>
               ) : (
                 <span class="adjacent-link adjacent-link--empty" aria-hidden="true" />
               )}
               {nextPost ? (
-                <a class="adjacent-link adjacent-link--next" href={nextPost.uri}>
-                  <span class="adjacent-direction">下一篇 →</span>
+                <a class="adjacent-link adjacent-link--next" href={localizedHref(nextPost.uri)}>
+                  <span class="adjacent-direction">{content.t("nextPost")}</span>
                   <span class="adjacent-title">{nextPost.title}</span>
                 </a>
               ) : (
@@ -643,7 +647,7 @@ if (articleBundle) {
           currentUserId={Astro.locals.wpUserId}
           user={Astro.locals.user}
           commentStatus={node.commentStatus ?? "closed"}
-          groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+          groupTitle={commentGroupConfig?.commentGroupTitle || content.t("groupChat")}
           groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
           groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
           siteOwnerUserIds={siteOwnerUserIds}
@@ -667,7 +671,7 @@ if (articleBundle) {
           blockClientIds={blockClientIds}
           historyPublicDefault={historyPublicDefault}
           commentsPageInfo={node.comments?.pageInfo}
-          groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+          groupTitle={commentGroupConfig?.commentGroupTitle || content.t("groupChat")}
           groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
           groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
           groupMeta={commentGroupMeta}
@@ -679,10 +683,10 @@ if (articleBundle) {
         {
           relatedPosts.length > 0 && (
             <div class="related-section">
-              <h2 class="related-title font-display">喜欢这篇文章的人也看了</h2>
+              <h2 class="related-title font-display">{content.t("relatedPostsTitle")}</h2>
               <div class="related-grid">
                 {relatedPosts.map((p) => (
-                  <a class="related-card" href={p.uri}>
+                  <a class="related-card" href={localizedHref(p.uri)}>
                     {p.featuredImage?.node?.sourceUrl ? (
                       <img
                         class="related-thumb"
@@ -706,7 +710,7 @@ if (articleBundle) {
                         </svg>
                         {formatPostDate(p.date)}
                         <span aria-hidden="true">·</span>
-                        {p.viewCount ?? 0} 浏览
+                          {content.t((p.viewCount ?? 0) === 1 ? "viewCountOne" : "viewCount", { count: p.viewCount ?? 0 })}
                       </span>
                     </span>
                   </a>
@@ -766,7 +770,7 @@ if (articleBundle) {
           currentUserId={Astro.locals.wpUserId}
           user={Astro.locals.user}
           commentStatus={node.commentStatus ?? "closed"}
-          groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+          groupTitle={commentGroupConfig?.commentGroupTitle || content.t("groupChat")}
           groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
           groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
           siteOwnerUserIds={siteOwnerUserIds}
@@ -790,7 +794,7 @@ if (articleBundle) {
           blockClientIds={blockClientIds}
           historyPublicDefault={historyPublicDefault}
           commentsPageInfo={node.comments?.pageInfo}
-          groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+          groupTitle={commentGroupConfig?.commentGroupTitle || content.t("groupChat")}
           groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
           groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
           groupMeta={commentGroupMeta}
@@ -858,7 +862,7 @@ if (articleBundle) {
         const label = shareBtn.querySelector("[data-share-label]");
         if (label) {
           const original = label.textContent;
-          label.textContent = "已复制";
+          label.textContent = label.getAttribute("data-copy-success") || "Copied";
           setTimeout(() => { label.textContent = original; }, 2000);
         }
       } catch {}

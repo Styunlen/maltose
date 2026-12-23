@@ -27,6 +27,7 @@ import {
   type ReadingScrollFps,
   type ReadingShadow,
 } from "@/stores/reading-settings-store";
+import { t as c, decorationPackName } from "@/lib/i18n/chrome";
 
 /**
  * Shared reader-preferences panel (ADR-0048). Rendered in three containers —
@@ -131,29 +132,6 @@ function PanelSwitch({
   );
 }
 
-const FONT_OPTIONS: Array<{ value: ReadingFont; label: string }> = [
-  { value: "sans", label: "Sans Serif" },
-  { value: "serif", label: "Serif" },
-];
-
-const SHADOW_OPTIONS: Array<{ value: ReadingShadow; label: string }> = [
-  { value: "light", label: "浅" },
-  { value: "deep", label: "深" },
-];
-
-const FILTER_OPTIONS: Array<{ value: ReadingFilter; label: string }> = [
-  { value: "none", label: "关闭" },
-  { value: "sunset", label: "日落" },
-  { value: "darken", label: "暗化" },
-  { value: "grayscale", label: "灰度" },
-];
-
-const SCROLL_FPS_OPTIONS: Array<{ value: ReadingScrollFps; label: string }> = [
-  { value: "auto", label: "跟随屏幕" },
-  { value: 60, label: "60 FPS" },
-  { value: 30, label: "30 FPS" },
-];
-
 export default function ReadingSettingsPanel({
   className,
 }: {
@@ -170,55 +148,74 @@ export default function ReadingSettingsPanel({
   }, []);
 
   const foreground = primaryForeground(settings.primary);
+  const fontOptions: Array<{ value: ReadingFont; label: string }> = [
+    { value: "sans", label: c("chrome.sans") },
+    { value: "serif", label: c("chrome.serif") },
+  ];
+  const shadowOptions: Array<{ value: ReadingShadow; label: string }> = [
+    { value: "light", label: c("chrome.light") },
+    { value: "deep", label: c("chrome.dark") },
+  ];
+  const filterOptions: Array<{ value: ReadingFilter; label: string }> = [
+    { value: "none", label: c("chrome.off") },
+    { value: "sunset", label: c("chrome.sunset") },
+    { value: "darken", label: c("chrome.darken") },
+    { value: "grayscale", label: c("chrome.grayscale") },
+  ];
+  const scrollFpsOptions: Array<{ value: ReadingScrollFps; label: string }> = [
+    { value: "auto", label: c("chrome.followRefresh") },
+    { value: 60, label: "60 FPS" },
+    { value: 30, label: "30 FPS" },
+  ];
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
-      <PanelRow label="夜间模式">
+      <PanelRow label={c("chrome.nightMode")}>
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/40 p-2.5">
           <div className="flex items-center gap-2 text-xs text-foreground/70">
             {dark ? <Moon className="size-3.5" /> : <Sun className="size-3.5" />}
-            <span>{dark ? "深色" : "浅色"}</span>
+            <span>{dark ? c("chrome.darkColor") : c("chrome.lightColor")}</span>
           </div>
           <PanelSwitch
             checked={dark}
             onChange={() => toggleTheme()}
-            label="夜间模式"
+            label={c("chrome.nightMode")}
           />
         </div>
       </PanelRow>
 
-      <PanelRow label="字体">
+      <PanelRow label={c("chrome.font")}>
         <Segmented
-          label="字体"
+          label={c("chrome.font")}
           value={settings.font}
-          options={FONT_OPTIONS}
+          options={fontOptions}
           columns={2}
           onChange={(font) => updateReadingSettings({ font })}
         />
       </PanelRow>
 
-      <PanelRow label="阴影">
+      <PanelRow label={c("chrome.shadow")}>
         <Segmented
-          label="阴影"
+          label={c("chrome.shadow")}
           value={settings.shadow}
-          options={SHADOW_OPTIONS}
+          options={shadowOptions}
           columns={2}
           onChange={(shadow) => updateReadingSettings({ shadow })}
         />
       </PanelRow>
 
-      <PanelRow label="滤镜">
+      <PanelRow label={c("chrome.filter")}>
         <Segmented
-          label="滤镜"
+          label={c("chrome.filter")}
           value={settings.filter}
-          options={FILTER_OPTIONS}
+          options={filterOptions}
           columns={4}
           onChange={(filter) => updateReadingSettings({ filter })}
         />
       </PanelRow>
 
       <PanelRow
-        label="圆角"
+        label={c("chrome.radius")}
         hint={
           <span className="font-mono text-[0.68rem] text-muted-foreground">
             {settings.radius}px
@@ -231,7 +228,7 @@ export default function ReadingSettingsPanel({
           max={30}
           step={1}
           value={settings.radius}
-          aria-label="圆角"
+          aria-label={c("chrome.radius")}
           onChange={(event) =>
             updateReadingSettings({ radius: Number(event.target.value) })
           }
@@ -240,16 +237,16 @@ export default function ReadingSettingsPanel({
       </PanelRow>
 
       <PanelRow
-        label="主题色"
+        label={c("chrome.accent")}
         hint={
           <span className="text-[0.68rem] text-muted-foreground">
-            前景自动：{foreground === "#000000" ? "黑字" : "白字"}
+            {c("chrome.foregroundAuto", { color: foreground === "#000000" ? c("chrome.black") : c("chrome.white") })}
           </span>
         }
       >
         <div
           role="radiogroup"
-          aria-label="主题色"
+          aria-label={c("chrome.accent")}
           className="flex flex-wrap gap-2 pt-0.5"
         >
           {PRIMARY_PRESETS.map((preset) => {
@@ -261,7 +258,7 @@ export default function ReadingSettingsPanel({
                 type="button"
                 role="radio"
                 aria-checked={active}
-                aria-label={`主题色 ${preset.name}`}
+                aria-label={`${c("chrome.accent")} ${preset.name}`}
                 title={preset.name}
                 onClick={() => updateReadingSettings({ primary: preset.value })}
                 style={{ background: preset.value }}
@@ -280,52 +277,52 @@ export default function ReadingSettingsPanel({
             role="status"
             className="rounded-lg border border-primary/25 bg-primary/10 px-2.5 py-2 text-[0.68rem] leading-relaxed text-foreground/75"
           >
-            本次节日配色生效中；新选择的个人色将在本次装饰结束后生效。
+            {c("chrome.seasonalActive")}
           </p>
         )}
       </PanelRow>
 
       {decoration.snapshot?.current && (
         <PanelRow
-          label={`节日装饰 · ${decoration.snapshot.current.name}`}
+          label={`${c("chrome.seasonal")} · ${decorationPackName(decoration.snapshot.current.packId, decoration.snapshot.current.name)}`}
           hint={
             <span className="text-[0.68rem] text-muted-foreground">
-              仅本次展示
+              {c("chrome.thisDisplayOnly")}
             </span>
           }
         >
           <Segmented<VisitorDecorationChoice>
-            label="节日装饰偏好"
+            label={c("chrome.decorationPreference")}
             value={decoration.choice}
             options={[
-              { value: "follow", label: "跟随站点" },
-              { value: "static", label: "仅静态" },
-              { value: "off", label: "关闭" },
+              { value: "follow", label: c("chrome.followSite") },
+              { value: "static", label: c("chrome.staticOnly") },
+              { value: "off", label: c("chrome.off") },
             ]}
             columns={3}
             onChange={(choice) => setVisitorDecorationChoice(choice)}
           />
           <p className="text-[0.68rem] leading-relaxed text-muted-foreground">
-            只记到本次展示结束；下一轮开始会重新跟随站点。仅静态会停下飘雪，保留积雪和配色；关闭会退出本次全部节日装饰。
-            {decoration.preview ? "（预览模式不会保存访客偏好）" : ""}
+            {c("chrome.decorationHint")}
+            {decoration.preview ? c("chrome.previewNotSaved") : ""}
           </p>
         </PanelRow>
       )}
 
       <PanelRow
-        label="滚动帧率上限"
+        label={c("chrome.scrollFps")}
         hint={
           <span className="font-mono text-[0.68rem] text-muted-foreground">
             {settings.scrollFps === "auto"
-              ? "跟随屏幕刷新率"
-              : `最高 ${settings.scrollFps}fps`}
+              ? c("chrome.followRefresh")
+              : c("chrome.maxFps", { fps: settings.scrollFps })}
           </span>
         }
       >
         <Segmented
-          label="滚动帧率上限"
+          label={c("chrome.scrollFps")}
           value={settings.scrollFps}
-          options={SCROLL_FPS_OPTIONS}
+          options={scrollFpsOptions}
           columns={3}
           onChange={(scrollFps) => updateReadingSettings({ scrollFps })}
         />
@@ -337,7 +334,7 @@ export default function ReadingSettingsPanel({
         className="inline-flex items-center gap-1.5 self-start text-xs text-muted-foreground transition-colors hover:text-primary"
       >
         <RotateCcw className="size-3.5" />
-        恢复默认
+        {c("chrome.reset")}
       </button>
     </div>
   );

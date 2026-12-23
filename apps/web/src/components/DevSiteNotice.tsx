@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/copy";
+import { t } from "@/lib/i18n";
 import DevProgressDialog from "./DevProgressDialog";
 
 export default function DevSiteNotice({

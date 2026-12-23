@@ -1,6 +1,7 @@
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type { FriendStatus, FriendWithStatus } from "@lib/friends";
+import { t } from "@/lib/i18n/browse";
 
 type FriendSource = "legacy" | "astrahub";
 
@@ -101,7 +102,7 @@ export default function FriendCard({
               overflow: "hidden",
             }}
           >
-            {isDead ? "暂时无法访问" : friend.info}
+            {isDead ? t("browse.friend.unavailable") : friend.info}
           </p>
         </div>
         <div style={{ marginLeft: "1rem", flexShrink: 0 }}>
@@ -122,7 +123,7 @@ export default function FriendCard({
               transition: "all 0.2s",
             }}
             aria-label="Visit website"
-            title={isDead ? "站点可能已失效，仍可尝试访问" : "访问站点"}
+            title={isDead ? t("browse.friend.maybeDown") : t("browse.friend.visit")}
           >
             <svg
               width={20}

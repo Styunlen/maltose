@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { t } from "@/lib/copy";
+import { t } from "@/lib/i18n";
 
 interface CenteredModalProps {
   open: boolean;

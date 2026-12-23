@@ -1,3 +1,5 @@
+import { messages as t } from "@/lib/i18n/account";
+
 /**
  * Shared copy for in-site notification rows/toasts.
  *
@@ -10,34 +12,29 @@ export type NotificationCopyInput = {
   commentId?: number | null;
 };
 
-const LABELS = {
-  page: {
-    reply: "回复了你的评论",
-    post: "评论了这篇文章",
-  },
-  inline: {
-    reply: "回复了你",
-    post: "评论了文章",
-  },
-} as const;
-
 export function notificationActionLabel(
   item: NotificationCopyInput,
   variant: "page" | "inline" = "page",
 ): string {
-  if (item.type === "reply") return LABELS[variant].reply;
+  if (item.type === "reply") {
+    return variant === "page"
+      ? t("notification.replyPage")
+      : t("notification.replyInline");
+  }
   if (item.type === "reaction") {
     return (item.commentId ?? 0) > 0
-      ? "给你的评论添加了反应"
-      : "给文章添加了反应";
+      ? t("notification.reactionComment")
+      : t("notification.reactionPost");
   }
-  return LABELS[variant].post;
+  return variant === "page"
+    ? t("notification.postPage")
+    : t("notification.postInline");
 }
 
 export function notificationToastTitle(
   actorName: string | undefined,
   item: NotificationCopyInput,
 ): string {
-  const actor = actorName || "有人";
+  const actor = actorName || t("account.someone");
   return `${actor} ${notificationActionLabel(item, "inline")}`;
 }

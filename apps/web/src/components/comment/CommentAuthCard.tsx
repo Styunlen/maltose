@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { t } from "@/lib/i18n/discussion";
+import { localizedHref } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import ProfileForm from "@/components/ProfileForm";
 import { sendEmailOtp, verifyEmailOtp } from "@/api/web/auth";
@@ -27,8 +29,8 @@ export interface CommentAuthCardProps {
 
 export default function CommentAuthCard({
   title,
-  joinCopy = "用邮箱验证码加入，和大家一起吐槽这篇",
-  joinLabel = "加入群聊",
+  joinCopy = t("authJoinCopy"),
+  joinLabel = t("joinGroup"),
   onJoined,
   onLogin,
   compact = false,
@@ -47,9 +49,9 @@ export default function CommentAuthCard({
   useEffect(() => {
     // 次入口：已有账号走 /login，带回当前页 + 评论区锚点。
     setLoginHref(
-      `/login?redirect=${encodeURIComponent(
+      localizedHref(`/login?redirect=${encodeURIComponent(
         `${window.location.pathname}${window.location.search}#comments-section`,
-      )}`,
+      )}`),
     );
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -57,8 +59,8 @@ export default function CommentAuthCard({
   }, []);
 
   const ariaLabel = title?.trim()
-    ? `加入《${title.trim()}》的群聊`
-    : "加入群聊";
+    ? t("joinTitle", { title: title.trim() })
+    : t("joinGroup");
 
   const goToComments = () => {
     if (onJoined) {
@@ -78,7 +80,7 @@ export default function CommentAuthCard({
     setError("");
     setInfo("");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("请输入正确的邮箱地址");
+      setError(t("emailInvalid"));
       return;
     }
     setSending(true);
@@ -86,7 +88,7 @@ export default function CommentAuthCard({
       const data = await sendEmailOtp(email);
       setStep("code");
       setInfo(
-        `验证码已发送，请查收邮件（${Math.round((data.expiresIn || 600) / 60)} 分钟内有效）`,
+        t("otpSent", { minutes: Math.round((data.expiresIn || 600) / 60) }),
       );
       setCountdown(60);
       if (timerRef.current) clearInterval(timerRef.current);
@@ -101,7 +103,7 @@ export default function CommentAuthCard({
       }, 1000);
     } catch (err) {
       setError(
-        err instanceof Error && err.message ? err.message : "验证码发送失败",
+        err instanceof Error && err.message ? err.message : t("otpSendFailed"),
       );
     } finally {
       setSending(false);
@@ -120,7 +122,7 @@ export default function CommentAuthCard({
         goToComments();
       }
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "验证失败");
+      setError(err instanceof Error && err.message ? err.message : t("otpVerifyFailed"));
     } finally {
       setVerifying(false);
     }
@@ -187,7 +189,7 @@ export default function CommentAuthCard({
               color: "var(--foreground)",
             }}
           >
-            不进来吐槽两句？
+            {t("joinGroupPrompt")}
           </p>
           <p
             style={{
@@ -238,7 +240,7 @@ export default function CommentAuthCard({
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="邮箱地址"
+            placeholder={t("emailAddress")}
             autoComplete="email"
             style={inputStyle}
           />
@@ -251,7 +253,7 @@ export default function CommentAuthCard({
               opacity: sending ? 0.6 : 1,
             }}
           >
-            {sending ? "发送中…" : "发送验证码"}
+            {sending ? t("sending") : t("sendCode")}
           </button>
         </form>
       )}
@@ -270,7 +272,7 @@ export default function CommentAuthCard({
             onChange={(e) =>
               setCode(e.target.value.replace(/\D/g, "").slice(0, 6))
             }
-            placeholder="6 位验证码"
+            placeholder={t("sixDigitCode")}
             inputMode="numeric"
             maxLength={6}
             autoComplete="one-time-code"
@@ -290,7 +292,7 @@ export default function CommentAuthCard({
               opacity: verifying || code.length !== 6 ? 0.6 : 1,
             }}
           >
-            {verifying ? "验证中…" : joinLabel}
+            {verifying ? t("verify") : joinLabel}
           </button>
           <div
             style={{
@@ -314,15 +316,15 @@ export default function CommentAuthCard({
                 textDecoration: "underline",
               }}
             >
-              更换邮箱
+              {t("changeEmail")}
             </button>
             {countdown > 0 ? (
               <span style={{ color: "var(--muted-foreground)" }}>
-                {countdown}s 后重新发送
+                {t("resendAfter", { count: countdown })}
               </span>
             ) : (
               <button type="button" onClick={sendCode} style={linkStyle}>
-                重新发送
+                {t("resendCode")}
               </button>
             )}
           </div>
@@ -346,7 +348,7 @@ export default function CommentAuthCard({
               cursor: "pointer",
             }}
           >
-            稍后完善，直接加入
+            {t("completeLater")}
           </button>
         </div>
       )}
@@ -360,13 +362,13 @@ export default function CommentAuthCard({
             textAlign: "center",
           }}
         >
-          已有账号？{" "}
+          {t("existingAccount")}{" "}
           <a
             href={loginHref}
             onClick={onLogin}
             style={{ color: "var(--primary)", fontWeight: 600 }}
           >
-            账号密码 / Authentik 登录
+            {t("passwordLogin")}
           </a>
         </p>
       )}

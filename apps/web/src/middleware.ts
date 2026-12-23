@@ -1,4 +1,8 @@
 import { defineMiddleware } from "astro/middleware";
+import { LANGUAGE_COOKIE, LANGUAGE_MAX_AGE } from "@maltose/shared";
+import { languageRequest } from "@/lib/i18n-request";
+import { t } from "@/lib/i18n";
+import { languageUrl, privateLanguageResponse, resolveLanguage } from "@/lib/language-routing";
 import { verifySessionToken, sessionToUser } from "@lib/auth/session";
 import { getProxyUrl } from "@lib/graphql-proxy";
 import { getLayoutData, warmCache } from "@/api/ssr";
@@ -96,9 +100,6 @@ function applyNewToken(
   }
 }
 
-const STATIC_OR_API_RE =
-  /\.(?:css|js|mjs|json|ico|png|jpe?g|gif|svg|webp|avif|woff2?|ttf|eot|map|xml|txt|webmanifest)$/i;
-
 const SLOW_QUERY_MS = Number(process.env.PERF_SLOW_MS) || 500;
 const SLOW_PAGE_MS = Number(process.env.PERF_PAGE_SLOW_MS) || 1000;
 
@@ -135,11 +136,24 @@ export const onRequest = defineMiddleware(async (context, next) => {
       return response;
     }
   }
-  const isPageRequest =
-    !pathname.startsWith("/api/") &&
-    !pathname.startsWith("/_astro/") &&
-    !pathname.startsWith("/_image") &&
-    !STATIC_OR_API_RE.test(pathname);
+  const language = resolveLanguage(context.url, context.cookies.get(LANGUAGE_COOKIE)?.value, context.request.method);
+  const { lang, page: isPageRequest } = language;
+  context.locals.lang = lang;
+  if (language.redirect) {
+    const target = languageUrl(context.url, lang);
+    return privateLanguageResponse(context.redirect(target.pathname + target.search, 302));
+  }
+  // A speculative fetch should not switch the reader's preference.
+  const purpose = context.request.headers.get("sec-purpose") ?? context.request.headers.get("purpose");
+  if (language.remember && !purpose?.includes("prefetch")) {
+    context.cookies.set(LANGUAGE_COOKIE, lang, {
+      path: "/",
+      maxAge: LANGUAGE_MAX_AGE,
+      sameSite: "lax",
+      secure: context.url.protocol === "https:",
+      httpOnly: false,
+    });
+  }
   const bufferForPerf =
     isPageRequest && context.url.searchParams.get("perf") === "buffer";
   const store: PerfStore = {
@@ -181,6 +195,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
     const finalize = async (response: Response): Promise<Response> => {
       if (!isPageRequest) return response;
+      if (language.privateResponse) response = privateLanguageResponse(response);
 
       // WordPress Customizer draft preview: never let a CDN/browser cache an
       // unsaved draft response, even if a page later overwrites the header.
@@ -381,12 +396,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
       const url = new URL(context.url);
       url.searchParams.set(
         "auth_error",
-        "登录已失效，请重新登录",
+        t("auth.expired", undefined, lang),
       );
-      url.searchParams.set("auth_hint", "登录状态已过期，请重新登录后继续操作");
+      url.searchParams.set("auth_hint", t("auth.expiredHint", undefined, lang));
       return finalize(context.redirect(url.toString()));
     }
 
-    return finalize(await next());
+    if (!isPageRequest) return next();
+    return languageRequest.run({ lang, origin: context.url.origin }, async () => finalize(await next()));
   });
 });

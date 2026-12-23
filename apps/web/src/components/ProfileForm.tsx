@@ -8,6 +8,9 @@ import {
   fetchUserProfile,
   saveUserProfile,
 } from "@/api/web/auth";
+import { getLang } from "@/lib/i18n";
+import { messages as t } from "@/lib/i18n/account";
+import { localizedHref } from "@/lib/i18n";
 
 export interface ProfileFormProps {
   /** 保存成功后回调（内嵌场景用，替代页面跳转）。 */
@@ -56,7 +59,9 @@ export default function ProfileForm({
           setDescription(decodeHtmlEntities(profile.user.description || ""));
           if (profile.user.maltoseLastLogin) {
             setLastLogin(
-              new Date(profile.user.maltoseLastLogin).toLocaleString("zh-CN"),
+              new Date(profile.user.maltoseLastLogin).toLocaleString(
+                getLang() === "en" ? "en-US" : "zh-CN",
+              ),
             );
           }
         } else if (me?.user) {
@@ -71,7 +76,7 @@ export default function ProfileForm({
     setError("");
     setSaved(false);
     if (!displayName.trim()) {
-      setError("请填写显示名称");
+      setError(t("account.displayNameRequired"));
       return;
     }
     setSaving(true);
@@ -88,11 +93,11 @@ export default function ProfileForm({
         if (onSaved) {
           onSaved();
         } else {
-          window.location.href = redirect || "/";
+          window.location.href = localizedHref(redirect || "/");
         }
       }, 1200);
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "保存失败");
+      setError(err instanceof Error && err.message ? err.message : t("account.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -119,10 +124,10 @@ export default function ProfileForm({
           color: "var(--foreground)",
         }}
       >
-        完善个人资料
+        {t("account.completeProfile")}
       </h2>
       <p style={{ fontSize: "0.8rem", color: "var(--muted-foreground)", marginBottom: compact ? "0.75rem" : "1.25rem" }}>
-        首次登录需要补充基本信息，之后可随时修改。
+        {t("account.profileIntro")}
       </p>
 
       {error && (
@@ -132,12 +137,12 @@ export default function ProfileForm({
       )}
       {saved && (
         <p style={{ color: "var(--primary)", fontSize: "0.8rem", fontWeight: 600, marginBottom: "0.75rem" }}>
-          {onSaved ? "保存成功" : "保存成功，即将跳转…"}
+          {onSaved ? t("account.saveSuccess") : t("account.saveRedirecting")}
         </p>
       )}
 
       {loading ? (
-        <p style={{ fontSize: "0.85rem", color: "var(--muted-foreground)" }}>加载中…</p>
+        <p style={{ fontSize: "0.85rem", color: "var(--muted-foreground)" }}>{t("account.loading")}</p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: compact ? "0.5rem" : "0.75rem" }}>
           {compact && (
@@ -155,16 +160,16 @@ export default function ProfileForm({
                 padding: 0,
               }}
             >
-              {showUsername ? "收起用户名" : "用户名（高级）"}
+              {showUsername ? t("account.collapseUsername") : t("account.advancedUsername")}
             </button>
           )}
           {(!compact || showUsername) && (
             <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 600 }}>
-              登录账号
+              {t("account.loginAccount")}
               <input
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="字母、数字、下划线、中划线或点"
+                placeholder={t("account.usernameRules")}
                 autoCapitalize="none"
                 style={{
                   padding: "0.55rem 0.8rem",
@@ -176,21 +181,21 @@ export default function ProfileForm({
                 }}
               />
               <span style={{ fontSize: "0.7rem", fontWeight: 400, color: "var(--muted-foreground)" }}>
-                修改后，下次登录请使用新账号
+                {t("account.usernameNextLogin")}
               </span>
             </label>
           )}
           {!compact && lastLogin && (
             <p style={{ fontSize: "0.75rem", color: "var(--muted-foreground)", margin: 0 }}>
-              上次登录：{lastLogin}
+              {t("account.lastLogin", { date: lastLogin })}
             </p>
           )}
           <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 600 }}>
-            显示名称
+            {t("account.displayName")}
             <input
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="你希望别人看到的昵称"
+              placeholder={t("account.displayNamePlaceholder")}
               style={{
                 padding: "0.55rem 0.8rem",
                 fontSize: "0.9rem",
@@ -202,11 +207,11 @@ export default function ProfileForm({
             />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 600 }}>
-            个人网站
+            {t("account.website")}
             <input
               value={websiteUrl}
               onChange={(e) => setWebsiteUrl(e.target.value)}
-              placeholder="https://你的网站.com（可选）"
+              placeholder={t("account.websitePlaceholder")}
               type="url"
               style={{
                 padding: "0.55rem 0.8rem",
@@ -219,11 +224,11 @@ export default function ProfileForm({
             />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", fontSize: "0.8rem", fontWeight: 600 }}>
-            个人简介
+            {t("account.bio")}
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="一句话介绍自己（可选）"
+              placeholder={t("account.bioPlaceholder")}
               rows={3}
               style={{
                 padding: "0.55rem 0.8rem",
@@ -253,7 +258,7 @@ export default function ProfileForm({
               marginTop: "0.5rem",
             }}
           >
-            {saving ? "保存中…" : "保存"}
+            {saving ? t("account.saving") : t("account.save")}
           </button>
         </div>
       )}

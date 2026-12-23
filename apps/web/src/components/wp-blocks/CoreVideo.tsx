@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Artplayer from "artplayer";
 import type { VideoBlock, BlockRendererProps } from "@lib/blocks/types";
 import { markScriptsForRerun } from "@/lib/wp-html";
+import { getLang } from "@/lib/i18n";
 
 export default function CoreVideo({ block, className }: BlockRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -35,7 +36,7 @@ export default function CoreVideo({ block, className }: BlockRendererProps) {
       preload,
       playsInline,
       theme: "#00f0a0",
-      lang: navigator.language.startsWith("zh") ? "zh-cn" : "en",
+      lang: getLang() === "zh" ? "zh-cn" : "en",
       pip: true,
       screenshot: true,
       setting: true,

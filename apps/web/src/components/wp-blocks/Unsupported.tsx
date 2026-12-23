@@ -1,4 +1,5 @@
 import type { BlockRendererProps } from "@lib/blocks/types";
+import { messages as content } from "@/lib/i18n/content";
 import { segmentUnsupportedHtml } from "@/lib/block-segments";
 import { markScriptsForRerun } from "@/lib/wp-html";
 
@@ -47,7 +48,7 @@ export default function Unsupported({
         data-block-type={block.type}
       >
         <span className="text-sm text-muted-foreground">
-          暂不支持的内容块（{block.type}）
+          {content.t("unsupportedBlock", { type: block.type })}
         </span>
       </div>
     );

@@ -5,6 +5,8 @@
 // （(hover: hover) and (pointer: fine)）生效。静默加载：数据到手才淡入，鼠标已
 // 移开或请求失败则什么都不出现。卡片可点击，从链接滑入卡片不会收起。
 import * as React from "react";
+import { getLang, localizedHref } from "@/lib/i18n";
+import { messages as content } from "@/lib/i18n/content";
 import { createPortal } from "react-dom";
 import { fetchPreview, fetchPreviewConfig } from "@/api/web/preview";
 
@@ -69,7 +71,7 @@ function formatDate(date: string | undefined): string {
   if (!date) return "";
   const d = new Date(date);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("zh-CN", {
+  return d.toLocaleDateString(getLang() === "en" ? "en-US" : "zh-CN", {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -79,7 +81,7 @@ function formatDate(date: string | undefined): string {
 function ContentCard({ data }: { data: PreviewData }) {
   const date = formatDate(data.date);
   return (
-    <a href={data.uri} className="block w-80 max-w-full">
+    <a href={localizedHref(data.uri)} className="block w-80 max-w-full">
       <div className="flex items-center gap-3">
         {data.thumbnail && (
           <img
@@ -102,12 +104,12 @@ function ContentCard({ data }: { data: PreviewData }) {
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[0.7rem] text-muted-foreground">
         {date && <span>{date}</span>}
-        {typeof data.wordCount === "number" && <span>{data.wordCount} 字</span>}
+        {typeof data.wordCount === "number" && <span>{content.t(data.wordCount === 1 ? "wordCountOne" : "wordCount", { count: data.wordCount })}</span>}
         {typeof data.readingTime === "number" && (
-          <span>约 {data.readingTime} 分钟</span>
+          <span>{content.t(data.readingTime === 1 ? "readingTimeOne" : "readingTime", { count: data.readingTime })}</span>
         )}
         {typeof data.commentCount === "number" && (
-          <span>{data.commentCount} 条评论</span>
+          <span>{content.t(data.commentCount === 1 ? "commentCountOne" : "commentCount", { count: data.commentCount })}</span>
         )}
       </div>
     </a>
@@ -117,10 +119,10 @@ function ContentCard({ data }: { data: PreviewData }) {
 function TermCard({ data }: { data: PreviewData }) {
   const badge =
     data.taxonomyName === "category"
-      ? "分类"
+      ? content.t("taxonomyCategory")
       : data.taxonomyName === "post_tag"
-        ? "标签"
-        : data.taxonomyName || "归档";
+        ? content.t("taxonomyTag")
+        : data.taxonomyName || content.t("taxonomyArchive");
   const recent = data.recentPosts || [];
   return (
     <div className="w-72 max-w-full">
@@ -129,7 +131,7 @@ function TermCard({ data }: { data: PreviewData }) {
           {badge}
         </span>
         <a
-          href={data.uri}
+          href={localizedHref(data.uri)}
           className="min-w-0 truncate text-sm font-semibold text-foreground hover:text-primary"
         >
           {data.name}
@@ -141,18 +143,18 @@ function TermCard({ data }: { data: PreviewData }) {
         </p>
       )}
       <p className="mt-1.5 text-[0.7rem] text-muted-foreground">
-        共 {data.count ?? 0} 篇文章
+        {content.t((data.count ?? 0) === 1 ? "articleCountOne" : "articleCount", { count: data.count ?? 0 })}
       </p>
       {recent.length > 0 && (
         <div className="mt-2 border-t border-border/60 pt-2">
           <p className="text-[0.65rem] font-semibold tracking-wider text-muted-foreground uppercase">
-            最近文章
+            {content.t("recentPosts")}
           </p>
           <ul className="mt-1 flex flex-col gap-1">
             {recent.map((p, i) => (
               <li key={i}>
                 <a
-                  href={p.uri}
+                  href={localizedHref(p.uri)}
                   className="block truncate text-xs text-foreground/80 hover:text-primary"
                 >
                   {p.title}
@@ -265,9 +267,11 @@ export default function HoverPreviewProvider() {
     const loadPreview = async (href: string, seq: number) => {
       try {
         const url = new URL(href, window.location.href);
-        const data = (await fetchPreview(
-          url.pathname + url.search,
-        )) as unknown as PreviewData;
+        const previewSearch = new URLSearchParams(url.search);
+        previewSearch.delete("lang");
+        const previewQuery = previewSearch.toString();
+        const previewUri = url.pathname + (previewQuery ? `?${previewQuery}` : "");
+        const data = (await fetchPreview(previewUri)) as unknown as PreviewData;
         if (seq !== seqRef.current) return;
         const rect = linkRectRef.current;
         if (!rect) return;

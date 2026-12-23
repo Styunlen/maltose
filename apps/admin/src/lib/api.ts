@@ -6,6 +6,7 @@ import type {
   DecorationManifest,
   DecorationTimezone,
 } from "@maltose/core/decorations";
+import { translateAdmin } from "./i18n";
 
 export interface MaltoseSettings {
   secret_key: string;
@@ -101,10 +102,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (res.status === 403) {
-    throw new Error("会话已过期，请刷新页面后重试。");
+    throw new Error(translateAdmin("error.sessionExpired"));
   }
   if (!res.ok) {
-    let message = `请求失败（HTTP ${res.status}）`;
+    let message = `${translateAdmin("error.requestFailed")} (HTTP ${res.status})`;
     try {
       const body = (await res.json()) as { message?: string };
       if (body.message) message = body.message;

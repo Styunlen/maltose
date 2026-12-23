@@ -1,4 +1,5 @@
 import { toast } from "@/lib/toast";
+import { feedback } from "@/lib/i18n/feedback";
 
 /**
  * Browser-side HTTP/GraphQL client for the web app.
@@ -362,7 +363,7 @@ async function requestImpl<T>(
   const failTimeout = (cause?: unknown): never => {
     const error = new BrowserClientError({
       kind: "timeout",
-      message: "请求超时，请稍后重试",
+      message: feedback("timeout"),
       url: finalUrl,
       operation,
       cause,
@@ -386,7 +387,7 @@ async function requestImpl<T>(
       }
       const error = new BrowserClientError({
         kind: "network",
-        message: "网络异常，请检查网络连接",
+        message: feedback("network"),
         url: finalUrl,
         operation,
         cause: err,
@@ -445,7 +446,7 @@ async function requestImpl<T>(
 
     if (!res.ok) {
       const message =
-        errorMessageFromPayload(payload) ?? `请求失败 (HTTP ${res.status})`;
+        errorMessageFromPayload(payload) ?? feedback("request", { status: res.status });
       const error = new BrowserClientError({
         kind: "http",
         message,
@@ -466,7 +467,7 @@ async function requestImpl<T>(
     if (parseFailed) {
       const error = new BrowserClientError({
         kind: "parse",
-        message: "响应解析失败",
+        message: feedback("parse"),
         url: finalUrl,
         status: res.status,
         operation,
@@ -506,7 +507,7 @@ async function graphqlImpl<T>(
 
   if (payload && Array.isArray(payload.errors) && payload.errors.length > 0) {
     const first = payload.errors[0];
-    const message = nonEmptyString(first?.message) ?? "GraphQL 请求失败";
+    const message = nonEmptyString(first?.message) ?? feedback("graphql");
     const error = new BrowserClientError({
       kind: "graphql",
       message,

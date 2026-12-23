@@ -2,6 +2,8 @@
 export const prerender = false;
 import MainLayout from "@/layouts/MainLayout.astro";
 import { verifyUnsubscribeToken } from "@/lib/notifications";
+import { localizedHref } from "@/lib/i18n";
+import { messages as t } from "@/lib/i18n/account";
 
 Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
 
@@ -11,20 +13,20 @@ const done = Boolean(payload) && Astro.url.searchParams.get("done") === "1";
 const hasError = Astro.url.searchParams.get("error") !== null;
 const loggedIn = Boolean(Astro.locals.user);
 const settingsUrl = loggedIn
-  ? "/me/notification-settings"
-  : "/login?redirect=%2Fme%2Fnotification-settings";
+  ? localizedHref("/me/notification-settings")
+  : localizedHref("/login?redirect=%2Fme%2Fnotification-settings");
 const typeLabel =
   payload?.type === "reply"
-    ? "回复邮件"
+    ? t("account.replyEmailType")
     : payload?.type === "reaction"
-      ? "互动反应邮件"
-      : "文章新评论邮件";
-const title = payload?.title || "这篇文章";
+      ? t("account.reactionEmailType")
+      : t("account.postEmailType");
+const title = payload?.title || t("account.thisPost");
 ---
 
 <MainLayout
-  title="退订邮件通知"
-  description="管理评论邮件通知"
+  title={t("account.unsubscribeEmail")}
+  description={t("account.notificationSettingsDescription")}
   robots="noindex, nofollow"
 >
   <section class="mx-auto mt-10 w-full max-w-xl px-4 pb-16">
@@ -34,24 +36,23 @@ const title = payload?.title || "这篇文章";
           <>
             <div class="text-3xl">✅</div>
             <h1 class="mt-3 font-display text-xl font-bold">
-              已退订{typeLabel}
+              {t("account.unsubscribed", { type: typeLabel })}
             </h1>
             <p class="mt-2 text-sm leading-7 text-muted-foreground">
-              你将不再收到《{title}》的{typeLabel}
-              。站内消息仍会保留，可以随时去消息中心查看。
+              {t("account.unsubscribedDetail", { title, type: typeLabel })}
             </p>
             <div class="mt-6 flex flex-wrap gap-3">
               <a
-                href="/me/notifications"
+                href={localizedHref("/me/notifications")}
                 class="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"
               >
-                去消息中心
+                {t("account.goNotificationCenter")}
               </a>
               <a
                 href={settingsUrl}
                 class="rounded-xl border border-border px-4 py-2 text-sm font-semibold"
               >
-                通知设置 / 重新订阅
+                {t("account.resubscribe")}
               </a>
             </div>
           </>
@@ -59,29 +60,28 @@ const title = payload?.title || "这篇文章";
           <>
             <div class="text-3xl">⚠️</div>
             <h1 class="mt-3 font-display text-xl font-bold">
-              链接无效或已过期
+              {t("account.invalidUnsubscribe")}
             </h1>
             <p class="mt-2 text-sm leading-7 text-muted-foreground">
               {hasError
-                ? "退订操作没有完成，请稍后重试，或登录后在通知设置里关闭邮件。"
-                : "这个退订链接无效或已超过一年有效期。请登录后在通知设置里管理邮件通知。"}
+                ? t("account.unsubscribeFailed")
+                : t("account.unsubscribeExpired")}
             </p>
             <a
               href={settingsUrl}
               class="mt-6 inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"
             >
-              打开通知设置
+              {t("account.openNotificationSettings")}
             </a>
           </>
         ) : (
           <>
             <div class="text-3xl">📮</div>
             <h1 class="mt-3 font-display text-xl font-bold">
-              退订{typeLabel}？
+              {t("account.unsubscribeQuestion", { type: typeLabel })}
             </h1>
             <p class="mt-2 text-sm leading-7 text-muted-foreground">
-              将停止发送《{title}》的{typeLabel}
-              。站内消息不受影响，仍会在消息中心保留。
+              {t("account.stopEmail", { title, type: typeLabel })}
             </p>
             <form
               method="POST"
@@ -93,14 +93,14 @@ const title = payload?.title || "这篇文章";
                 type="submit"
                 class="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground"
               >
-                确认退订
+                {t("account.confirmUnsubscribe")}
               </button>
             </form>
             <a
               href={settingsUrl}
               class="mt-4 inline-flex text-sm font-semibold text-muted-foreground underline underline-offset-4"
             >
-              管理全部通知设置
+              {t("account.manageAllNotificationSettings")}
             </a>
           </>
         )

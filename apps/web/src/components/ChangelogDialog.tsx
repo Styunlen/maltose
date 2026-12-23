@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ScrollText } from "lucide-react";
 import CenteredModal from "./CenteredModal";
-import { t } from "@/lib/copy";
+import { localizedHref, t } from "@/lib/i18n";
 import type { ChangelogVersion } from "@/lib/changelog";
 
 export default function ChangelogDialog({
@@ -23,7 +23,7 @@ export default function ChangelogDialog({
       icon={<ScrollText className="size-4 text-primary" />}
       footer={
         <a
-          href="/changelog"
+          href={localizedHref("/changelog")}
           onClick={onClose}
           className="inline-flex items-center justify-center rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
         >

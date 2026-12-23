@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { t } from "@/lib/i18n/discussion";
 import { createPortal } from "react-dom";
 import { History, Trash2, X } from "lucide-react";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -80,7 +81,7 @@ export function CommentHistoryDialog({
       setEffectivePublic(Boolean(data.public));
     } catch (err) {
       setError(
-        err instanceof Error && err.message ? err.message : "加载编辑历史失败",
+        err instanceof Error && err.message ? err.message : t("historyLoadFailed"),
       );
       setEntries([]);
     } finally {
@@ -113,7 +114,7 @@ export function CommentHistoryDialog({
         visibility: next,
       });
       if (!data.success) {
-        setError(data?.error || "更新可见性失败");
+        setError(data?.error || t("visibilityUpdateFailed"));
         return;
       }
       const visibility = data.visibility as Visibility;
@@ -122,7 +123,7 @@ export function CommentHistoryDialog({
       onVisibilityChange(visibility, Boolean(data.public));
     } catch (err) {
       setError(
-        err instanceof Error && err.message ? err.message : "更新可见性失败",
+        err instanceof Error && err.message ? err.message : t("visibilityUpdateFailed"),
       );
     } finally {
       setSaving(false);
@@ -138,13 +139,13 @@ export function CommentHistoryDialog({
         entryId: pendingDelete.id,
       });
       if (!data.success) {
-        setError(data?.error || "删除编辑记录失败");
+        setError(data?.error || t("historyDeleteFailed"));
         return;
       }
       await load();
     } catch (err) {
       setError(
-        err instanceof Error && err.message ? err.message : "删除编辑记录失败",
+        err instanceof Error && err.message ? err.message : t("historyDeleteFailed"),
       );
     } finally {
       setSaving(false);
@@ -157,10 +158,10 @@ export function CommentHistoryDialog({
 
   const body = (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-4"
+      className="comment-history-dialog fixed inset-0 z-[10000] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="评论编辑历史"
+      aria-label={t("commentHistory")}
     >
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
@@ -170,14 +171,14 @@ export function CommentHistoryDialog({
       <div className="relative flex max-h-[82dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border/60 bg-background shadow-2xl">
         <div className="flex items-center gap-2 border-b border-border/50 px-4 py-3">
           <History className="size-4 text-primary" />
-          <h2 className="font-display text-base font-bold">编辑历史</h2>
+          <h2 className="font-display text-base font-bold">{t("editHistory")}</h2>
           <span className="text-xs text-muted-foreground">
-            {resolved.length} 个版本
+            {t(resolved.length === 1 ? "versionOne" : "versionMany", { count: resolved.length })}
           </span>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭"
+            aria-label={t("close")}
             className="ml-auto flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
           >
             <X className="size-4" />
@@ -187,14 +188,14 @@ export function CommentHistoryDialog({
         {canSetVisibility && (
           <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-4 py-2.5">
             <span className="text-xs font-semibold text-muted-foreground">
-              公开此评论的编辑历史
+              {t("historyPublic")}
             </span>
             <div className="ml-auto inline-flex rounded-full border border-border/60 p-0.5">
               {(
                 [
-                  ["inherit", "跟随站点"],
-                  ["public", "公开"],
-                  ["private", "私密"],
+                  ["inherit", t("inheritSite")],
+                  ["public", t("public")],
+                  ["private", t("private")],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -213,7 +214,7 @@ export function CommentHistoryDialog({
               ))}
             </div>
             <span className="w-full text-[0.65rem] text-muted-foreground">
-              当前{effectivePublic ? "公开" : "仅作者/博主可见"}；逐条设置会覆盖站点默认。
+              {t("visibilityStatus", { status: effectivePublic ? t("public") : t("authorAndOwnerOnly") })}
             </span>
           </div>
         )}
@@ -224,13 +225,13 @@ export function CommentHistoryDialog({
         >
           {loading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              加载中…
+              {t("loading")}
             </p>
           ) : error ? (
             <p className="py-8 text-center text-sm text-destructive">{error}</p>
           ) : resolved.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              暂无编辑记录。
+              {t("noEditHistory")}
             </p>
           ) : (
             <ol className="flex flex-col gap-3">
@@ -244,12 +245,12 @@ export function CommentHistoryDialog({
                       <time>{formatEntryTime(entry.time)}</time>
                       {isOriginal && (
                         <span className="rounded bg-muted px-1.5 py-0.5 font-semibold">
-                          原始版本
+                          {t("originalVersion")}
                         </span>
                       )}
                       {isCurrent && (
                         <span className="rounded bg-primary/15 px-1.5 py-0.5 font-semibold text-primary">
-                          当前版本
+                          {t("currentVersion")}
                         </span>
                       )}
                       {deletable && (
@@ -258,10 +259,10 @@ export function CommentHistoryDialog({
                           onClick={() => setPendingDelete(entry)}
                           disabled={saving}
                           className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-destructive transition-colors hover:bg-destructive/10"
-                          aria-label="删除这个历史版本"
+                          aria-label={t("deleteHistoryVersion")}
                         >
                           <Trash2 className="size-3.5" />
-                          删除
+                          {t("delete")}
                         </button>
                       )}
                     </div>
@@ -282,10 +283,10 @@ export function CommentHistoryDialog({
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null);
         }}
-        title="删除这个历史版本？"
-        description="删除后该版本将无法恢复；原始版本和当前版本不会被删除。"
-        confirmLabel="删除"
-        cancelLabel="取消"
+        title={t("deleteHistoryTitle")}
+        description={t("deleteHistoryDescription")}
+        confirmLabel={t("delete")}
+        cancelLabel={t("cancel")}
         onConfirm={() => void deleteEntry()}
       />
     </div>

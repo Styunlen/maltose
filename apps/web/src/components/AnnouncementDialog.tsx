@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { Megaphone, X } from "lucide-react";
-import { formatAnnouncementDate, type Announcement } from "@maltose/core/site-config";
+import { type Announcement } from "@maltose/core/site-config";
+import { formatLocalizedDate, t as c } from "@/lib/i18n/chrome";
 
 /**
  * Centered announcement timeline dialog (ADR-0043). Opens from the left-rail
@@ -48,7 +49,7 @@ export default function AnnouncementDialog({
       className="fixed inset-0 z-[95] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="站点公告"
+      aria-label={c("chrome.announcement")}
     >
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
@@ -58,11 +59,11 @@ export default function AnnouncementDialog({
       <div className="relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl border border-border/50 bg-background/85 shadow-2xl backdrop-blur-xl">
         <div className="flex items-center gap-2 border-b border-border/40 px-5 py-4">
           <Megaphone className="size-4 text-primary" />
-          <h2 className="font-display text-base font-bold">站点公告</h2>
+          <h2 className="font-display text-base font-bold">{c("chrome.announcement")}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭"
+            aria-label={c("chrome.close")}
             className="ml-auto rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
           >
             <X className="size-4" />
@@ -78,11 +79,11 @@ export default function AnnouncementDialog({
                 <span className="absolute top-1 -left-[1.35rem] size-2.5 rounded-full bg-primary ring-4 ring-background/60" />
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <time dateTime={item.date}>
-                    {formatAnnouncementDate(item.date)}
+                    {formatLocalizedDate(item.date)}
                   </time>
                   {item.sticky && (
                     <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[0.65rem] font-bold text-primary">
-                      置顶
+                      {c("chrome.pinned")}
                     </span>
                   )}
                 </div>

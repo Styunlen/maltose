@@ -1,16 +1,19 @@
 import type { FileBlock, BlockRendererProps } from "@lib/blocks/types";
 import { Download } from "lucide-react";
+import { messages as content } from "@/lib/i18n/content";
 
 export default function CoreFile({ block, className }: BlockRendererProps) {
   const fileBlock = block as FileBlock;
   const {
     href,
-    fileName = "Download",
+    fileName,
     showDownloadButton = true,
-    downloadButtonText = "Download",
+    downloadButtonText,
     textLinkHref,
     textLinkTarget,
   } = fileBlock.attributes;
+  const fileNameLabel = fileName || content.t("download");
+  const downloadButtonLabel = downloadButtonText || content.t("download");
 
   const linkUrl = textLinkHref || href || "#";
   const isDisabled = !href;
@@ -45,13 +48,13 @@ export default function CoreFile({ block, className }: BlockRendererProps) {
         }}
       >
         <Download className="size-4" />
-        {fileName}
+        {fileNameLabel}
       </a>
 
       {showDownloadButton && (
         <a
           href={isDisabled ? undefined : href}
-          download={fileName}
+          download={fileNameLabel}
           className="wp-block-file__button"
           style={{
             display: "inline-flex",
@@ -70,7 +73,7 @@ export default function CoreFile({ block, className }: BlockRendererProps) {
           }}
         >
           <Download className="size-3.5" />
-          {downloadButtonText}
+          {downloadButtonLabel}
         </a>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { browserClient } from "@/api/web/client";
+import { feedback } from "@/lib/i18n/feedback";
 import type {
   ReactionEmojiPack,
   ReactionObjectType,
@@ -106,7 +107,7 @@ export async function toggleReactionRequest(
   );
   const result = data?.toggleReaction;
   if (!result?.summary || result.error) {
-    throw new Error(result?.error || "表情操作失败");
+    throw new Error(result?.error || feedback("reaction"));
   }
   return { summary: result.summary, postId: result.postId };
 }

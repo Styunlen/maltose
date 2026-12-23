@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Button, Card, PageHeader, TextInput } from "../components";
 import { toast } from "../lib/toast";
+import { tAdmin as t } from "../lib/i18n";
 import {
   adminApi,
   type ContentFilterItem,
@@ -86,7 +87,7 @@ export function CompatibilityPage() {
         setPolicy(clonePolicy(payload.policy));
       })
       .catch((error) =>
-        toast.error(error instanceof Error ? error.message : "加载失败"),
+        toast.error(error instanceof Error ? error.message : t("compatibility.loadError")),
       );
   }, []);
 
@@ -110,18 +111,18 @@ export function CompatibilityPage() {
       setReactionPreview(result.preview);
       toast.success(
         result.already
-          ? "旧点赞已经迁移过，数据保持一致"
-          : `已迁移 ${result.preview.total_weight} 个旧点赞`,
+          ? t("compatibility.migration.already")
+          : t("compatibility.migration.done", { count: result.preview.total_weight }),
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "迁移失败");
+      toast.error(error instanceof Error ? error.message : t("compatibility.migrateError"));
     } finally {
       setReactionBusy(false);
     }
   };
 
   if (!data || !policy) {
-    return <div className="text-sm text-muted-foreground">加载中…</div>;
+    return <div className="text-sm text-muted-foreground">{t("加载中…")}</div>;
   }
 
   const setHeadDefault = (value: HeadOwner) =>
@@ -162,9 +163,9 @@ export function CompatibilityPage() {
       const saved = await adminApi.saveDocumentPolicy(policy);
       setData(saved);
       setPolicy(clonePolicy(saved.policy));
-      toast.success("兼容性策略已保存；Astro 端最长 5 分钟后生效");
+      toast.success(t("compatibility.saved"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败");
+      toast.error(error instanceof Error ? error.message : t("compatibility.saveError"));
     } finally {
       setBusy(false);
     }
@@ -175,9 +176,9 @@ export function CompatibilityPage() {
     try {
       const refreshed = await adminApi.rescanDocumentPolicy();
       setData(refreshed);
-      toast.success("已重新扫描 content filters");
+      toast.success(t("compatibility.scanned"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "扫描失败");
+      toast.error(error instanceof Error ? error.message : t("compatibility.scanError"));
     } finally {
       setBusy(false);
     }
@@ -189,9 +190,9 @@ export function CompatibilityPage() {
       const refreshed = await adminApi.purgeDocumentCache();
       setData(refreshed);
       setPolicy(clonePolicy(refreshed.policy));
-      toast.success("文档槽缓存已清理");
+      toast.success(t("compatibility.cacheCleared"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "清理失败");
+      toast.error(error instanceof Error ? error.message : t("compatibility.cleanupError"));
     } finally {
       setBusy(false);
     }
@@ -200,37 +201,38 @@ export function CompatibilityPage() {
   return (
     <div>
       <PageHeader
-        title="兼容性"
-        description="Document slots、head 归属与插件 content filter 的兼容策略（ADR-0067）"
+        title={t("兼容性")}
+        description={t("Document slots、head 归属与插件 content filter 的兼容策略（ADR-0067）")}
         actions={
           <div className="flex gap-2">
             <Button variant="secondary" onClick={rescan} disabled={busy}>
-              重新扫描
+
+              {t("重新扫描")}
             </Button>
             <Button onClick={save} disabled={busy}>
-              保存策略
+
+              {t("保存策略")}
             </Button>
           </div>
         }
       />
 
       <div className="mb-5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
-        <div className="font-semibold">Head 策略生效延迟</div>
+        <div className="font-semibold">{t("Head 策略生效延迟")}</div>
         <p className="mt-1 text-xs leading-relaxed opacity-90">
-          策略保存后，Astro 端的 document slots 进程内缓存最长 5
-          分钟；新请求会在缓存过期后使用新策略。 需要立即生效时，请重启 Astro
-          web 进程。下方“清理文档槽缓存”只清理 WordPress transient，不会清理
-          Astro 进程内缓存。
+
+          {t("策略保存后，Astro 端的 document slots 进程内缓存最长 5\n          分钟；新请求会在缓存过期后使用新策略。 需要立即生效时，请重启 Astro\n          web 进程。下方“清理文档槽缓存”只清理 WordPress transient，不会清理\n          Astro 进程内缓存。")}
         </p>
       </div>
 
       <div className="grid gap-5">
         <Card>
           <div className="mb-4 text-sm font-bold text-foreground">
-            Head 归属
+
+            {t("Head 归属")}
           </div>
           <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            <span className="text-muted-foreground">默认优先级</span>
+            <span className="text-muted-foreground">{t("默认优先级")}</span>
             {(["plugin", "astro"] as const).map((value) => (
               <label key={value} className="flex items-center gap-1.5">
                 <input
@@ -238,7 +240,7 @@ export function CompatibilityPage() {
                   checked={policy.head.default === value}
                   onChange={() => setHeadDefault(value)}
                 />
-                {value === "plugin" ? "插件优先" : "Astro 优先"}
+                {value === "plugin" ? t("插件优先") : t("Astro 优先")}
               </label>
             ))}
           </div>
@@ -256,15 +258,15 @@ export function CompatibilityPage() {
                     setHeadOverride(key, event.target.value as "" | HeadOwner)
                   }
                 >
-                  <option value="">跟随默认</option>
-                  <option value="plugin">插件</option>
+                  <option value="">{t("跟随默认")}</option>
+                  <option value="plugin">{t("插件")}</option>
                   <option value="astro">Astro</option>
                 </select>
               </div>
             ))}
           </div>
           <div className="mt-4 border-t border-border/60 pt-4 text-sm">
-            <div className="mb-1 font-semibold text-foreground">反馈仓库</div>
+            <div className="mb-1 font-semibold text-foreground">{t("反馈仓库")}</div>
             <TextInput
               placeholder="https://github.com/org/repo"
               value={policy.repoUrl}
@@ -275,7 +277,8 @@ export function CompatibilityPage() {
               }
             />
             <div className="mt-1 text-xs text-muted-foreground">
-              配置后，unsupported filter 会显示 GitHub issue 报告按钮。
+
+              {t("配置后，unsupported filter 会显示 GitHub issue 报告按钮。")}
             </div>
           </div>
         </Card>
@@ -287,12 +290,12 @@ export function CompatibilityPage() {
                 Content filters
               </div>
               <div className="mt-0.5 text-xs text-muted-foreground">
-                未知 filter 默认 document-level / unsupported；正文始终走
-                GraphQL blocks。
+
+                {t("未知 filter 默认 document-level / unsupported；正文始终走\n                GraphQL blocks。")}
               </div>
             </div>
             <div className="text-xs text-muted-foreground">
-              {data.contentFilters.length} 个 callback
+              {data.contentFilters.length}  {t("个 callback")}
             </div>
           </div>
           <div className="overflow-x-auto">
@@ -300,11 +303,11 @@ export function CompatibilityPage() {
               <thead>
                 <tr className="border-b border-border text-muted-foreground">
                   <th className="py-2 pr-3">callback</th>
-                  <th className="py-2 pr-3">来源</th>
-                  <th className="py-2 pr-3">优先级</th>
-                  <th className="py-2 pr-3">分类</th>
-                  <th className="py-2 pr-3">状态</th>
-                  <th className="py-2">反馈</th>
+                  <th className="py-2 pr-3">{t("来源")}</th>
+                  <th className="py-2 pr-3">{t("优先级")}</th>
+                  <th className="py-2 pr-3">{t("分类")}</th>
+                  <th className="py-2 pr-3">{t("状态")}</th>
+                  <th className="py-2">{t("反馈")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -366,7 +369,8 @@ export function CompatibilityPage() {
                                 target="_blank"
                                 rel="noreferrer"
                               >
-                                报告
+
+                                {t("报告")}
                               </a>
                             )}
                             {links.existing && (
@@ -376,7 +380,8 @@ export function CompatibilityPage() {
                                 target="_blank"
                                 rel="noreferrer"
                               >
-                                跟踪 issue
+
+                                {t("跟踪 issue")}
                               </a>
                             )}
                             <a
@@ -385,12 +390,14 @@ export function CompatibilityPage() {
                               target="_blank"
                               rel="noreferrer"
                             >
-                              搜索
+
+                              {t("搜索")}
                             </a>
                           </div>
                         ) : (
                           <span className="text-muted-foreground">
-                            未配置仓库
+
+                            {t("未配置仓库")}
                           </span>
                         )}
                       </td>
@@ -406,10 +413,12 @@ export function CompatibilityPage() {
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
               <div className="text-sm font-bold text-foreground">
-                Argon 旧点赞迁移
+
+                {t("Argon 旧点赞迁移")}
               </div>
               <div className="mt-0.5 text-xs text-muted-foreground">
-                把旧评论/说说的 upvotes 迁移为带权重的 legacy 反应记录；幂等，不修改原始 meta。
+
+                {t("把旧评论/说说的 upvotes 迁移为带权重的 legacy 反应记录；幂等，不修改原始 meta。")}
               </div>
             </div>
             <Button
@@ -418,35 +427,38 @@ export function CompatibilityPage() {
               disabled={reactionBusy}
             >
               {reactionBusy
-                ? "迁移中…"
+                ? t("迁移中…")
                 : reactionPreview?.applied
-                  ? "重新同步"
-                  : "迁移旧点赞"}
+                  ? t("重新同步")
+                  : t("迁移旧点赞")}
             </Button>
           </div>
           {reactionPreview ? (
             <div className="grid gap-2 text-xs text-muted-foreground">
               <div>
-                评论：{reactionPreview.comments.objects} 个对象 ·{" "}
-                {reactionPreview.comments.total_weight} 个赞
+
+                {t("评论：")}{reactionPreview.comments.objects}  {t("个对象 ·")}{" "}
+                {reactionPreview.comments.total_weight}  {t("个赞")}
               </div>
               <div>
-                说说：{reactionPreview.moments.objects} 个对象 ·{" "}
-                {reactionPreview.moments.total_weight} 个赞
+
+                {t("说说：")}{reactionPreview.moments.objects}  {t("个对象 ·")}{" "}
+                {reactionPreview.moments.total_weight}  {t("个赞")}
               </div>
               <div>
-                合计：{reactionPreview.total_weight} 个旧赞 · 状态：
-                {reactionPreview.applied ? "已迁移" : "未迁移"}
-                {!reactionPreview.table_ready && "（反应表尚未创建，请先执行 reactions 迁移）"}
+
+                {t("合计：")}{reactionPreview.total_weight}  {t("个旧赞 · 状态：")}
+                {reactionPreview.applied ? t("已迁移") : t("未迁移")}
+                {!reactionPreview.table_ready && t("（反应表尚未创建，请先执行 reactions 迁移）")}
               </div>
             </div>
           ) : (
-            <div className="text-xs text-muted-foreground">读取迁移预览中…</div>
+            <div className="text-xs text-muted-foreground">{t("读取迁移预览中…")}</div>
           )}
         </Card>
 
         <Card>
-          <div className="mb-3 text-sm font-bold text-foreground">缓存</div>
+          <div className="mb-3 text-sm font-bold text-foreground">{t("缓存")}</div>
           <div className="grid gap-2 text-xs text-muted-foreground">
             <div>
               cacheVersion: <code>{data.versions.cacheVersion}</code>
@@ -483,10 +495,12 @@ export function CompatibilityPage() {
                   )
                 }
               />
-              秒
+
+              {t("秒")}
             </label>
             <Button variant="secondary" onClick={purge} disabled={busy}>
-              清理文档槽缓存
+
+              {t("清理文档槽缓存")}
             </Button>
           </div>
         </Card>

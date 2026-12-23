@@ -141,7 +141,7 @@ const bodyOpenHtml = documentSlots?.document.bodyOpenHtml
   : "";
 ---
 
-<html lang="en" data-decoration-hint={decorationPreview ? undefined : `maltose:palette-v1:${decorationEnv}`}>
+<html lang={Astro.locals.lang === "en" ? "en" : "zh-CN"} data-decoration-hint={decorationPreview ? undefined : `maltose:palette-v1:${decorationEnv}`}>
   <head>
     <meta charset="utf-8" />
     {!decorationPreview && <script is:inline set:html={decorationBoot} />}

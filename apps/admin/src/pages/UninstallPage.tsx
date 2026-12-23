@@ -7,36 +7,37 @@ import {
   type ExportBundle,
   type OtpUser,
 } from "../lib/api";
+import { tAdmin as t, type AdminTranslationKey } from "../lib/i18n";
 
 const MODES = [
   {
     value: "export_clean",
-    label: "① 导出后清理",
-    description: "先下载所选数据的备份，然后删除所选的可清理数据",
+    label: "uninstall.mode.exportClean",
+    description: "uninstall.mode.exportCleanHelp",
   },
   {
     value: "export_keep",
-    label: "② 仅导出保留",
-    description: "下载所选数据的备份，数据留在数据库",
+    label: "uninstall.mode.exportKeep",
+    description: "uninstall.mode.exportKeepHelp",
   },
   {
     value: "clean",
-    label: "③ 直接清理",
-    description: "不备份，直接删除所选的可清理数据",
+    label: "uninstall.mode.clean",
+    description: "uninstall.mode.cleanHelp",
   },
   {
     value: "keep",
-    label: "④ 不处理",
-    description: "所选数据全部保留（切换主题后仍留在数据库）",
+    label: "uninstall.mode.keep",
+    description: "uninstall.mode.keepHelp",
   },
 ] as const;
 
 type UninstallMode = (typeof MODES)[number]["value"];
 
-const CLEANUP_LABEL: Record<string, string> = {
-  clean: "可清理",
-  ask: "可清理（待确认）",
-  keep: "保留",
+const CLEANUP_LABEL: Record<string, AdminTranslationKey> = {
+  clean: "data.cleanup.clean",
+  ask: "data.cleanup.ask",
+  keep: "data.cleanup.keep",
 };
 
 function downloadJson(bundle: ExportBundle) {
@@ -65,11 +66,11 @@ export function UninstallPage() {
       .then(({ items: rows, otpUsers: users }) => {
         setItems(rows);
         setOtpUsers(users);
-        // Default: everything selected (the wizard's original "全部处理" intent).
+        // Default: everything selected (the wizard's original "process all" intent).
         setSelected(new Set(rows.map((item) => item.key)));
       })
       .catch((error) =>
-        toast.error(error instanceof Error ? error.message : "预览加载失败"),
+        toast.error(error instanceof Error ? error.message : t("uninstall.previewError")),
       );
   }, []);
 
@@ -95,21 +96,20 @@ export function UninstallPage() {
 
   const run = async () => {
     if (chosen.length === 0) {
-      toast.error("请至少选择一项要处理的数据");
+      toast.error(t("uninstall.noSelection"));
       return;
     }
     const chosenMode = MODES.find((m) => m.value === mode);
     const scopeText =
       mode === "export_clean" || mode === "clean"
-        ? `将清理所选的可清理数据 ${chosenCleanable.length} 类（${chosenCleanTotal} 条）`
-        : `所选可导出数据 ${chosenExportable.length} 类将导出`;
+        ? t("uninstall.scopeCleanup", { classes: chosenCleanable.length, count: chosenCleanTotal })
+        : t("uninstall.scopeExport", { classes: chosenExportable.length });
     if (
       !window.confirm(
-        `确定按「${chosenMode?.label}」处理 ${chosen.length} 项所选数据吗？\n\n${scopeText}${
+        t("uninstall.confirm", { mode: chosenMode ? t(chosenMode.label) : "", count: chosen.length, scope: scopeText, warning:
           mode === "clean" || mode === "export_clean"
-            ? "。清理后不可撤销，评论数据永不自动删除。"
-            : "。"
-        }`,
+            ? t("uninstall.irreversible")
+            : "." }),
       )
     )
       return;
@@ -125,11 +125,11 @@ export function UninstallPage() {
         0,
       );
       setResult(
-        `方式：${chosenMode?.label}；清理 ${count} 条记录${response.export ? "；备份已下载" : ""}。`,
+        t("uninstall.result", { mode: chosenMode ? t(chosenMode.label) : "", count, backup: response.export ? t("uninstall.backupDownloaded") : "" }),
       );
-      toast.success("处理完成");
+      toast.success(t("common.done"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "处理失败");
+      toast.error(error instanceof Error ? error.message : t("uninstall.processError"));
     } finally {
       setBusy(false);
     }
@@ -138,13 +138,13 @@ export function UninstallPage() {
   return (
     <>
       <PageHeader
-        title="卸载向导"
-        description="删除主题前处理 Maltose 写入的数据。评论数据永不自动删除——它们是访客资产。"
+        title={t("卸载向导")}
+        description={t("删除主题前处理 Maltose 写入的数据。评论数据永不自动删除——它们是访客资产。")}
       />
 
       <Card className="mb-4">
         <div className="mb-1 flex items-center justify-between">
-          <div className="text-sm font-semibold">处理范围</div>
+          <div className="text-sm font-semibold">{t("处理范围")}</div>
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -157,33 +157,35 @@ export function UninstallPage() {
                 )
               }
             >
-              {allSelected ? "取消全选" : "全选"}
+              {allSelected ? t("取消全选") : t("全选")}
             </button>
             <span className="text-muted-foreground">
-              已选 {selected.size}/{items?.length ?? 0} 项
+
+              {t("已选")} {selected.size}/{items?.length ?? 0}  {t("项")}
             </span>
           </div>
         </div>
         <p className="mb-3 text-xs text-muted-foreground">
-          勾选本次要处理的数据条目；导出只包含可导出条目，清理只处理可清理条目。
+
+          {t("勾选本次要处理的数据条目；导出只包含可导出条目，清理只处理可清理条目。")}
         </p>
 
         {items === null && (
-          <p className="text-sm text-muted-foreground">加载中…</p>
+          <p className="text-sm text-muted-foreground">{t("加载中…")}</p>
         )}
         {items && items.length === 0 && (
-          <p className="text-sm text-muted-foreground">无残留数据。</p>
+          <p className="text-sm text-muted-foreground">{t("无残留数据。")}</p>
         )}
         {items && items.length > 0 && (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="w-8 py-2 pr-3 font-medium">选择</th>
-                <th className="py-2 pr-3 font-medium">数据</th>
-                <th className="py-2 pr-3 font-medium">类型</th>
-                <th className="py-2 pr-3 font-medium">导出</th>
-                <th className="py-2 pr-3 font-medium">清理</th>
-                <th className="py-2 font-medium">当前数量</th>
+                <th className="w-8 py-2 pr-3 font-medium">{t("选择")}</th>
+                <th className="py-2 pr-3 font-medium">{t("数据")}</th>
+                <th className="py-2 pr-3 font-medium">{t("类型")}</th>
+                <th className="py-2 pr-3 font-medium">{t("导出")}</th>
+                <th className="py-2 pr-3 font-medium">{t("清理")}</th>
+                <th className="py-2 font-medium">{t("当前数量")}</th>
               </tr>
             </thead>
             <tbody>
@@ -194,7 +196,7 @@ export function UninstallPage() {
                       type="checkbox"
                       checked={selected.has(item.key)}
                       onChange={(e) => toggleItem(item.key, e.target.checked)}
-                      aria-label={`选择 ${item.label}`}
+                      aria-label={t("uninstall.select", { label: item.label })}
                     />
                   </td>
                   <td className="py-2 pr-3">
@@ -207,10 +209,10 @@ export function UninstallPage() {
                     {item.medium}
                   </td>
                   <td className="py-2 pr-3 text-xs">
-                    {item.exportable ? "可导出" : "—"}
+                    {item.exportable ? t("可导出") : "—"}
                   </td>
                   <td className="py-2 pr-3 text-xs">
-                    {CLEANUP_LABEL[item.cleanup] ?? item.cleanup}
+                      {CLEANUP_LABEL[item.cleanup] ? t(CLEANUP_LABEL[item.cleanup]) : item.cleanup}
                   </td>
                   <td className="py-2">{item.count}</td>
                 </tr>
@@ -220,19 +222,19 @@ export function UninstallPage() {
         )}
         {otpUsers.length > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
-            另有 OTP 自动创建账号 {otpUsers.length} 个（
+
+            {t("另有 OTP 自动创建账号")} {otpUsers.length}  {t("个（")}
             {otpUsers
               .slice(0, 3)
               .map((u) => u.login)
               .join("、")}
-            {otpUsers.length > 3 ? "…" : ""}）：清理数据不会删除这些账号，请到
-            WP 用户页自行处理。
+            {otpUsers.length > 3 ? "…" : ""}{t("）：清理数据不会删除这些账号，请到\n            WP 用户页自行处理。")}
           </p>
         )}
       </Card>
 
       <Card>
-        <div className="mb-3 text-sm font-semibold">处理方式</div>
+        <div className="mb-3 text-sm font-semibold">{t("处理方式")}</div>
         <div className="flex flex-col gap-2">
           {MODES.map((item) => (
             <label
@@ -248,17 +250,19 @@ export function UninstallPage() {
                 className="mt-0.5"
               />
               <span>
-                <span className="font-semibold">{item.label}</span>
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {item.description}
+                  <span className="font-semibold">{t(item.label)}</span>
+                  <span className="ml-2 text-xs text-muted-foreground">
+                  {t(item.description)}
                 </span>
               </span>
             </label>
           ))}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          已选 {chosen.length} 项：其中可导出 {chosenExportable.length}{" "}
-          类、可清理 {chosenCleanable.length} 类（{chosenCleanTotal} 条记录）。
+
+          {t("已选")} {chosen.length}  {t("项：其中可导出")} {chosenExportable.length}{" "}
+
+          {t("类、可清理")} {chosenCleanable.length}  {t("类（")}{chosenCleanTotal}  {t("条记录）。")}
         </p>
         <div className="mt-3">
           <Button
@@ -266,7 +270,7 @@ export function UninstallPage() {
             onClick={run}
             disabled={busy || chosen.length === 0}
           >
-            {busy ? "处理中…" : "执行卸载处理"}
+            {busy ? t("处理中…") : t("执行卸载处理")}
           </Button>
         </div>
         {result && (

@@ -23,6 +23,8 @@ import CommentSection from "../CommentSection";
 import ReactionBar from "../ReactionBar";
 import ParagraphComments from "../ParagraphComments";
 import ArticleImageLightbox from "../article/ArticleImageLightbox";
+import { messages as content } from "@/lib/i18n/content";
+import { localizedHref } from "@/lib/i18n";
 
 const { node, articleBundle, documentSlots = null } = Astro.props;
 const parsedDatabaseId = Number(node.databaseId);
@@ -172,11 +174,11 @@ const modifiedLabel =
 
 <article class="moment-detail">
   <header class="moment-head">
-    <a class="moment-back" href="/moments">← 全部说说</a>
+    <a class="moment-back" href={localizedHref("/moments")}>{content.t("momentBack")}</a>
     <div class="moment-meta">
-      <span class="moment-kind">说说</span>
+      <span class="moment-kind">{content.t("momentKind")}</span>
       <time datetime={node.date}>{dateLabel}</time>
-      {modifiedLabel && <span class="moment-edited">更新于 {modifiedLabel}</span>}
+      {modifiedLabel && <span class="moment-edited">{content.t("updatedAt", { date: modifiedLabel })}</span>}
     </div>
     {displayTitle && <h1 class="moment-title font-display">{displayTitle}</h1>}
     {Number.isFinite(parsedDatabaseId) && (
@@ -211,7 +213,7 @@ const modifiedLabel =
     currentUserId={Astro.locals.wpUserId}
     user={Astro.locals.user}
     commentStatus={node.commentStatus ?? "closed"}
-    groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+    groupTitle={commentGroupConfig?.commentGroupTitle || content.t("groupChat")}
     groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
     groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
     siteOwnerUserIds={siteOwnerUserIds}
@@ -235,7 +237,7 @@ const modifiedLabel =
     blockClientIds={blockClientIds}
     historyPublicDefault={historyPublicDefault}
     commentsPageInfo={node.comments?.pageInfo}
-    groupTitle={commentGroupConfig?.commentGroupTitle || "群聊"}
+    groupTitle={commentGroupConfig?.commentGroupTitle || content.t("groupChat")}
     groupJoinCopy={commentGroupConfig?.commentGroupJoinCopy || undefined}
     groupJoinLabel={commentGroupConfig?.commentGroupJoinLabel || undefined}
     groupMeta={commentGroupMeta}

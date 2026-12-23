@@ -1,4 +1,5 @@
 import type { BlockRendererProps } from "@lib/blocks/types";
+import { messages as content } from "@/lib/i18n/content";
 import { readAttr } from "./html-utils";
 import { markScriptsForRerun } from "@/lib/wp-html";
 
@@ -33,7 +34,7 @@ export default function CoreAudio({ block, className }: BlockRendererProps) {
           />
         </div>
       ) : (
-        <p className="m-0 text-sm text-muted-foreground">音频地址缺失</p>
+        <p className="m-0 text-sm text-muted-foreground">{content.t("missingAudioUrl")}</p>
       )}
       {caption && (
         <figcaption

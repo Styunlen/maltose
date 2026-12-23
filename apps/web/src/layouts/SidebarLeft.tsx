@@ -27,7 +27,6 @@ import {
 import AnnouncementDialog from "@/components/AnnouncementDialog";
 import {
   decodeHtmlEntities,
-  formatAnnouncementDate,
   sortAnnouncements,
   stripHtml,
   type Announcement,
@@ -35,6 +34,8 @@ import {
   type SiteConfig,
   type SocialLink,
 } from "@maltose/core/site-config";
+import { localizedHref } from "@/lib/i18n";
+import { formatLocalizedDate, t as c, translatedNavLabel } from "@/lib/i18n/chrome";
 
 const DEFAULT_LEFT_SIDEBAR_MODULES: LeftSidebarModule[] = [
   { id: "author", type: "author", enabled: true },
@@ -135,40 +136,40 @@ function ToolsGroup() {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel className={GROUP_LABEL_CLS}>Tools</SidebarGroupLabel>
+      <SidebarGroupLabel className={GROUP_LABEL_CLS}>{c("chrome.tools")}</SidebarGroupLabel>
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton
             asChild
-            tooltip="RSS 订阅"
+            tooltip={c("chrome.rss")}
             className="transition-colors duration-200 hover:text-primary"
           >
-            <a href="/rss.xml">
+            <a href={localizedHref("/rss.xml")}>
               <Rss className="size-4" />
-              <span>RSS 订阅</span>
+              <span>{c("chrome.rss")}</span>
             </a>
           </SidebarMenuButton>
         </SidebarMenuItem>
         <SidebarMenuItem>
           <SidebarMenuButton
             asChild
-            tooltip="关于我"
+            tooltip={c("chrome.aboutMe")}
             className="transition-colors duration-200 hover:text-primary"
           >
-            <a href="/about">
+            <a href={localizedHref("/about")}>
               <User className="size-4" />
-              <span>关于我</span>
+              <span>{c("chrome.aboutMe")}</span>
             </a>
           </SidebarMenuButton>
         </SidebarMenuItem>
         <SidebarMenuItem>
           <SidebarMenuButton
             onClick={openSettings}
-            tooltip="设置"
+            tooltip={c("chrome.settings")}
             className="transition-colors duration-200 hover:text-primary"
           >
             <Settings2 className="size-4" />
-            <span>设置</span>
+            <span>{c("chrome.settings")}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
@@ -264,9 +265,9 @@ export default function SidebarLeft({
             >
               <span className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-primary">
                 <Megaphone className="size-3.5" />
-                公告
+                {c("chrome.announcementShort")}
                 <span className="ml-auto text-[0.65rem] font-normal text-muted-foreground">
-                  {formatAnnouncementDate(latest.date)}
+                  {formatLocalizedDate(latest.date)}
                 </span>
               </span>
               <span className="line-clamp-2 text-xs leading-relaxed text-foreground/80">
@@ -340,7 +341,7 @@ export default function SidebarLeft({
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton size="lg" asChild>
-                  <a href="/">
+                  <a href={localizedHref("/")}>
                     <div className="flex aspect-square size-8 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-mint-600 text-primary-foreground shadow-[0_0_10px] shadow-primary/25 ring-1 ring-primary/30">
                       <Home className="size-4" />
                     </div>
@@ -362,7 +363,7 @@ export default function SidebarLeft({
             {menu?.menuItems?.nodes?.length > 0 && (
               <SidebarGroup>
                 <SidebarGroupLabel className={GROUP_LABEL_CLS}>
-                  Navigation
+                  {c("chrome.navigation")}
                 </SidebarGroupLabel>
                 <SidebarMenu>
                   {menu.menuItems.nodes
@@ -370,16 +371,18 @@ export default function SidebarLeft({
                     .map((item) => {
                       const Icon = getNavIcon(item);
                       const label = stripEmoji(item.label) || item.label;
+                      const translated = translatedNavLabel(item.uri || item.url || "/", item.label);
+                      const displayLabel = translated === item.label ? label : translated;
                       return (
                         <SidebarMenuItem key={item.label}>
                           <SidebarMenuButton
                             asChild
-                            tooltip={label}
+                              tooltip={displayLabel}
                             className="transition-colors duration-200 hover:text-primary"
                           >
-                            <a href={item.uri || item.url || "/"}>
+                            <a href={localizedHref(item.uri || item.url || "/")}>
                               <Icon className="size-4" />
-                              <span>{label}</span>
+                              <span>{displayLabel}</span>
                             </a>
                           </SidebarMenuButton>
                         </SidebarMenuItem>

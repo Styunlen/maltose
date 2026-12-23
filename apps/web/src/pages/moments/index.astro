@@ -3,6 +3,8 @@ export const prerender = false;
 import MainLayout from "@/layouts/MainLayout.astro";
 import ReactionBar from "@/components/ReactionBar";
 import { getMomentsPage, momentDisplayTitle } from "@/lib/moments";
+import { messages as content } from "@/lib/i18n/content";
+import { localizedHref } from "@/lib/i18n";
 import { getPublicReactionSummaries } from "@/api/ssr";
 import { markScriptsForRerun } from "@/lib/wp-html";
 import { formatPostDate } from "@maltose/core/time";
@@ -41,30 +43,30 @@ if (!hasError) {
 }
 ---
 
-<MainLayout title="说说" description="说说动态">
+<MainLayout title={content.t("momentsTitle")} description={content.t("momentDescription")}>
   <div class="moments-page">
     <header class="moments-head">
       <div class="moments-kicker">Moments</div>
-      <h1 class="moments-title font-display">说说</h1>
-      <p class="moments-sub">随手记下的想法与片段</p>
+      <h1 class="moments-title font-display">{content.t("momentsTitle")}</h1>
+      <p class="moments-sub">{content.t("momentsSubtitle")}</p>
     </header>
 
     {hasError ? (
-      <p class="moments-empty">加载失败，请稍后重试。</p>
+      <p class="moments-empty">{content.t("momentsLoadFailed")}</p>
     ) : items.length === 0 ? (
-      <p class="moments-empty">还没有说说。</p>
+      <p class="moments-empty">{content.t("momentsEmpty")}</p>
     ) : (
       <div class="moments-list">
         {items.map((item) => (
           <article class="moment-card" data-moment-id={item.databaseId}>
             <header class="moment-card__head">
-              <a class="moment-card__date" href={item.uri}>
+              <a class="moment-card__date" href={localizedHref(item.uri)}>
                 <time datetime={item.date}>{item.dateLabel}</time>
               </a>
             </header>
             {item.displayTitle && (
               <h2 class="moment-card__title font-display">
-                <a href={item.uri}>{item.displayTitle}</a>
+                <a href={localizedHref(item.uri)}>{item.displayTitle}</a>
               </h2>
             )}
             {item.contentHtml && (
@@ -84,12 +86,12 @@ if (!hasError) {
               <div class="moment-card__links">
                 <a
                   class="moment-card__comments"
-                  href={`${item.uri}#comments-section`}
+                  href={localizedHref(`${item.uri}#comments-section`)}
                 >
-                  {item.commentCount ?? 0} 条评论
+                  {content.t((item.commentCount ?? 0) === 1 ? "commentCountOne" : "commentCount", { count: item.commentCount ?? 0 })}
                 </a>
-                <a class="moment-card__detail" href={item.uri}>
-                  查看详情 →
+                <a class="moment-card__detail" href={localizedHref(item.uri)}>
+                  {content.t("viewDetails")}
                 </a>
               </div>
             </footer>
@@ -100,14 +102,14 @@ if (!hasError) {
 
     <div class="moments-pager">
       {after && (
-        <a class="moments-pager__link" href="/moments">← 回到最新</a>
+        <a class="moments-pager__link" href={localizedHref("/moments")}>{content.t("backToLatest")}</a>
       )}
       {result.hasNextPage && result.endCursor && (
         <a
           class="moments-pager__link"
-          href={`/moments?after=${encodeURIComponent(result.endCursor)}`}
+          href={localizedHref(`/moments?after=${encodeURIComponent(result.endCursor)}`)}
         >
-          下一页 →
+          {content.t("nextPage")}
         </a>
       )}
     </div>

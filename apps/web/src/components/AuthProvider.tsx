@@ -6,6 +6,7 @@ import {
   authRegisterUrl,
   fetchAuthMe,
 } from "@/api/web/auth";
+import { localizedHref } from "@/lib/i18n";
 
 interface AuthUser {
   sub: string;
@@ -75,7 +76,7 @@ export default function AuthProvider({
 
   const login = React.useCallback((redirectTo?: string) => {
     const target = redirectTo || window.location.pathname + window.location.search;
-    window.location.href = `/login?redirect=${encodeURIComponent(target)}`;
+    window.location.href = localizedHref(`/login?redirect=${encodeURIComponent(target)}`);
   }, []);
 
   const register = React.useCallback((redirectTo?: string) => {

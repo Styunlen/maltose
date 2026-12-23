@@ -20,6 +20,7 @@ interface Window {
 
 declare namespace App {
   interface Locals {
+    lang: import("@maltose/shared").UiLang;
     user?: User;
     wpToken?: string | null;
     wpUserId?: number | null;

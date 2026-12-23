@@ -3,12 +3,13 @@ export const prerender = false;
 import MainLayout from "@/layouts/MainLayout.astro";
 import LoginForm from "@/components/LoginForm";
 import { sanitizeReturnTo } from "@lib/url";
+import { messages as t } from "@/lib/i18n/account";
 
 const redirect = sanitizeReturnTo(Astro.url.searchParams.get("redirect") || "/");
 
 Astro.response.headers.set("Cache-Control", "no-cache, must-revalidate");
 ---
 
-<MainLayout title="登录">
+<MainLayout title={t("account.login")}>
   <LoginForm redirect={redirect} client:load />
 </MainLayout>

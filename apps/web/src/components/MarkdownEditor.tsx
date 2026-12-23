@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import "cherry-markdown/dist/cherry-markdown.css";
+import { t } from "@/lib/i18n/discussion";
 
 export interface MarkdownEditorHandle {
   getMarkdown: () => string;
@@ -108,7 +109,7 @@ const MarkdownEditor = React.forwardRef<MarkdownEditorHandle, {
             minHeight: (minHeight || 200) - 10,
           }}
         >
-          编辑器加载中…
+          {t("loading")}
         </div>
       )}
       <div

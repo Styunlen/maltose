@@ -161,6 +161,76 @@ class MaltoseSiteConfig {
     }
 
     /**
+     * Derive the stored `uri` for a nav menu item URL: external URLs stay
+     * intact, same-site URLs collapse to their path (or `/`).
+     */
+    public static function deriveNavMenuUri(string $url, string $homeHost): string {
+        $urlHost = (string) wp_parse_url($url, PHP_URL_HOST);
+        $path = (string) wp_parse_url($url, PHP_URL_PATH);
+        return ($urlHost !== '' && $urlHost !== $homeHost)
+            ? $url
+            : ($path !== '' ? $path : '/');
+    }
+
+    public static function navMenuHomeHost(): string {
+        return (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
+    }
+
+    /**
+     * Normalize an untrusted Customizer menu snapshot for preview drafts.
+     * Returns null when no menu is resolved; the Astro preview then hides the
+     * header navigation. Never writes options or menu data.
+     *
+     * @param mixed $snapshot
+     */
+    public static function sanitizeNavMenuSnapshot($snapshot): ?array {
+        if (!is_array($snapshot)) {
+            return null;
+        }
+        $items = $snapshot['items'] ?? null;
+        if (!is_array($items)) {
+            return null;
+        }
+        $name = sanitize_text_field(is_scalar($snapshot['name'] ?? null) ? (string) $snapshot['name'] : '');
+        $name = function_exists('mb_substr') ? mb_substr($name, 0, 200) : substr($name, 0, 200);
+        $homeHost = self::navMenuHomeHost();
+        $nodes = [];
+        $maxItems = 100;
+        $position = 0;
+        foreach ($items as $item) {
+            if (count($nodes) >= $maxItems) {
+                break;
+            }
+            if (!is_array($item)) {
+                continue;
+            }
+            $label = sanitize_text_field(is_scalar($item['label'] ?? null) ? (string) $item['label'] : '');
+            $label = function_exists('mb_substr') ? mb_substr($label, 0, 200) : substr($label, 0, 200);
+            $rawUrl = is_scalar($item['url'] ?? null) ? trim((string) $item['url']) : '';
+            $url = $rawUrl !== '' ? esc_url_raw($rawUrl) : '';
+            $order = isset($item['order']) && is_numeric($item['order'])
+                ? (int) $item['order']
+                : $position;
+            $position++;
+            if ($label === '' && $url === '') {
+                continue;
+            }
+            $nodes[] = [
+                'label' => $label,
+                'uri'   => self::deriveNavMenuUri($url, $homeHost),
+                'url'   => $url,
+                'order' => $order,
+            ];
+        }
+        usort($nodes, static fn(array $a, array $b): int => $a['order'] <=> $b['order']);
+        return [
+            'id'        => isset($snapshot['id']) ? (int) $snapshot['id'] : 0,
+            'name'      => $name,
+            'menuItems' => ['nodes' => $nodes],
+        ];
+    }
+
+    /**
      * Resolve the configured menu once, server-side, so the front end never has
      * to query WPGraphQL's `menus` connection. Returns null when nothing is
      * assigned; Astro then renders no navigation at all.
@@ -182,19 +252,14 @@ class MaltoseSiteConfig {
             return null;
         }
 
-        $homeHost = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
+        $homeHost = self::navMenuHomeHost();
         $items = wp_get_nav_menu_items($termId);
         $nodes = [];
         foreach (is_array($items) ? $items : [] as $item) {
             $url = (string) ($item->url ?? '');
-            $urlHost = (string) wp_parse_url($url, PHP_URL_HOST);
-            $path = (string) wp_parse_url($url, PHP_URL_PATH);
-            $uri = ($urlHost !== '' && $urlHost !== $homeHost)
-                ? $url
-                : ($path !== '' ? $path : '/');
             $nodes[] = [
                 'label' => (string) ($item->title ?? ''),
-                'uri'   => $uri,
+                'uri'   => self::deriveNavMenuUri($url, $homeHost),
                 'url'   => $url,
                 'order' => (int) ($item->menu_order ?? 0),
             ];

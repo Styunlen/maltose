@@ -7,7 +7,12 @@
 
 return [
     '主菜单' => 'Primary Menu',
-    '页脚菜单' => 'Footer Menu',
+    '顶部导航' => 'Top Navigation',
+    '选择前台顶栏使用的菜单，并在右侧实时预览。菜单项内容在「外观 → 菜单」中维护；默认跟随主题的主菜单位置，选择「不显示」会隐藏顶栏导航。' => 'Choose the menu used by the public header and preview it live on the right. Edit menu items in Appearance → Menus. By default it follows the theme\'s primary menu location; choose “Hide” to hide the header navigation.',
+    '顶部导航菜单' => 'Header navigation menu',
+    '菜单内容在「外观 → 菜单」中维护；这里只决定使用哪一个。' => 'Menu items are managed in Appearance → Menus; this only chooses which menu to use.',
+    '跟随主菜单位置' => 'Use primary menu location',
+    '不显示' => 'Hide',
     '此主题只提供 WordPress 后端功能，前台由 Astro 提供。' => 'This theme provides WordPress backend functionality only; the public site is powered by Astro.',
     'Maltose 主题后台' => 'Maltose Theme Admin',
     '你没有权限访问此页面。' => 'You do not have permission to access this page.',

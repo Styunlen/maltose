@@ -2,11 +2,53 @@ import { createHash } from "node:crypto";
 import type { LeftSidebarModule } from "@maltose/core/site-config";
 import { logger } from "@/lib/logger";
 
+export interface CustomizationNavMenuPreviewNode {
+  label: string;
+  uri: string;
+  url: string;
+  order: number;
+}
+
+export interface CustomizationNavMenuPreview {
+  id: number;
+  name: string;
+  menuItems: {
+    nodes: CustomizationNavMenuPreviewNode[];
+  };
+}
+
 export interface CustomizationPreviewPayload {
   customHeadHtml: string;
   footerCopyright: string;
   footerHtml: string;
   leftSidebarModules: LeftSidebarModule[];
+  /** Omitted by old drafts; `null` means the preview hides the menu. */
+  navMenu?: CustomizationNavMenuPreview | null;
+}
+
+function normalizePreviewNavMenu(value: unknown): CustomizationNavMenuPreview | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const menuItems = raw.menuItems;
+  const rawNodes =
+    menuItems && typeof menuItems === "object"
+      ? (menuItems as Record<string, unknown>).nodes
+      : null;
+  const nodes = Array.isArray(rawNodes)
+    ? rawNodes
+        .filter((node): node is Record<string, unknown> => !!node && typeof node === "object")
+        .map((node) => ({
+          label: typeof node.label === "string" ? node.label : "",
+          uri: typeof node.uri === "string" ? node.uri : "/",
+          url: typeof node.url === "string" ? node.url : "",
+          order: Number.isFinite(Number(node.order)) ? Number(node.order) : 0,
+        }))
+    : [];
+  return {
+    id: Number.isFinite(Number(raw.id)) ? Number(raw.id) : 0,
+    name: typeof raw.name === "string" ? raw.name : "",
+    menuItems: { nodes },
+  };
 }
 
 function wpBaseUrl(): string {
@@ -48,7 +90,7 @@ export async function getCustomizationPreview(
     });
     if (!res.ok) throw new Error(`customization-preview ${res.status}`);
     const data = (await res.json()) as Partial<CustomizationPreviewPayload>;
-    return {
+    const payload: CustomizationPreviewPayload = {
       customHeadHtml:
         typeof data.customHeadHtml === "string" ? data.customHeadHtml : "",
       footerCopyright:
@@ -66,6 +108,10 @@ export async function getCustomizationPreview(
             }))
         : [],
     };
+    if (Object.prototype.hasOwnProperty.call(data, "navMenu")) {
+      payload.navMenu = normalizePreviewNavMenu(data.navMenu);
+    }
+    return payload;
   } catch (err) {
     logger.warn(
       { err, module: "customization" },

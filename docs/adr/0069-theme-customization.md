@@ -1,4 +1,4 @@
-# ADR-0069: Theme customization (head HTML, footer, modular left sidebar, Customizer preview)
+# ADR-0069: Theme customization (head HTML, footer, modular left sidebar, header nav menu, Customizer preview)
 
 - Status: Accepted (implemented; release 1.4.0)
 - Date: 2026-12-18
@@ -38,10 +38,15 @@ the WordPress Customizer:
 | `maltose_footer_start_year` | start year, default `2016`; `{year}` renders `start–current` (or just current when empty) |
 | `maltose_footer_html` | footer custom HTML block; unset returns the existing badge/ICP markup, saving an empty string hides it |
 | `maltose_left_sidebar` | JSON `{ modules: [...] }` ordered list of built-ins (`author` / `announcement` / `tools` / `copyright`) and `custom` modules (`id`, `title`, `html`) |
+| `maltose_nav_menu` | header navigation choice: `primary` (theme primary location, default), `0` (hidden), or a menu term ID; owned by `MaltoseSiteConfig` and edited from both the React admin and the Customizer top-navigation section |
 
 `MaltoseCustomization` (`wordpress-theme/includes/class-customization.php`) owns
 all defaults, sanitizers, GraphQL payloads, Customizer registration and preview
-drafts. Raw HTML is preserved only when the current user has both
+drafts. `maltose_nav_menu` keeps `MaltoseSiteConfig::sanitizeNavMenu()` as its
+single sanitizer; the Customizer passes the current menu settings as a preview
+snapshot, which is normalized server-side by `MaltoseSiteConfig` before being
+stored in a draft transient. Raw HTML is preserved only when the current user
+has both
 `manage_options` and `unfiltered_html`; otherwise `wp_kses_post()` filters it
 and both admin surfaces warn the user. Left-sidebar normalization preserves
 module order/disabled state, drops unknown types, enforces unique custom IDs
@@ -74,11 +79,15 @@ site config / article bundle queries, so no extra request is added.
   Customizer for left-sidebar editing; there is no duplicated React sidebar
   editor.
 - WordPress Customizer registers a `Maltose 主题自定义` panel with sections for
-  head, footer and left sidebar. Standard controls cover head/footer; a custom
-  `MaltoseLeftSidebarControl` plus `assets/customizer/customizer-controls.js`
-  renders enable toggles, up/down ordering, add/remove and custom title/HTML
-  fields. Settings use `transport => postMessage` and save through the same
-  option names/sanitizers.
+  head, footer, left sidebar and top navigation. Standard controls cover
+  head/footer and the `maltose_nav_menu` select (`primary` / `0` / menu term ID);
+  a custom `MaltoseLeftSidebarControl` plus
+  `assets/customizer/customizer-controls.js` renders enable toggles, up/down
+  ordering, add/remove and custom title/HTML fields. Settings use
+  `transport => postMessage` and save through the same option names/sanitizers.
+- The theme registers only the `primary` nav menu location; the unused `footer`
+  location is no longer offered in Appearance → Menus. Existing menus and items
+  are not deleted.
 
 ### 4. Headless Customizer preview draft bridge
 
@@ -86,12 +95,15 @@ Because WordPress Customizer's preview script is not present in Astro, the
 standard `previewer.refresh()` handshake cannot be relied on (its new iframe
 would stay hidden waiting for `synced`). Instead:
 
-1. On any of the five settings changing, the Customizer JS debounces (400 ms),
-   collects current control values and `POST`s them to
+1. On any of the settings changing (head/footer/sidebar, `maltose_nav_menu`, or
+   menu settings relevant to the selected/primary menu), the Customizer JS
+   debounces (400 ms), collects current control values plus the resolved menu
+   snapshot (menu name and items with label/url/position; unsaved menus use
+   their negative placeholder IDs), and `POST`s them to
    `/wp-json/maltose/v1/customization/preview` (admin cookie + REST nonce).
    WordPress sanitizes them with the same rules and stores a payload under
    `maltose_customize_preview_<token>` transient for 3600 seconds. Published
-   options are untouched.
+   options are untouched. Edits to unrelated menus do not refresh the preview.
 2. The bridge reloads the visible preview iframe directly with
    `?maltose_customize_preview=<token>` (plus a timestamp cache-buster),
    preserving the path/query the admin is currently viewing (e.g. an article).
@@ -99,10 +111,13 @@ would stay hidden waiting for `synced`). Instead:
 3. Astro SSR sees the token and calls the internal signed endpoint
    `GET /wp-json/maltose/v1/customization-preview?token=…` (same
    `X-Maltose-Timestamp` / `X-Maltose-Signature` scheme and secret as document
-   slots, via `MaltoseDocumentSlots::canRead()`), then overrides only the four
-   customization fields on `siteConfig` for that response. The response is sent
-   with `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`; the
-   draft is never cached in Astro and never touches published options.
+   slots, via `MaltoseDocumentSlots::canRead()`), then overrides the four
+   customization fields on `siteConfig` for that response and, when the draft
+   carries `navMenu`, overrides `primaryMenu` (`null` hides the header menu).
+   An older draft without the `navMenu` key leaves the published menu intact.
+   The response is sent with `Cache-Control: private, no-store` and
+   `X-Robots-Tag: noindex`; the draft is never cached in Astro and never
+   touches published options or menu data.
 4. The signed endpoint returns `private, no-store`, and preview token format is
    restricted to `[A-Za-z0-9_-]{16,96}`.
 

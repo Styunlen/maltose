@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "packs": [
+    {
+      "id": "ice-snow",
+      "name": "冰雪",
+      "description": "全站轻雪、手绘雪帽与晴雪／雪夜配色",
+      "version": 1,
+      "renderer": "ice-snow",
+      "fields": [
+        {
+          "key": "snowfall",
+          "label": "飘雪",
+          "type": "toggle",
+          "default": true,
+          "help": "全站持续轻雪；系统减少动态效果或访客仅保留静态时不播放。"
+        },
+        {
+          "key": "snowcaps",
+          "label": "积雪",
+          "type": "toggle",
+          "default": true,
+          "help": "站点标题、精选卡片和部分侧栏卡片顶缘的手绘雪帽。"
+        },
+        {
+          "key": "palette",
+          "label": "冰雪配色",
+          "type": "toggle",
+          "default": true,
+          "help": "临时使用晴雪／雪夜配色；不修改访客保存的个人主题色。"
+        },
+        {
+          "key": "intensity",
+          "label": "雪量",
+          "type": "select",
+          "default": "light",
+          "help": "控制雪花密度与速度；手机自动减量。",
+          "options": [
+            { "value": "light", "label": "小雪" },
+            { "value": "medium", "label": "中雪" },
+            { "value": "heavy", "label": "大雪" }
+          ]
+        }
+      ]
+    }
+  ]
+}

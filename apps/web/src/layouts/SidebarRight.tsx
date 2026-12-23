@@ -457,10 +457,10 @@ function TabsSection({ posts, comments }: { posts: any[]; comments: any[] }) {
                 <SidebarMenuButton
                   asChild
                   size="sm"
-                  className="text-[0.7rem] font-medium h-auto flex-col py-1 px-2 text-sidebar-foreground/70 hover:text-primary"
+                  className="text-[0.7rem] font-medium h-auto flex-col py-1 px-2 text-sidebar-foreground hover:text-primary"
                 >
                   <a href={post.uri}>
-                    <p className="w-full truncate text-left text-primary-foreground text-[0.68rem] mt-0.5">
+                    <p className="w-full truncate text-left text-[0.68rem] mt-0.5">
                       {post.title}
                     </p>
                     <div className="flex items-center gap-1.5 w-full">

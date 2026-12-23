@@ -24,6 +24,15 @@ export default function PostViewCounter({
 
   useEffect(() => {
     if (recordedPosts.has(postId)) return;
+    // Admin decoration preview is a private draft iframe; never count views
+    // or mutate production counters while previewing.
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).has("maltose_decoration_preview")
+    ) {
+      setRecorded(true);
+      return;
+    }
     recordedPosts.add(postId);
 
     const record = async () => {

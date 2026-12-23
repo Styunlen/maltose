@@ -62,6 +62,22 @@ class MaltoseMigrations {
                 ];
             },
         ]);
+
+        self::register([
+            'id'          => 'moments-cache',
+            'version'     => 1,
+            'label'       => '清理说说过期对象缓存',
+            'description' => '清理旧 shuoshuo→moment 转换后残留在 posts 组的过期缓存对象（如 1593 仍被缓存为 shuoshuo），幂等，无数据改动。',
+            'callback'    => static fn() => MaltoseMoments::repairCachedPostTypes(),
+        ]);
+
+        self::register([
+            'id'          => 'reaction-packs-picker-size',
+            'version'     => 1,
+            'label'       => '自定义表情包固定像素尺寸',
+            'description' => '为 maltose_reaction_packs 表新增可空的 picker_size_px 列（16–200 px 固定表情显示大小），幂等，不改动既有数据。',
+            'callback'    => static fn() => MaltoseReactionPacks::install(),
+        ]);
     }
 
     public static function register(array $def): void {

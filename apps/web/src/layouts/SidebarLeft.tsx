@@ -213,7 +213,10 @@ export default function SidebarLeft({
       case "author":
         return (
           <div key={`${module.id}-${module.type}`} className="p-4">
-            <div className="flex flex-col items-center gap-3 rounded-2xl border border-border/40 bg-background/40 p-4 text-center">
+            <div
+              data-decoration-cap="sidebar-card"
+              className="flex flex-col items-center gap-3 rounded-2xl border border-border/40 bg-background/40 p-4 text-center"
+            >
               {owner?.avatar?.url ? (
                 <img
                   src={owner.avatar.url}
@@ -255,6 +258,7 @@ export default function SidebarLeft({
             <button
               type="button"
               onClick={() => setAnnouncementOpen(true)}
+              data-decoration-cap="sidebar-card"
               className="flex w-full flex-col gap-1.5 rounded-2xl border border-border/40 bg-background/40 p-3 text-left transition-colors hover:bg-primary/10"
               aria-haspopup="dialog"
             >
@@ -289,7 +293,10 @@ export default function SidebarLeft({
         if (!module.title && !module.html) return null;
         return (
           <div key={module.id} className="px-4 pb-2">
-            <div className="rounded-2xl border border-border/40 bg-background/40 p-4">
+            <div
+              data-decoration-cap="sidebar-card"
+              className="rounded-2xl border border-border/40 bg-background/40 p-4"
+            >
               {module.title && (
                 <p className="mb-2 font-display text-sm font-semibold">
                   {module.title}

@@ -114,6 +114,7 @@ function refresh(state: SSEState): void {
     source.onerror = () => dispatch(state, "error", null);
     source.addEventListener("notification", (event) => handleMessage(state, event));
     source.addEventListener("post-event", (event) => handleMessage(state, event));
+    source.addEventListener("decoration", (event) => handleMessage(state, event));
   } catch {
     dispatch(state, "error", null);
   }

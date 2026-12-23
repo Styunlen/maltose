@@ -84,7 +84,10 @@ export default function MobileChrome({
         className="fixed inset-x-0 top-0 z-40 border-b border-border/40 bg-background/85 backdrop-blur-md md:hidden"
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
-        <div className="flex h-14 items-center gap-2 px-4">
+        <div
+          className="flex h-14 items-center gap-2 px-4"
+          data-mobile-appbar-row
+        >
           {subPage && (
             <button
               type="button"
@@ -96,8 +99,10 @@ export default function MobileChrome({
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <div className="truncate font-display text-base font-bold tracking-tight">
-              {title}
+            <div className="w-fit max-w-full" data-decoration-cap="mobile-title">
+              <div className="truncate font-display text-base font-bold tracking-tight">
+                {title}
+              </div>
             </div>
             {!subPage && current === "home" && siteDescription && (
               <div className="truncate text-[0.65rem] text-muted-foreground">
@@ -115,6 +120,7 @@ export default function MobileChrome({
       {/* Bottom Tabbar */}
       <nav
         data-mobile-tabbar
+        data-decoration-cap="mobile-tabbar"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border/40 bg-background/90 backdrop-blur-md md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
         aria-label="底部导航"

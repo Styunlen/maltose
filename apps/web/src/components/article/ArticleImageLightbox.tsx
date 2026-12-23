@@ -89,7 +89,8 @@ const EXCLUDE_SELECTOR = [
   "[data-no-lightbox]",
 ].join(", ");
 
-const BODY_SELECTOR = "article.post-content, article.page-content";
+const BODY_SELECTOR =
+  "article.post-content, article.page-content, article.moment-detail .moment-content";
 const COMMENTS_SELECTOR = "#comments-section";
 const REPLY_POPUP_SELECTOR = ".reply-popup";
 const PARAGRAPH_PANEL_SELECTOR = ".paragraph-comment-panel";

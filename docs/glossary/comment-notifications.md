@@ -37,9 +37,14 @@ payload 为 `{v, sub, post, type, title, exp}`，有效期一年。邮件链接�
 ## SSE 事件总线（event bus）
 
 `POST /api/internal/events`（仅本机 + 共享密钥签名）接收 WordPress 的收件人
-数组，进程内按 userId 广播到 `GET /api/events/stream`。前端页签隐藏时断开、
-回前台重连并拉取未读摘要补偿；SSE 出错时降级为 30 秒轮询。当前为单进程实现，
-pm2 多 worker 时需换成 Redis pub/sub（生产默认 1 worker）。
+数组，进程内按 userId 广播到 `GET /api/events/stream`；服务端每 10 秒发送
+`: ping` 心跳并发送初始 `: connected`，响应使用 `no-store, no-transform`、
+`Connection: keep-alive` 与 `X-Accel-Buffering: no`。前端共享单一 EventSource：
+页签 hidden 时主动断开，恢复 visible 时自动重建单连接并分发 open（文章评论
+映射 `stream.open` 触发补偿刷新）；SSE 出错时降级为 30 秒轮询。nginx 必须为
+`/api/events/stream` 提供专用 location（关闭 buffering/cache/gzip，读写超时
+1h，清除 Connection upgrade）并对 `/api/internal/events` 公网 deny。当前为
+单进程实现，pm2 多 worker 时需换成 Redis pub/sub（生产默认 1 worker）。
 
 ## 通知 Toast 抑制（toast suppression）
 

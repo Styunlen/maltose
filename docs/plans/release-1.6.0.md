@@ -1,6 +1,6 @@
 # Maltose 1.6.0 发版总结与 release 准备计划
 
-- 状态：done（本地发版准备完成并已提交；release 分支推送与 draft PR 已按审批执行，未合并、未部署）
+- 状态：done（本地发版准备完成并已提交；`release/1.6.0` 已推送，draft PR #18 已创建；未合并、未部署；2026-12-28 验收补充记录见下）
 - 计划批准：2026-12-27（用户审核批准；原批准记录 `~/.local/share/plannotator/plans/maltose-160-release-2026-12-27-approved.md`）
 - 分支：`release/1.6.0`（基于 `develop@34b1943`）
 - 关联：`next-stage-roadmap.md`、`docs/releases/1.6.0.md`、`wordpress-theme/MIGRATIONS.md`
@@ -52,18 +52,24 @@
 - 产物按端隔离：`wordpress-theme/assets/admin/admin.js` 含「后台中英文切换与版本日志」及 `1.6.0`，不含 Web/Mini 1.6.0 标题；`apps/web/dist` 仅含 Web 1.6.0 文案；小程序 `lib/changelog.js` 仅含 Mini 1.6.0 文案。
 - 迁移合并核对：`class-migrations.php` 相对 `v1.5.0` 仅新增 `release-1-6@1`，开发期 `moment-tags@1` 已移除；基线五项保留；`MIGRATIONS.md` 已登记 1.6.0 迁移口径。
 
-## 发版前剩余验收门
+## 发版前验收门（2026-12-28 更新）
 
-- 阶段 5 SSE 双浏览器实时联动与 30s 轮询降级实测。
-- 生产 EdgeOne 英文缓存隔离实测。
-- 小程序关于页真机/开发者工具验收。
-- 移除 Lenis 后的 WebKit/Safari 真机验证。
-- 生产 WordPress 最新 `admin.{js,css}` 备份同步、单一发布迁移执行与 `maltose_migrations_applied` 规范化。
-- 生产 nginx 备份、SSE 专用 location 与 `/api/internal/events` deny 写入、`nginx -t` 后 reload。
-- 后续发布步骤（push/PR/tag/回合并/部署）逐项单独审批。
+- [x] **阶段 5 SSE**：本地构建 + mock WordPress 的两个 WebKit 上下文，签名内部事件模拟 `comment.created`（未向共享生产 WordPress 写入评论）；页面实时出现「有 1 条新评论，点击查看」并能点击回最新，另一页触发刷新请求；阻断 SSE 后约 30s 轮询触发；SSE 返回正确响应头并收到 `: connected` 与 10.0s `: ping`。
+- [x] **小程序关于页**：微信开发者工具 automator 验证首页「关于」入口跳转 `pages/about/about`，关于页 `v1.6.0` / `v1.0.0` 卡片及 `rich-text` 正常渲染，无异常；截图 `.omo/tmp/mini-home.png`、`.omo/tmp/mini-about.png`。
+- [x] **WebKit**：Playwright WebKit 27.2 验证首页 Snap/原生滚动/轮播箭头、`/changelog`、设置版本弹窗、i18n 切换与 cookie 跳转、文章代码块、说说灯箱、说说/标签/搜索页及 390×844 移动端；无页面错误。
+- [x] **dev 缓存头**：中文默认 public s-maxage；`?lang=en` 返回 `private, no-store` + `Vary: Cookie`；cookie-only 请求 302 到 `?lang=en`；`<html lang="en">`。
+- [ ] **生产 EdgeOne 英文缓存隔离**：生产当前仍为 `v1.5.0`，需 1.6.0 部署后实测。
+- [ ] **Safari.app 实机**：WebKit 已覆盖；Safari 未开启「允许远程自动化」，`safaridriver` 未能创建会话。
+- [ ] **真实评论写入生产 WordPress 的端到端**：避免写入共享生产数据；如需真写入需指定测试文章并授权。
+- [ ] **生产 WordPress 最新 `admin.{js,css}` 备份同步、`release-1-6@1` 执行与 `maltose_migrations_applied` 规范化**（发布审批后）。
+- [ ] **生产 nginx 备份、SSE 专用 location 与 `/api/internal/events` deny 写入、`nginx -t` 后 reload**（发布审批后）。
+- [x] **推送 `release/1.6.0` 并创建 draft PR #18**（未合并、未打 tag、未部署）。
+- [ ] **合并 `main`、`v1.6.0` tag、`main → develop` 回合并与 Deploy Production**（逐项单独审批）。
+- [ ] **小程序真机/上传发布**（开发者工具验收通过，上传另行审批）。
 
 ## 变更日志
 
 - 2026-12-27/28：计划获批准并记录到本文件（迁移口径按反馈改为以上一正式版 `v1.5.0` 数据为迁移前参考，开发期迁移合并为单一 `release-1-6@1`）。
 - 2026-12-28：完成本地 `release/1.6.0` 准备、构建与验证；按用户「提交」批准在本地提交，未推送、未部署。
-- 2026-12-28：推送前敏感检查发现路线图中历史爬虫 IP，已脱敏为 `<redacted>`（仅当前树，不重写公开历史）；按审批推送 `release/1.6.0` 并创建到 `main` 的 draft PR，未合并、未部署。
+- 2026-12-28：推送前敏感检查发现路线图中历史爬虫 IP，已脱敏为 `<redacted>`（仅当前树，不重写公开历史）；按审批推送 `release/1.6.0` 并创建到 `main` 的 draft PR #18，未合并、未部署。
+- 2026-12-28：完成本地 release 构建的 Playwright WebKit 验收、双上下文 SSE/30s 轮询降级验收、dev 缓存头核查与微信开发者工具小程序关于页验收（用户扫码登录后），证据已回填 `docs/releases/1.6.0.md` 与本文件；验收文档改动已本地提交，待推送至 draft PR。

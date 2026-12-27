@@ -30,6 +30,30 @@ describe("changelog parser", () => {
     expect(result.inProgressHtml).toContain("开发功能");
   });
 
+  it("orders prerelease versions below the matching stable version", () => {
+    const result = parseChangelogFiles({
+      "/content/changelog/1.0.0-rc.1.md":
+        "---\nversion: 1.0.0-rc.1\ndate: 2026-09-01\ntitle: RC.1\n---\n\n- RC.1",
+      "/content/changelog/1.0.0.md":
+        "---\nversion: 1.0.0\ndate: 2026-12-12\ntitle: Stable\n---\n\n- Stable",
+      "/content/changelog/1.0.0-rc.10.md":
+        "---\nversion: 1.0.0-rc.10\ndate: 2026-09-01\ntitle: RC.10\n---\n\n- RC.10",
+      "/content/changelog/1.0.0-rc.2.md":
+        "---\nversion: 1.0.0-rc.2\ndate: 2026-09-01\ntitle: RC.2\n---\n\n- RC.2",
+      "/content/changelog/1.0.0-beta.1.md":
+        "---\nversion: 1.0.0-beta.1\ndate: 2026-09-01\ntitle: Beta\n---\n\n- Beta",
+    });
+
+    expect(result.versions.map((v) => v.version)).toEqual([
+      "1.0.0",
+      "1.0.0-rc.10",
+      "1.0.0-rc.2",
+      "1.0.0-rc.1",
+      "1.0.0-beta.1",
+    ]);
+    expect(result.latest?.version).toBe("1.0.0");
+  });
+
   it("falls back to filename when version is missing and handles empty input", () => {
     const result = parseChangelogFiles({
       "/content/changelog/2.0.0.md": "## 新增\n\n- 内容",

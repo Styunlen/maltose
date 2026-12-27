@@ -60,22 +60,56 @@ function renderMarkdown(markdown: string): string {
   return marked.parse(markdown, { async: false, gfm: true }) as string;
 }
 
-function compareVersions(a: string, b: string): number {
-  const parse = (value: string) =>
-    value
-      .replace(/^v/i, "")
-      .split(/[^\d]+/)
-      .filter(Boolean)
-      .map((part) => Number(part));
-  const left = parse(a);
-  const right = parse(b);
+function comparePrereleaseIdentifiers(a: string, b: string): number {
+  const left = a.split(".");
+  const right = b.split(".");
   const length = Math.max(left.length, right.length);
   for (let i = 0; i < length; i++) {
-    const x = left[i] ?? 0;
-    const y = right[i] ?? 0;
+    const x = left[i];
+    const y = right[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    const xNumeric = /^\d+$/.test(x);
+    const yNumeric = /^\d+$/.test(y);
+    if (xNumeric && yNumeric) {
+      const diff = Number(x) - Number(y);
+      if (diff !== 0) return diff;
+      continue;
+    }
+    if (xNumeric !== yNumeric) return xNumeric ? -1 : 1;
+    if (x !== y) return x.localeCompare(y);
+  }
+  return 0;
+}
+
+function parseVersion(
+  value: string,
+): { numbers: number[]; prerelease: string } | null {
+  const normalized =
+    value.trim().replace(/^v/i, "").split("+")[0] ?? "";
+  const dash = normalized.indexOf("-");
+  const core = dash === -1 ? normalized : normalized.slice(0, dash);
+  const prerelease = dash === -1 ? "" : normalized.slice(dash + 1);
+  const parts = core.split(".");
+  if (parts.some((part) => !/^\d+$/.test(part))) return null;
+  return { numbers: parts.map((part) => Number(part)), prerelease };
+}
+
+function compareVersions(a: string, b: string): number {
+  const left = parseVersion(a);
+  const right = parseVersion(b);
+  if (!left || !right) return a.localeCompare(b);
+  const length = Math.max(left.numbers.length, right.numbers.length);
+  for (let i = 0; i < length; i++) {
+    const x = left.numbers[i] ?? 0;
+    const y = right.numbers[i] ?? 0;
     if (x !== y) return x - y;
   }
-  return a.localeCompare(b);
+  if (!left.prerelease || !right.prerelease) {
+    if (left.prerelease === right.prerelease) return 0;
+    return left.prerelease ? -1 : 1;
+  }
+  return comparePrereleaseIdentifiers(left.prerelease, right.prerelease);
 }
 
 /** Pure parser used by both the build-time loader and unit tests. */

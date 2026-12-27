@@ -162,6 +162,7 @@
       "version": "0.0.0",
       "dependencies": {
         "dayjs": "^1.11.20",
+        "marked": "^18.0.7",
         "tyme4ts": "1.5.7",
       },
       "devDependencies": {

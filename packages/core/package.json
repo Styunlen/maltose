@@ -15,13 +15,15 @@
     "./shortcodes": "./src/shortcodes/index.ts",
     "./design": "./src/design/index.ts",
     "./text": "./src/text.ts",
-    "./decorations": "./src/decorations/index.ts"
+    "./decorations": "./src/decorations/index.ts",
+    "./changelog": "./src/changelog.ts"
   },
   "scripts": {
     "test": "vitest run"
   },
   "dependencies": {
     "dayjs": "^1.11.20",
+    "marked": "^18.0.7",
     "tyme4ts": "1.5.7"
   },
   "devDependencies": {

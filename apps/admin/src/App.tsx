@@ -31,6 +31,7 @@ import { UninstallPage } from "./pages/UninstallPage";
 import { OrphansPage } from "./pages/OrphansPage";
 import { TestDataPage } from "./pages/TestDataPage";
 import { CompatibilityPage } from "./pages/CompatibilityPage";
+import VersionLogDialog from "./components/VersionLogDialog";
 import { cn } from "@maltose/shared";
 import { setAdminLanguage, useAdminI18n } from "./lib/i18n";
 
@@ -154,6 +155,7 @@ export function App() {
               <Languages aria-hidden="true" className="size-4" />
               {lang === "zh" ? t("language.english") : t("language.chinese")}
             </button>
+            <VersionLogDialog />
           </div>
         </aside>
         <main className="min-w-0 flex-1 pl-8">

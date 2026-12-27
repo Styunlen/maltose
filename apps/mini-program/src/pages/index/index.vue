@@ -1,7 +1,10 @@
 <template>
   <view class="page">
     <view class="page-head">
-      <text class="eyebrow">MALTOSE</text>
+      <view class="page-head__row">
+        <text class="eyebrow">MALTOSE</text>
+        <text class="about-link" @click="openAbout">关于</text>
+      </view>
       <text class="page-title">最新文章</text>
       <view class="page-rule" />
     </view>
@@ -149,6 +152,10 @@ function openPost(id: number) {
   uni.navigateTo({ url: `/pages/article/article?id=${id}` });
 }
 
+function openAbout() {
+  uni.navigateTo({ url: "/pages/about/about" });
+}
+
 function loadMore() {
   load(false);
 }
@@ -177,6 +184,21 @@ onReachBottom(() => {
 /* ── Header ────────────────────────────────────────────────────────── */
 .page-head {
   padding: 24rpx 8rpx 32rpx;
+}
+
+.page-head__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.about-link {
+  padding: 8rpx 16rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--c-fg-muted);
+  border: 1rpx solid var(--c-border);
+  border-radius: 999rpx;
 }
 
 .eyebrow {

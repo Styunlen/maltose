@@ -16,11 +16,11 @@ describe("changelog parser", () => {
 
   it("sorts versions semantically, keeps in-progress out of versions, and renders markdown html", () => {
     const result = parseChangelogFiles({
-      "/content/changelog/1.9.0.md":
+      "/content/changelog/web/1.9.0.md":
         "---\nversion: 1.9.0\ndate: 2026-01-01\ntitle: 旧版\n---\n\n- 旧内容",
-      "/content/changelog/1.10.0.md":
+      "/content/changelog/web/1.10.0.md":
         '---\nversion: "1.10.0"\ndate: 2026-02-01\ntitle: 新版\n---\n\n- 新内容\n\n**加粗**',
-      "/content/changelog/in-progress.md": "## 进行中\n\n- 开发功能",
+      "/content/changelog/web/in-progress.md": "## 进行中\n\n- 开发功能",
     });
 
     expect(result.versions.map((v) => v.version)).toEqual(["1.10.0", "1.9.0"]);
@@ -32,15 +32,15 @@ describe("changelog parser", () => {
 
   it("orders prerelease versions below the matching stable version", () => {
     const result = parseChangelogFiles({
-      "/content/changelog/1.0.0-rc.1.md":
+      "/content/changelog/web/1.0.0-rc.1.md":
         "---\nversion: 1.0.0-rc.1\ndate: 2026-09-01\ntitle: RC.1\n---\n\n- RC.1",
-      "/content/changelog/1.0.0.md":
+      "/content/changelog/web/1.0.0.md":
         "---\nversion: 1.0.0\ndate: 2026-12-12\ntitle: Stable\n---\n\n- Stable",
-      "/content/changelog/1.0.0-rc.10.md":
+      "/content/changelog/web/1.0.0-rc.10.md":
         "---\nversion: 1.0.0-rc.10\ndate: 2026-09-01\ntitle: RC.10\n---\n\n- RC.10",
-      "/content/changelog/1.0.0-rc.2.md":
+      "/content/changelog/web/1.0.0-rc.2.md":
         "---\nversion: 1.0.0-rc.2\ndate: 2026-09-01\ntitle: RC.2\n---\n\n- RC.2",
-      "/content/changelog/1.0.0-beta.1.md":
+      "/content/changelog/web/1.0.0-beta.1.md":
         "---\nversion: 1.0.0-beta.1\ndate: 2026-09-01\ntitle: Beta\n---\n\n- Beta",
     });
 
@@ -56,7 +56,7 @@ describe("changelog parser", () => {
 
   it("falls back to filename when version is missing and handles empty input", () => {
     const result = parseChangelogFiles({
-      "/content/changelog/2.0.0.md": "## 新增\n\n- 内容",
+      "/content/changelog/web/2.0.0.md": "## 新增\n\n- 内容",
     });
     expect(result.versions[0]?.version).toBe("2.0.0");
     expect(result.versions[0]?.date).toBe("");

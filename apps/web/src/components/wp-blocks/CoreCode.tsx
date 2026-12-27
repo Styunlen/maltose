@@ -41,7 +41,7 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
   const [isLoading, setIsLoading] = useState(true);
 
   const attributes = block.attributes;
-  const content = useMemo(
+  const sourceCode = useMemo(
     () => lodash.unescape(attributes?.content || ""),
     [attributes?.content],
   );
@@ -53,12 +53,12 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
   const languageInfo = useMemo(
     () =>
       resolveCodeLanguage({
-        content,
+        content: sourceCode,
         cssClassName,
         cssClassNames: block.cssClassNames,
         renderedHtml: block.renderedHtml,
       }),
-    [content, cssClassName, block],
+    [sourceCode, cssClassName, block],
   );
   // Badge label: explicit/detected language name, "text" for plain fallback.
   const displayLanguage = useMemo(() => {
@@ -94,7 +94,7 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
           }
         }
 
-        const html = highlighter.codeToHtml(content, {
+        const html = highlighter.codeToHtml(sourceCode, {
           lang: langToUse,
           theme: "tokyo-night",
           transformers: [
@@ -125,7 +125,7 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
         console.error("Shiki highlight error:", err);
         // Fallback to plain text if shiki fails
         if (highlighter) {
-          const fallbackHtml = highlighter.codeToHtml(content, {
+          const fallbackHtml = highlighter.codeToHtml(sourceCode, {
             lang: "text",
             theme: "tokyo-night",
             transformers: [
@@ -147,7 +147,7 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
           setHighlightedCode(fallbackHtml);
         } else {
           setHighlightedCode(
-            `<pre><code class="text-white">${lodash.escape(content)}</code></pre>`,
+            `<pre><code class="text-white">${lodash.escape(sourceCode)}</code></pre>`,
           );
         }
       } finally {
@@ -160,11 +160,11 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
     return () => {
       mounted = false;
     };
-  }, [content, languageInfo.lang]);
+  }, [sourceCode, languageInfo.lang]);
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(content);
+      await navigator.clipboard.writeText(sourceCode);
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
     } catch (err) {
@@ -272,8 +272,8 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
                 /*   <div className="h-4 w-1/2 rounded bg-white/10"></div> */
                 /*   <div className="h-4 w-3/4 rounded bg-white/10"></div> */
                 /* </div> */
-                // 遇到爬虫直接返回 content, 不走前端 loading 逻辑
-                <div className="text-white shiki-code-block">{content}</div>
+                // 遇到爬虫直接返回源码, 不走前端 loading 逻辑
+                <div className="text-white shiki-code-block">{sourceCode}</div>
               ) : (
                 <div
                   dangerouslySetInnerHTML={innerHTML}

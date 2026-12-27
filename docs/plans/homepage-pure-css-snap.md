@@ -1,6 +1,6 @@
 # 首页分页改为纯 CSS Scroll Snap（无 JS 守卫）
 
-- 状态：done（已提交并部署 dev，Chromium 验证通过）
+- 状态：done（已提交并部署 dev，Chromium 验证通过；随 1.6.0 待生产发版）
 - 计划批准：2026-12-27（用户审核批准）
 - 后续：2026-12-27 全站 Lenis 已移除，见 `docs/plans/remove-lenis.md`。
 - 关联：ADR-0041；上一版 JS 守卫方案已回滚。

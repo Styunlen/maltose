@@ -807,7 +807,6 @@ function ArticleToc({ pathname }: { pathname?: string }) {
         {c("chrome.readingContents")}
       </SidebarGroupLabel>
       <div
-        data-lenis-prevent
         className="px-2 max-h-64 overflow-y-auto custom-scrollbar"
       >
         <TocRenderer
@@ -882,7 +881,6 @@ function SidebarSkeleton() {
         </div>
       </SidebarHeader>
       <SidebarContent
-        data-lenis-prevent
         className="overflow-y-auto space-y-4 px-3 py-4"
       >
         <Skeleton className="h-40 w-full rounded-lg" />
@@ -990,7 +988,6 @@ function HomepageSidebar({
   return (
     <>
       <SidebarContent
-        data-lenis-prevent
         className="custom-scrollbar overflow-y-auto"
       >
         <RailSection title={c("chrome.login")} icon={<UserRound className="size-3.5" />}>
@@ -1045,7 +1042,6 @@ function ArticleSidebar({ pathname }: { pathname?: string }) {
         <NavUser />
       </SidebarHeader>
       <SidebarContent
-        data-lenis-prevent
         className="overflow-y-auto custom-scrollbar"
       >
         <ArticleToc pathname={pathname} />

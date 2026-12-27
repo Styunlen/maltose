@@ -327,7 +327,6 @@ export default function SidebarLeft({
       >
         {/* ── Desktop rail (xl+): configurable modules (Customizer) ── */}
         <div
-          data-lenis-prevent
           className="hidden h-full min-h-0 flex-col xl:flex"
         >
           <div className="custom-scrollbar flex-1 overflow-y-auto">

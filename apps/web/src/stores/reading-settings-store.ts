@@ -2,15 +2,8 @@
 
 import { atom } from "nanostores";
 import { defineMessages } from "@/lib/i18n";
-import {
-  DEFAULT_SCROLL_FPS,
-  normalizeReadingScrollFps,
-  READING_SETTINGS_KEY,
-  SCROLL_FPS_EVENT,
-  type ReadingScrollFps,
-} from "../lib/reading-scroll-fps";
 
-export type { ReadingScrollFps } from "../lib/reading-scroll-fps";
+export const READING_SETTINGS_KEY = "maltose:reading-settings";
 
 /**
  * Reader-wide preferences (global ReadingTools + SettingsDrawer).
@@ -35,11 +28,8 @@ export interface ReadingSettings {
   radius: number;
   /** Theme colour preset (hex). Drives --primary-color. */
   primary: string;
-  /** Smooth-scroll update cap; defaults to following the display refresh rate. */
-  scrollFps: ReadingScrollFps;
 }
 
-export { READING_SETTINGS_KEY };
 export const READING_SERIF_FONT_LINK_ID = "maltose-reading-serif-font";
 export const READING_SERIF_FONT_HREF =
   "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap";
@@ -50,7 +40,6 @@ export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   filter: "none",
   radius: 12,
   primary: "#00f0a0",
-  scrollFps: DEFAULT_SCROLL_FPS,
 };
 
 export interface PrimaryPreset {
@@ -115,9 +104,7 @@ export function normalizeReadingSettings(raw: unknown): ReadingSettings {
     ? source.primary.toLowerCase()
     : DEFAULT_READING_SETTINGS.primary;
 
-  const scrollFps = normalizeReadingScrollFps(source.scrollFps);
-
-  return { font, shadow, filter, radius, primary, scrollFps };
+  return { font, shadow, filter, radius, primary };
 }
 
 export function readReadingSettings(): ReadingSettings {
@@ -192,19 +179,9 @@ export function applyReadingSettings(
   options: { persist?: boolean } = {},
 ): void {
   const settings = normalizeReadingSettings(next);
-  const previousScrollFps = readingSettingsStore.get().scrollFps;
   readingSettingsStore.set(settings);
 
   if (typeof document === "undefined") return;
-  if (typeof window !== "undefined" && previousScrollFps !== settings.scrollFps) {
-    // Notify non-React consumers (the Astro smooth-scroll script) even if they
-    // run from a separate bundle/module instance.
-    window.dispatchEvent(
-      new CustomEvent(SCROLL_FPS_EVENT, {
-        detail: { scrollFps: settings.scrollFps },
-      }),
-    );
-  }
 
   const root = document.documentElement;
   root.dataset.readingFont = settings.font;

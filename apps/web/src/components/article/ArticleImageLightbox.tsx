@@ -463,14 +463,6 @@ export default function ArticleImageLightbox({
     setSlides([]);
   }, [pathname]);
 
-  // If the island unmounts while the lightbox is open (ClientRouter), YARL's
-  // `exited` event may never run; make sure Lenis is not left stopped.
-  React.useEffect(() => {
-    return () => {
-      window.__lenis?.start();
-    };
-  }, []);
-
   // Idle prefetch: only pages that actually contain an eligible image pull the
   // YARL chunk; otherwise it stays unloaded until the first (never-happening)
   // click.
@@ -640,8 +632,6 @@ export default function ArticleImageLightbox({
         closeOnEscape: true,
       }}
       on={{
-        entering: () => window.__lenis?.stop(),
-        exited: () => window.__lenis?.start(),
         view: ({ index: nextIndex }) => setActiveIndex(nextIndex),
       }}
       styles={{

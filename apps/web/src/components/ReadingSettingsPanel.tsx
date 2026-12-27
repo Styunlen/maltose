@@ -24,7 +24,6 @@ import {
   updateReadingSettings,
   type ReadingFilter,
   type ReadingFont,
-  type ReadingScrollFps,
   type ReadingShadow,
 } from "@/stores/reading-settings-store";
 import { t as c, decorationPackName } from "@/lib/i18n/chrome";
@@ -162,12 +161,6 @@ export default function ReadingSettingsPanel({
     { value: "darken", label: c("chrome.darken") },
     { value: "grayscale", label: c("chrome.grayscale") },
   ];
-  const scrollFpsOptions: Array<{ value: ReadingScrollFps; label: string }> = [
-    { value: "auto", label: c("chrome.followRefresh") },
-    { value: 60, label: "60 FPS" },
-    { value: 30, label: "30 FPS" },
-  ];
-
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       <PanelRow label={c("chrome.nightMode")}>
@@ -308,25 +301,6 @@ export default function ReadingSettingsPanel({
           </p>
         </PanelRow>
       )}
-
-      <PanelRow
-        label={c("chrome.scrollFps")}
-        hint={
-          <span className="font-mono text-[0.68rem] text-muted-foreground">
-            {settings.scrollFps === "auto"
-              ? c("chrome.followRefresh")
-              : c("chrome.maxFps", { fps: settings.scrollFps })}
-          </span>
-        }
-      >
-        <Segmented
-          label={c("chrome.scrollFps")}
-          value={settings.scrollFps}
-          options={scrollFpsOptions}
-          columns={3}
-          onChange={(scrollFps) => updateReadingSettings({ scrollFps })}
-        />
-      </PanelRow>
 
       <button
         type="button"

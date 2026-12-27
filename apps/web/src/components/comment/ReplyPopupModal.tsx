@@ -434,7 +434,6 @@ export function ReplyPopupModal({
           </div>
           <div
             ref={setScrollNode}
-            data-lenis-prevent
             style={{
               flex: 1,
               minHeight: 0,

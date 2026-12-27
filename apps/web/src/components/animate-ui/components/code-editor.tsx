@@ -208,7 +208,6 @@ function CodeEditor({
       )}
       <div
         ref={editorRef}
-        data-lenis-prevent
         className="h-[calc(100%-2.75rem)] w-full text-sm p-4 font-mono relative overflow-auto flex-1"
       >
         <div

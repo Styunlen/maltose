@@ -16,7 +16,7 @@
 - 单次很大的滚轮可能越过 `H` 停在内容区中间，而不是每次精确落在 `H`。
 - 从内容深处向上滚若以大增量越过 `H`，可能直接回到 Hero，不再严格保证“先吸收在 H、下一次手势才回 Hero”。
 - 键盘 `PageUp`/`PageDown`/`Space`/方向键使用浏览器原生滚动 + CSS Snap，不再自定义整页切换。
-- `prefers-reduced-motion: reduce` 下仍保留原生吸附（不启用 Lenis、无 JS 动画）。
+- `prefers-reduced-motion: reduce` 下仍保留原生吸附（无 JS 动画）。
 - 不支持 CSS Scroll Snap 的浏览器退回普通原生滚动，不执行任何 JS 吸附逻辑。
 
 兼容性：CSS Scroll Snap 自 Chrome/Android Chrome 69+、Edge 79+、Firefox 68+、Safari/iOS Safari 11+、Opera 64+ 起可用；IE/旧 EdgeHTML/Safari 9–10 仅旧规范或部分支持。`scroll-snap-stop` 为渐进增强。站点现有 `oklch()` / `color-mix()` / `100dvh` 已要求更现代的浏览器，因此当前设计可见的浏览器均支持 CSS Scroll Snap。
@@ -25,6 +25,6 @@
 
 横幅固定 backdrop 内的图片轮播层：**优先**读取运行时 `public/banner-urls.json`（http(s) URL 数组；支持 `{url}`；去重、上限 40；按文件 mtime 缓存，改文件即生效、无需重启/重建；`BANNER_URLS_FILE` 可覆盖路径），为空或不可读时回退到 `src/assets/banner/` 的构建期占位图。每个请求随机打乱顺序、全部轮播，每张约 5.5s、1.2s 交叉淡化（仅 opacity）；图片由访客浏览器直连远程 CDN（`referrerpolicy="no-referrer"`），服务器不转发图片；加载失败的图标记挑过；页签隐藏或横幅滚出视口时暂停；reduced-motion 下保持单张静态图。图片层（z-index -2）上方叠品牌渐变遮罩 veil（z-index -1，~0.68 透明度），效果层在最上。`scripts/bing-wallpapers.mjs` 可从必应 `HPImageArchive` 生成该 JSON。图片层不接收指针事件且 `aria-hidden`。
 
-## Lenis（非首页第 1 页的平滑滚动）
+## 原生滚动（无 Lenis）
 
-参考站同款平滑滚动库（`src/scripts/smooth-scroll.ts`）：桌面端除首页第 1 页外保持 Lenis 平滑滚轮（duration 1.2s、默认 easing），触摸保持原生（`syncTouch: false`），`prefers-reduced-motion` 下完全不初始化；实例暴露为 `window.__lenis`，并在 ClientRouter 导航前后 stop/start/resize。桌面首页第 1 页（`data-home-snap` 且 `min-width: 768px`）销毁/跳过 Lenis，改由纯 CSS Scroll Snap 处理分页。内滚容器标注 `data-lenis-prevent`（纵向）或 `data-lenis-prevent-horizontal`（横向）；程序化滚动走 `src/lib/scroll.ts`（优先 `lenis.scrollTo`）。见 ADR-0041 及其 2026-12-27 更新。
+2026-12-27 起全站移除 Lenis（`lenis` 依赖、`smooth-scroll.ts` 引擎、`window.__lenis`、`data-lenis-prevent*` 标记及阅读设置里的「滚动帧率上限」）。所有路由使用浏览器原生滚动；程序化滚动、锚点、返回顶部与评论跳转走 `src/lib/scroll.ts` 的原生 `window.scrollTo({ behavior: "smooth" | "auto" })`，并在 `prefers-reduced-motion: reduce` 下使用 `auto`。ClientRouter 导航前临时给 `<html>` 加 `.smooth-scroll`，页面加载后移除；桌面首页第 1 页仍使用纯 CSS Scroll Snap。见 ADR-0041 及其 2026-12-27 更新。

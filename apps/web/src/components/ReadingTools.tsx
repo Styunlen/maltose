@@ -193,7 +193,6 @@ function MobileSheet({
         </div>
         <div
           ref={contentRef}
-          data-lenis-prevent
           className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
         >
           {children}
@@ -275,7 +274,7 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
   const tocButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const mobileTocListRef = React.useRef<HTMLDivElement | null>(null);
   const desktopTocListRef = React.useRef<HTMLDivElement | null>(null);
-  // Bumped on every jump and on unmount so a stale Lenis onComplete cannot
+  // Bumped on every jump and on unmount so a stale scroll callback cannot
   // correct a newer jump or a page that no longer exists.
   const jumpTokenRef = React.useRef(0);
   // Manual "near origin" clearing must only arm after the jump has actually
@@ -322,8 +321,8 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
   }, [pathname]);
 
   // Back-to-top threshold: a 1px sentinel at the 400px mark, observed instead
-  // of reading window.scrollY from a permanent scroll listener. The scroll
-  // handler used to force layout on every Lenis frame.
+  // of reading window.scrollY from a permanent scroll listener. The old scroll
+  // handler forced layout on every scroll frame.
   React.useEffect(() => {
     if (typeof document === "undefined") return;
     const sentinel = document.createElement("div");
@@ -603,7 +602,7 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
                 (desktop ? 16 : 12));
           }
           if (Math.abs(delta) > 8) {
-            scrollToY(Math.max(0, window.scrollY + delta), { duration: 0.3 });
+            scrollToY(Math.max(0, window.scrollY + delta));
           }
         },
       });
@@ -833,7 +832,6 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
             </div>
             <div
               ref={desktopTocListRef}
-              data-lenis-prevent
               className="rt-panel__body"
             >
               {toc.length === 0 ? (
@@ -867,7 +865,7 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
                 <X className="size-4" />
               </button>
             </div>
-            <div data-lenis-prevent className="rt-panel__body">
+            <div className="rt-panel__body">
               <ReadingSettingsPanel />
             </div>
           </div>

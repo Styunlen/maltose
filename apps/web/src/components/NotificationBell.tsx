@@ -146,7 +146,6 @@ export default function NotificationBell() {
               </div>
             </div>
             <div
-              data-lenis-prevent
               className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain"
             >
               {loading ? (

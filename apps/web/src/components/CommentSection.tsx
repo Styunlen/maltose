@@ -1618,7 +1618,6 @@ export default function CommentSection({
             <div
               ref={setScrollNode}
               id="chat-scroll"
-              data-lenis-prevent
               style={{
                 maxHeight: 600,
                 overflowY: "auto",

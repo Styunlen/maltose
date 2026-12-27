@@ -230,7 +230,7 @@ export default function HoverPreviewProvider() {
   // The preview is `position: fixed` at the link's viewport rect; any page
   // scroll must dismiss it or it would float detached. Attach the capture
   // listener only while a card is actually visible, so normal scrolling does
-  // not pay for this handler on every Lenis frame.
+  // not pay for this handler on every scroll frame.
   React.useEffect(() => {
     if (!card) return;
     const dismiss = () => {

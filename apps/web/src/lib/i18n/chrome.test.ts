@@ -32,7 +32,6 @@ describe("chrome i18n dictionary", () => {
 
   it("interpolates values and resolves the request language", () => {
     expect(t("chrome.viewCommentsCount", { count: 3 }, "zh")).toContain("3");
-    expect(t("chrome.maxFps", { fps: 60 }, "en")).toBe("Up to 60 fps");
     expect(
       languageRequest.run(
         { lang: "en", origin: "https://blog.example" },

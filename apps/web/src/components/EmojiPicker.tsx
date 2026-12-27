@@ -496,7 +496,7 @@ export default function EmojiPicker({
             );
           })}
         </div>
-        <div className="reaction-picker-grid-pane" data-lenis-prevent>
+        <div className="reaction-picker-grid-pane">
           {renderKeyGrid(
             activePack.emojis.map((emoji) => emoji.key),
             "reactionCustomEmpty",
@@ -541,7 +541,7 @@ export default function EmojiPicker({
       </div>
 
       {tab === "builtin" && (
-        <div className="reaction-emoji-picker" data-lenis-prevent>
+        <div className="reaction-emoji-picker">
           <FavoriteContext.Provider value={favoriteCtx}>
             <React.Suspense
               fallback={
@@ -568,7 +568,7 @@ export default function EmojiPicker({
       {tab === "custom" && renderCustomPane()}
 
       {(tab === "recent" || tab === "favorites") && (
-        <div className="reaction-picker-grid-pane" data-lenis-prevent>
+        <div className="reaction-picker-grid-pane">
           {tab === "recent"
              ? renderKeyGrid(recent, "reactionRecentEmpty")
              : renderKeyGrid(favorites, "reactionFavoritesEmpty")}

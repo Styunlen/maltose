@@ -4,7 +4,7 @@ Headless WordPress blog built with Astro 7 (SSR, Node adapter) + React + Tailwin
 
 ## Reading this repo
 
-- **ADRs** live in `docs/adr/` (numbered `0001-…` – `0069-…`). Read the ones touching the area you're working in. The most load-bearing: `0024` (in-process LRU cache / SWR), `0025` (hover link preview), `0026` (site stats dashboard + comment geo), `0030` (mutation auth), `0032` (cache driver), `0033` (CI/CD deploy), `0034` (runtime env), `0035` (friends data cache), `0036` (paragraph comments + image placeholders + theme data management), `0040` (homepage banner scroll model; supersedes the ADR-0038 Welcome Gate paradigm), `0041` (site-wide Lenis + banner release-to-snap switch), `0042` (banner backdrop random image carousel), `0045` (mobile WebApp shell), `0046` (comment discussion presentation + edit history), `0048` (global reading tools), `0050` (Base UI message menu), `0051` (comment group chat + virtualized pagination + block panels), `0052` (SSR performance observability), `0053` (route page bundles + shared client comment refresh), `0054` (mobile comment virtual viewport), `0055` (mobile reading tools offset above the docked composer), `0056` (idle CPU budget: on-demand Lenis, parked hero effects, offscreen shimmer, 30fps Live2D), `0057` (Bun + workspace monorepo direction), `0058` (uni-app mini-program), `0059` (uview-plus), `0060` (shared block model), `0061` (mini-program comment auth), `0062` (mini-program block rendering), `0063` (shared shortcode parser + mini block coverage), `0064` (cross-platform design tokens), `0065` (block coverage, style delivery, alignment, plugin blocks), `0066` (block asset baseline, post delta, transport isolation), `0067` (document slots + content-filter compatibility), `0068` (comment notifications, message center, SSE and unified toast), `0069` (theme customization: head HTML, footer, modular left sidebar and headless Customizer preview bridge).
+- **ADRs** live in `docs/adr/` (numbered `0001-…` – `0072-…`). Read the ones touching the area you're working in. The most load-bearing: `0024` (in-process LRU cache / SWR), `0025` (hover link preview), `0026` (site stats dashboard + comment geo), `0030` (mutation auth), `0032` (cache driver), `0033` (CI/CD deploy), `0034` (runtime env), `0035` (friends data cache), `0036` (paragraph comments + image placeholders + theme data management), `0040` (homepage banner scroll model; supersedes the ADR-0038 Welcome Gate paradigm), `0041` (homepage native CSS Scroll Snap; Lenis removed 2026-12-27), `0042` (banner backdrop random image carousel), `0045` (mobile WebApp shell), `0046` (comment discussion presentation + edit history), `0048` (global reading tools), `0050` (Base UI message menu), `0051` (comment group chat + virtualized pagination + block panels), `0052` (SSR performance observability), `0053` (route page bundles + shared client comment refresh), `0054` (mobile comment virtual viewport), `0055` (mobile reading tools offset above the docked composer), `0056` (idle CPU budget: parked hero effects, offscreen shimmer, 30fps Live2D), `0057` (Bun + workspace monorepo direction), `0058` (uni-app mini-program), `0059` (uview-plus), `0060` (shared block model), `0061` (mini-program comment auth), `0062` (mini-program block rendering), `0063` (shared shortcode parser + mini block coverage), `0064` (cross-platform design tokens), `0065` (block coverage, style delivery, alignment, plugin blocks), `0066` (block asset baseline, post delta, transport isolation), `0067` (document slots + content-filter compatibility), `0068` (comment notifications, message center, SSE and unified toast), `0069` (theme customization: head HTML, footer, modular left sidebar and headless Customizer preview bridge), `0070` (seasonal decoration packs), `0071` (UI language), `0072` (moment tags).
 - **Glossary** lives in `docs/glossary/` (e.g. `lru-cache.md`, `comment-message.md`, `hydration.md`, `stale-content.md`, `paragraph-comment.md`, `welcome-banner.md`, `block-style-delivery.md`, `comment-notifications.md`).
 - **Workspace layout**: `apps/web` (Astro SSR site), `apps/admin` (React/Vite WP admin), `apps/mini-program` (uni-app Vue 3 + WeChat, ADR-0058), `packages/core` (framework-agnostic domain: comment model/grouping, GraphQL comment documents, time/UA/site-config/search), `packages/blocks` (shared WordPress block model/fragments/tree, ADR-0060), `packages/shared` (`cn()` helper), `wordpress-theme/` (PHP, outside JS workspaces). Root scripts use `bun --filter`; each app/package owns its dependencies.
 - **Source aliases** (inside `apps/web`): `@/` → `apps/web/src/`, `@api` → `apps/web/src/api`, `@components` → `apps/web/src/components`, `@lib` → `apps/web/src/lib`.
@@ -40,20 +40,20 @@ Headless WordPress blog built with Astro 7 (SSR, Node adapter) + React + Tailwin
   brand banner — no welcome gate, no entry click. Scrolling down dissolves the
   banner into the content shell (`progress = scrollY / innerHeight` drives
   backdrop opacity); scrolling back to the top restores it. On desktop
-  (`min-width: 768px`) page 1, Lenis and the old manual snap controller are
-  disabled and native CSS Scroll Snap makes `0` (Hero) and `H` (content top)
-  the two rest points; no JS wheel/keyboard interception or programmatic page
-  scroll is used, so the browser owns snapping (slow scrolling no longer rests
-  mid-Hero; a large wheel may overshoot `H`, and deep-content upward momentum
-  may pass into the Hero). Content below `H` scrolls freely; mobile `≤767px`
-  and `/page/2+` keep existing behavior; browsers without CSS Scroll Snap fall
-  back to plain native scrolling (ADR-0041 update, 2026-12-27).
-- **Site-wide smooth scrolling**: Lenis (reference-site feel, `duration: 1.2`)
-  smooths wheel scrolling on every route except desktop homepage page 1, which
-  uses native CSS Scroll Snap and skips Lenis; touch keeps native scrolling and
-  `prefers-reduced-motion` skips Lenis entirely. The instance is exposed as
-  `window.__lenis`; programmatic scrolls go through `src/lib/scroll.ts`, and
-  inner scrollables are marked `data-lenis-prevent` / `-horizontal` (ADR-0041).
+  (`min-width: 768px`) page 1, native CSS Scroll Snap makes `0` (Hero) and `H`
+  (content top) the two rest points; no JS wheel/keyboard interception or
+  programmatic page scroll is used, so the browser owns snapping (slow
+  scrolling no longer rests mid-Hero; a large wheel may overshoot `H`, and
+  deep-content upward momentum may pass into the Hero). Content below `H`
+  scrolls freely; mobile `≤767px`, `/page/2+` and browsers without CSS Scroll
+  Snap fall back to plain native scrolling (ADR-0041 updates, 2026-12-27).
+- **Site-wide scrolling**: all routes use native browser scrolling; Lenis and
+  the old manual snap controller were removed site-wide on 2026-12-27.
+  Programmatic scrolls, anchors, back-to-top and comment jumps use
+  `src/lib/scroll.ts` native `window.scrollTo({ behavior: "smooth" | "auto" })`,
+  respecting `prefers-reduced-motion`; ClientRouter navigation temporarily adds
+  `html.smooth-scroll` for its scroll-to-top reset. Reading settings no longer
+  expose a scroll frame-rate cap (ADR-0041).
 - **Banner backdrop carousel**: The fixed backdrop carries a random image
   carousel (runtime `public/banner-urls.json` remote URLs first, bundled
   `src/assets/banner/` placeholders as fallback, shuffled per request, ~5.5s

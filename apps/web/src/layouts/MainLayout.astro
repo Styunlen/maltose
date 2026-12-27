@@ -377,8 +377,6 @@ const bodyOpenHtml = documentSlots?.document.bodyOpenHtml
   // router animates the scroll-to-top, then drop the class after the page
   // settles so ordinary programmatic scrolls stay instant.
   document.addEventListener("astro:before-preparation", () => {
-    // Native smooth scrolling would fight the site-wide Lenis (ADR-0041).
-    if (window.__lenis) return;
     document.documentElement.classList.add("smooth-scroll");
   });
   document.addEventListener("astro:page-load", () => {
@@ -454,12 +452,6 @@ const bodyOpenHtml = documentSlots?.document.bodyOpenHtml
   };
   document.addEventListener("astro:after-swap", applyTheme);
   document.addEventListener("astro:page-load", applyTheme);
-</script>
-
-<script>
-  import { initSmoothScroll } from "../scripts/smooth-scroll";
-
-  initSmoothScroll();
 </script>
 
 <style>

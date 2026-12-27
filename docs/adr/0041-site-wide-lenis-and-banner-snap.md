@@ -143,3 +143,24 @@ The accepted replacement is **pure native CSS Scroll Snap with no JS guard**:
   `docs/glossary/welcome-banner.md`, `DESIGN.md`, `CONTEXT.md` and
   `docs/plans/homepage-pure-css-snap.md` record the current model.
 
+## Update — 2026-12-27: Lenis removed site-wide
+
+After Safari testing showed lower frame rate under Lenis’s main-thread rAF
+wheel loop, the owner approved removing Lenis across the whole site:
+
+- Deleted the `lenis` dependency, `src/scripts/smooth-scroll.ts`,
+  `src/lib/nested-scroll.ts` + tests and `src/lib/reading-scroll-fps.ts`;
+  removed `window.__lenis`, `data-lenis-prevent*` markers, the Lenis iframe CSS
+  rule and the Reading Settings “scroll frame-rate limit” control.
+- All routes now use native browser scrolling; desktop homepage page 1 keeps
+  pure CSS Scroll Snap. Programmatic scrolling (`src/lib/scroll.ts`) uses native
+  `window.scrollTo({ behavior: "smooth" | "auto" })` and honors
+  `prefers-reduced-motion`; modals keep `body.style.overflow` scroll locks.
+- `MainLayout.astro` no longer initializes a smooth-scroll script; its
+  ClientRouter navigation still toggles `html.smooth-scroll` for the native
+  scroll-to-top reset and removes it after settle.
+- Legacy hourly/memory note: `scroll-activity.ts` remains for Hero/Live2D
+  scroll-time pausing; it is driven by native scroll events only.
+- `docs/plans/remove-lenis.md` records implementation and verification. The
+  historical Lenis sections above are retained as decision history.
+

@@ -37,16 +37,11 @@ export default function CenteredModal({
     };
     document.addEventListener("keydown", onKey);
 
-    const lenis = (
-      window as unknown as { __lenis?: { stop: () => void; start: () => void } }
-    ).__lenis;
-    lenis?.stop();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     return () => {
       document.removeEventListener("keydown", onKey);
-      lenis?.start();
       document.body.style.overflow = previousOverflow;
     };
   }, [open, onClose]);
@@ -78,10 +73,7 @@ export default function CenteredModal({
             <X className="size-4" />
           </button>
         </div>
-        <div
-          data-lenis-prevent
-          className="custom-scrollbar flex-1 overflow-y-auto overscroll-contain px-5 py-4"
-        >
+        <div className="custom-scrollbar flex-1 overflow-y-auto overscroll-contain px-5 py-4">
           {children}
         </div>
         {footer && (

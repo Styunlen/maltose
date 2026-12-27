@@ -2098,15 +2098,6 @@ html[data-reading-filter="darken"]::before {
   overscroll-behavior: contain;
 }
 
-/* Lenis disables iframe pointer events while a smooth page scroll runs
- * (lenis.css: `.lenis.lenis-smooth iframe { pointer-events: none }`). Our
- * smooth-scroll controller cancels that page momentum as soon as the pointer
- * enters an iframe, because wheel events inside an iframe never reach the
- * parent window — keep iframes hit-testable so the handoff can be detected. */
-html.lenis.lenis-smooth iframe {
-  pointer-events: auto;
-}
-
 /* ─── Custom reaction emojis (Packs + recent/favorites) ─────────────── */
 .reaction-emoji-img {
   display: inline-block;

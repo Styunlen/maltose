@@ -9,7 +9,7 @@ import { formatLocalizedDate, t as c } from "@/lib/i18n/chrome";
  * Centered announcement timeline dialog (ADR-0043). Opens from the left-rail
  * announcement card and lists every announcement newest-first (sticky first),
  * date + content per entry. Esc / backdrop click / ✕ close it; background
- * scroll is paused while open (Lenis stop + body overflow fallback).
+ * scroll is paused while open via body overflow lock.
  */
 export default function AnnouncementDialog({
   open,
@@ -28,16 +28,11 @@ export default function AnnouncementDialog({
     };
     document.addEventListener("keydown", onKey);
 
-    const lenis = (
-      window as unknown as { __lenis?: { stop: () => void; start: () => void } }
-    ).__lenis;
-    lenis?.stop();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     return () => {
       document.removeEventListener("keydown", onKey);
-      lenis?.start();
       document.body.style.overflow = previousOverflow;
     };
   }, [open, onClose]);
@@ -69,10 +64,7 @@ export default function AnnouncementDialog({
             <X className="size-4" />
           </button>
         </div>
-        <div
-          data-lenis-prevent
-          className="custom-scrollbar flex-1 overflow-y-auto overscroll-contain px-5 py-4"
-        >
+        <div className="custom-scrollbar flex-1 overflow-y-auto overscroll-contain px-5 py-4">
           <ol className="relative ml-2 border-l border-border/50 pl-4">
             {announcements.map((item) => (
               <li key={item.id} className="relative pb-5 last:pb-0">

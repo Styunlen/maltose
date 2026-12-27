@@ -215,7 +215,6 @@ function MemberPanelBody({
       )}
 
       <ul
-        data-lenis-prevent
         className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain p-2"
       >
         {members.map((m, index) => (

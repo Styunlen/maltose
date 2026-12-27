@@ -100,7 +100,6 @@ const after = await client.send("Performance.getMetrics");
 
 | 来源 | 处理方式 | 实测 |
 |---|---|---|
-| Lenis `autoRaf` | 触屏不创建，桌面按需 rAF，停手即停帧 | 移动 `/分页测试` 3.6% → **1.0%** |
 | 首页 DottedGlow + BackgroundBeams | 入场播放 6s 后暂停并保留静态帧；移入 Hero 恢复 | 首页 20.4% → **~0.7%**（暂停后） |
 | 首页骨架 shimmer | IntersectionObserver 离屏 `animation-play-state: paused` | 首屏外 0 帧 |
 | Live2D | 空闲 30fps、离屏/隐藏停循环、像素比 1、低端默认隐藏 | 文章 11.1% → **6.6%** |
@@ -113,8 +112,8 @@ const after = await client.send("Performance.getMetrics");
 - “回到顶部”阈值用 400px 处的 `IntersectionObserver` 哨兵，不再在 scroll 里读 `window.scrollY`；
 - Hover 预览与全局 tooltip 的 scroll 监听只在卡片/提示可见时挂载（它们是 fixed 定位，滚动必须关闭）；
 - 顶部阅读进度条用 30fps rAF 直接写 `scaleX`，不再使用 motion 的 `useScroll` + `useSpring`；
-- Lenis 的手动循环限制在约 60fps（120Hz 屏不会把每次滚动更新跑两遍）；
-- 侧栏 opacity 变量只在值变化时写。剩余的滚动开销主要是 120Hz 平滑滚动的绘制本身。
+- 全站已移除 Lenis（2026-12-27），滚动交回浏览器原生合成线程，不再有 JS 逐帧写滚动位置的开销；首页使用纯 CSS Scroll Snap；
+- 侧栏 opacity 变量只在值变化时写。剩余的滚动开销主要是原生滚动绘制本身。
 
 ## 7. 未来扩展
 

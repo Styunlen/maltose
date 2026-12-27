@@ -88,7 +88,6 @@ export default function AnnouncementBar({
               </button>
             </div>
             <div
-              data-lenis-prevent
               className="custom-scrollbar max-h-[calc(78dvh-4rem)] overflow-y-auto overscroll-contain px-5 py-4"
             >
               <ol className="relative ml-2 border-l border-border/50 pl-4">

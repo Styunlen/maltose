@@ -1206,7 +1206,6 @@ function ParagraphCommentPanel({
           <div
             ref={setScrollNode}
             className="paragraph-comment-panel__scroll"
-            data-lenis-prevent
           >
             {scrollElement && (
               <VirtualCommentList

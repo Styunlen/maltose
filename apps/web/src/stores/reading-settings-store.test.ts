@@ -4,23 +4,27 @@ import {
   normalizeReadingSettings,
 } from "./reading-settings-store";
 
-describe("reading settings scrollFps", () => {
-  it("defaults to following the display refresh rate", () => {
-    expect(DEFAULT_READING_SETTINGS.scrollFps).toBe("auto");
-    expect(normalizeReadingSettings({}).scrollFps).toBe("auto");
+describe("reading settings normalization", () => {
+  it("defaults to the standard reading settings", () => {
+    expect(normalizeReadingSettings({})).toEqual(DEFAULT_READING_SETTINGS);
   });
 
-  it("accepts auto and numeric 30/60, rejects other values", () => {
-    expect(normalizeReadingSettings({ scrollFps: "auto" }).scrollFps).toBe(
-      "auto",
-    );
-    expect(normalizeReadingSettings({ scrollFps: 30 }).scrollFps).toBe(30);
-    expect(normalizeReadingSettings({ scrollFps: 60 }).scrollFps).toBe(60);
-    expect(normalizeReadingSettings({ scrollFps: 120 }).scrollFps).toBe(
-      "auto",
-    );
-    expect(normalizeReadingSettings({ scrollFps: "fast" }).scrollFps).toBe(
-      "auto",
-    );
+  it("normalizes valid values and ignores legacy scrollFps fields", () => {
+    const normalized = normalizeReadingSettings({
+      font: "serif",
+      shadow: "deep",
+      filter: "darken",
+      radius: 30,
+      primary: "#38BDF8",
+      scrollFps: 60,
+    });
+    expect(normalized).toEqual({
+      font: "serif",
+      shadow: "deep",
+      filter: "darken",
+      radius: 30,
+      primary: "#38bdf8",
+    });
+    expect("scrollFps" in normalized).toBe(false);
   });
 });

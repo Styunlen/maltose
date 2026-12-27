@@ -220,7 +220,6 @@ export function CommentHistoryDialog({
         )}
 
         <div
-          data-lenis-prevent
           className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
         >
           {loading ? (

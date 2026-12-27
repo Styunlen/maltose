@@ -141,23 +141,22 @@ mechanics rather than new spacing tokens.
 - **Layout**: `cover`-like first viewport in normal document flow; backdrop is
   `position: fixed; z-index: -1`; the document owns scroll.
 
-### Site-Wide Smooth Scrolling (Lenis)
+### Native Scrolling
 
-- **Structure**: one Lenis instance per full page load
-  (`src/scripts/smooth-scroll.ts`), exposed as `window.__lenis`, on every route
-  except desktop homepage page 1 (which uses native CSS Scroll Snap and no JS
-  guard/controller); programmatic scrolls prefer Lenis via `src/lib/scroll.ts`
-  where present.
-- **Variants**: desktop wheel smoothing (`duration: 1.2`, reference feel),
-  native touch (`syncTouch: false`), a native-snap/no-Lenis mode on desktop
-  homepage page 1, and a no-instance mode under reduced motion (native
-  scrolling). Unsupported CSS Scroll Snap falls back to plain native scrolling
-  on the homepage.
-- **Accessibility**: honors `prefers-reduced-motion` live (destroy/create on
-  media change); inner scrollables (`data-lenis-prevent*`) keep native
-  scrolling.
-- **Motion**: standard Lenis wheel easing; page-transition navigation stops
-  and restarts the instance around the ClientRouter swap.
+- **Structure**: all routes use browser-native vertical scrolling; the Lenis
+  runtime and its `smooth-scroll.ts` controller were removed site-wide on
+  2026-12-27 (ADR-0041). Desktop homepage page 1 additionally uses pure CSS
+  Scroll Snap; there is no `window.__lenis` or JS scroll engine.
+- **Variants**: native wheel/touch/keyboard scrolling everywhere; reduced
+  motion automatically yields instant jumps for programmatic scrolls.
+  Unsupported CSS Scroll Snap falls back to plain native scrolling on the
+  homepage.
+- **Accessibility**: inner scroll containers keep native scrolling with no
+  special `data-lenis-prevent*` markers; programmatic scroll helpers in
+  `src/lib/scroll.ts` use native `scrollTo` and honor `prefers-reduced-motion`.
+- **Motion**: no custom wheel easing; ClientRouter navigation temporarily adds
+  `html.smooth-scroll` (`scroll-behavior: smooth`) for its scroll-to-top reset
+  and removes it after settle.
 
 ### Official Aceternity Effect Layer
 
@@ -240,8 +239,8 @@ mechanics rather than new spacing tokens.
 - **Motion**: Splash dark brand backdrop with seal pop (0.6s bounce) and
   title/slogan/skip staggered fade-up, 2s hold + 500ms fade (removed
   immediately under reduced motion); tab press scale; announcement sheet
-  slide-up (300ms); no scroll hijacking — native touch scrolling, no Lenis
-  touch sync or banner snap.
+  slide-up (300ms); no scroll hijacking — native scrolling, no JS scroll
+  engine or banner snap.
 - **Layout**: fixed AppBar + fixed Tabbar + in-flow content with
   `env(safe-area-inset-*)` padding; the desktop back-to-top control is hidden
   below `md`.
@@ -256,7 +255,6 @@ mechanics rather than new spacing tokens.
 | Standard        | 200-300ms                | ease-in-out                   | Existing panels and route affordances             |
 | Banner dissolve | scroll-linked (no timer) | rAF-throttled linear progress | Backdrop opacity/blur through the first viewport  |
 | Snap switch     | browser-owned            | browser-owned                 | Desktop homepage page 1 Hero ↔ content switch (pure CSS Scroll Snap) |
-| Lenis wheel     | 1.2s                     | default Lenis easing          | Wheel smoothing on non-homepage-page-1 routes     |
 | Carousel slide  | 1.2s crossfade           | ease                          | Backdrop image crossfade (5.5s per slide)         |
 | Splash          | 2s hold + 500ms fade     | linear                        | Launch overlay; removed immediately under reduced motion |
 | Sheet slide     | 300ms                    | ease-out                      | Mobile announcement sheet                         |

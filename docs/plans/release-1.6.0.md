@@ -1,6 +1,6 @@
 # Maltose 1.6.0 发版总结与 release 准备计划
 
-- 状态：done（本地发版准备完成并已本地提交；未推送、未部署）
+- 状态：done（本地发版准备完成并已提交；release 分支推送与 draft PR 已按审批执行，未合并、未部署）
 - 计划批准：2026-12-27（用户审核批准；原批准记录 `~/.local/share/plannotator/plans/maltose-160-release-2026-12-27-approved.md`）
 - 分支：`release/1.6.0`（基于 `develop@34b1943`）
 - 关联：`next-stage-roadmap.md`、`docs/releases/1.6.0.md`、`wordpress-theme/MIGRATIONS.md`
@@ -15,7 +15,7 @@
 - 基线：`main@eab1dca`（`v1.5.0`）；候选：`develop@34b1943`（已部署 `dev.styunlen.cn`）。
 - 按端生成 1.6.0 版本日志：Web、Admin、Mini 各自只包含本端内容；清理 Web 的 `in-progress.md` 已完成项。
 - 数据迁移合并口径：以上一正式版本 `v1.5.0`（`eab1dca`）的数据与迁移注册表为迁移前参考（`block-client-ids@1`、`comment-notifications@1`、`interactions@1`、`moments-cache@1`、`reaction-packs-picker-size@1`）；自 v1.5.0 后开发期唯一新增迁移为 `moment-tags@1`，release 中移除该开发期条目，合并为单一发布迁移 `release-1-6@1`（回调 `MaltoseMomentTags::migrateExisting()`，幂等）。不把基线已发布的迁移重复并入。
-- 非目标：本阶段不 commit、不 push、不建 PR、不部署、不执行生产迁移、不修改生产 WordPress/nginx/EdgeOne、不上传小程序。
+- 原计划非目标：commit、push、PR、部署、生产迁移、生产 WordPress/nginx/EdgeOne 修改、小程序上传；后续按用户逐项审批执行（本地提交、`release/1.6.0` 推送与 draft PR 已获审批）。
 
 ## 阶段与任务
 
@@ -26,7 +26,7 @@
 - [x] 迁移合并：`class-migrations.php` 移除 `moment-tags@1` 并注册唯一发布迁移 `release-1-6@1`；更新 `MIGRATIONS.md` 与英文词条
 - [x] 更新 `docs/plans/next-stage-roadmap.md` 与相关计划状态
 - [x] 运行验证并记录证据（见下）
-- [x] 汇总并本地提交 release 准备改动（未推送、未部署）
+- [x] 汇总并本地提交 release 准备改动；按审批推送 release 分支并创建 draft PR（未合并、未部署）
 
 ## 验证与验收标准
 
@@ -66,3 +66,4 @@
 
 - 2026-12-27/28：计划获批准并记录到本文件（迁移口径按反馈改为以上一正式版 `v1.5.0` 数据为迁移前参考，开发期迁移合并为单一 `release-1-6@1`）。
 - 2026-12-28：完成本地 `release/1.6.0` 准备、构建与验证；按用户「提交」批准在本地提交，未推送、未部署。
+- 2026-12-28：推送前敏感检查发现路线图中历史爬虫 IP，已脱敏为 `<redacted>`（仅当前树，不重写公开历史）；按审批推送 `release/1.6.0` 并创建到 `main` 的 draft PR，未合并、未部署。

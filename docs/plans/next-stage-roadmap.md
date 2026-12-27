@@ -37,7 +37,7 @@
 - 阶段 0 说说 1593：生产已执行 `moments-cache@1`（`checked=2, deleted=1`，重复执行 `already=true`）；`get_post(1593)` 返回 `moment`，REST/GraphQL/详情页/`/moments` 均恢复。
 - 生产主题备份：`/root/maltose-bugfix-backup-20261221173335/`。
 - 阶段 1：`dev.styunlen.cn` 的 Astro 使用生产 WordPress（`WORDPRESS_API_URL=https://styunlen.cn`），dev 服务器无独立 WordPress；阶段 0 的 WordPress 侧修复已验证于生产 WordPress。
-- 2026-12-22 线上「自定义表情加载失败」为事故排查记录（只读）：爬虫 `45.115.26.203` 高频抓取 SSR 页面导致 PHP-FPM 打满、WPGraphQL 慢查询和 EdgeOne 554；停止后已恢复，未修改配置/数据，根因治理（WAF/限流、重页面保护）待单独审批。proxy 缓存评估见 `docs/research/graphql-proxy-cache-evaluation.md`，暂不实施。
+- 2026-12-22 线上「自定义表情加载失败」为事故排查记录（只读）：爬虫 `<redacted>` 高频抓取 SSR 页面导致 PHP-FPM 打满、WPGraphQL 慢查询和 EdgeOne 554；停止后已恢复，未修改配置/数据，根因治理（WAF/限流、重页面保护）待单独审批。proxy 缓存评估见 `docs/research/graphql-proxy-cache-evaluation.md`，暂不实施。
 
 ## 执行记录 / 变更日志
 

@@ -107,6 +107,8 @@ export const dictionary = {
   notFoundMessage: ["找不到请求的内容。", "The requested content could not be found."],
   untitled: ["未命名", "Untitled"],
   carouselSlideLabel: ["第 {index} 张幻灯片", "Slide {index}"],
+  carouselPrevious: ["上一张", "Previous slide"],
+  carouselNext: ["下一张", "Next slide"],
   autoIdentified: ["自动识别", "Auto identified"],
   toggleWordWrap: ["切换自动换行", "Toggle word wrap"],
   toggleLineNumbers: ["切换行号", "Toggle line numbers"],

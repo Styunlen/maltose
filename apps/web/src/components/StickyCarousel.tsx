@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import useEmblaCarousel from "@animate-ui/react/primitives/carousel";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatPostDate } from "@maltose/core/time";
 import { messages as content } from "@/lib/i18n/content";
 import { localizedHref } from "@/lib/i18n";
@@ -47,6 +48,8 @@ const EMBLA_OPTIONS = {
 export default function StickyCarousel({ posts }: Props) {
   const [viewportRef, emblaApi] = useEmblaCarousel(EMBLA_OPTIONS);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const autoplayRef = useRef<number | null>(null);
 
   const enrichedPosts = posts.map((post) => ({
@@ -75,9 +78,13 @@ export default function StickyCarousel({ posts }: Props) {
   }, [emblaApi, enrichedPosts.length, stopAutoplay]);
 
   useEffect(() => {
+    if (hovered || focused) {
+      stopAutoplay();
+      return stopAutoplay;
+    }
     startAutoplay();
     return stopAutoplay;
-  }, [startAutoplay, stopAutoplay]);
+  }, [focused, hovered, startAutoplay, stopAutoplay]);
 
   useEffect(() => {
     if (!emblaApi) return;
@@ -96,8 +103,23 @@ export default function StickyCarousel({ posts }: Props) {
   return (
     <section
       className={styles.carouselSection}
-      onMouseEnter={stopAutoplay}
-      onMouseLeave={startAutoplay}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocusCapture={(event) => {
+        // Only keyboard-origin focus pauses autoplay; a mouse click leaves
+        // focus on the arrow button and should not stop autoplay forever.
+        if (
+          event.target instanceof HTMLElement &&
+          event.target.matches(":focus-visible")
+        ) {
+          setFocused(true);
+        }
+      }}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setFocused(false);
+        }
+      }}
     >
       <div className={styles.carouselHeader}>
         <span className={styles.pinBadge} aria-hidden="true">
@@ -192,6 +214,30 @@ export default function StickyCarousel({ posts }: Props) {
             </a>
           ))}
         </div>
+        {enrichedPosts.length > 1 && (
+          <>
+            <button
+              type="button"
+              className={`${styles.carouselArrow} ${styles.carouselArrowPrev}`}
+              aria-label={content.t("carouselPrevious")}
+              title={content.t("carouselPrevious")}
+              aria-controls="sticky-carousel"
+              onClick={() => emblaApi?.scrollPrev()}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`${styles.carouselArrow} ${styles.carouselArrowNext}`}
+              aria-label={content.t("carouselNext")}
+              title={content.t("carouselNext")}
+              aria-controls="sticky-carousel"
+              onClick={() => emblaApi?.scrollNext()}
+            >
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
 
       <div className={styles.carouselDots} id="carousel-dots">

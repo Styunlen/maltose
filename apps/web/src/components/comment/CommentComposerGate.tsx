@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { t } from "@/lib/i18n/discussion";
 import CommentAuthCard from "./CommentAuthCard";
 import { CommentComposer } from "./Composer";
 import type { CommentViewer } from "./MemberPanel";
@@ -78,7 +79,7 @@ export default function CommentComposerGate({
         className={`comment-composer-gate__closed comment-composer-gate__closed--${surface}`}
       >
         {closedLabel ||
-          (isMain ? "评论已关闭" : "这段的评论已关闭")}
+          (isMain ? t("commentsClosed") : t("paragraphCommentsClosed"))}
       </p>
     );
   }

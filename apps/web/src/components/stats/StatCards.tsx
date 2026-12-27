@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n/browse";
+
 interface StatCardsProps {
   runningDays: number;
   totalPosts: number;
@@ -16,11 +18,11 @@ export default function StatCards({
   avgInterval,
 }: StatCardsProps) {
   const cards = [
-    { label: "已运行天数", value: runningDays.toLocaleString() },
-    { label: "文章总数", value: totalPosts.toLocaleString() },
-    { label: "累计字数", value: totalWords.toLocaleString() },
-    { label: "评论总数", value: totalComments.toLocaleString() },
-    { label: "平均更新间隔", value: avgInterval > 0 ? `${avgInterval.toFixed(1)} 天` : "—" },
+    { label: t("browse.stats.daysRunning"), value: runningDays.toLocaleString() },
+    { label: t("browse.stats.totalPosts"), value: totalPosts.toLocaleString() },
+    { label: t("browse.stats.totalWords"), value: t("browse.stats.words", { count: totalWords }) },
+    { label: t("browse.stats.totalComments"), value: totalComments.toLocaleString() },
+    { label: t("browse.stats.avgInterval"), value: avgInterval > 0 ? t("browse.stats.days", { count: avgInterval.toFixed(1) }) : "—" },
   ];
 
   return (

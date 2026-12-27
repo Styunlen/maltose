@@ -1,6 +1,8 @@
 import { AlertTriangle, CheckCircle2, Info, Loader2, X } from "lucide-react";
 import { Toast } from "@animate-ui/react/primitives/base-ui/toast";
 import { cn } from "@maltose/shared";
+import { useAdminI18n } from "./lib/i18n";
+
 
 const ICONS = {
   success: CheckCircle2,
@@ -16,6 +18,7 @@ const ICONS = {
  * that element, not on <body>.
  */
 export function Toaster() {
+  const { t } = useAdminI18n();
   const { toasts } = Toast.useToastManager();
   const container =
     typeof document === "undefined"
@@ -68,7 +71,7 @@ export function Toaster() {
                   )}
                 </div>
                 <Toast.Close
-                  aria-label="关闭"
+                  aria-label={t("toast.close")}
                   className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   <X className="size-3.5" />

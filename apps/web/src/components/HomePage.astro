@@ -19,6 +19,7 @@ import { logger } from "@/lib/logger";
 import { getHomeBundle } from "@/lib/home-bundle";
 import { layoutDataFromBundle } from "@/lib/article-bundle";
 import { getDocumentSlots } from "@/lib/document-slots";
+import { t } from "@/lib/i18n/browse";
 
 interface Props {
   currentPage: number;
@@ -112,7 +113,7 @@ const documentSlots = await getDocumentSlots({ uri: Astro.url.pathname });
     <MaintenancePage />
   ) : (
     <MainLayout
-      title={Astro.props.title ?? "Home Page"}
+      title={Astro.props.title ?? t("browse.home.title")}
       sidebarData={sidebarData}
       sidebarStartsAfterIntro={currentPage === 1}
       documentSlots={documentSlots}
@@ -133,11 +134,10 @@ const documentSlots = await getDocumentSlots({ uri: Astro.url.pathname });
         <h2 class="feed-title" style="font-weight: 700; font-size: 1.25rem; color: var(--foreground); margin-top: 2.5rem; margin-bottom: 1rem; letter-spacing: 0.02em;">
           {currentPage === 1 ? (
             <>
-              <span class="md:hidden">最新文章</span>
-              <span class="hidden md:inline">Recent Posts</span>
+              <span>{t("browse.home.latestPosts")}</span>
             </>
           ) : (
-            `Page ${currentPage}`
+            t("browse.home.page", { page: currentPage })
           )}
         </h2>
 

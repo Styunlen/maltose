@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { t } from "@/lib/i18n/discussion";
 import { MessageGroup } from "@/components/ui/message";
 import { buildChatSections, type FlatComment } from "@maltose/core/comment";
 import { commentDateValue } from "@maltose/core/time";
@@ -25,7 +26,7 @@ export interface CommentDiscussionProps {
 export default function CommentDiscussion({
   comments,
   scope,
-  label = "评论讨论",
+  label = t("allDiscussion"),
   className,
 }: CommentDiscussionProps) {
   const sorted = React.useMemo(

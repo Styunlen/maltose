@@ -1,4 +1,5 @@
 import * as React from "react";
+import { t as c } from "@/lib/i18n/chrome";
 import { AlertDialog } from "radix-ui";
 
 export default function ConfirmDialog({
@@ -6,8 +7,8 @@ export default function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "确定",
-  cancelLabel = "取消",
+  confirmLabel = c("chrome.confirm"),
+  cancelLabel = c("chrome.cancel"),
   confirmVariant = "destructive",
   onConfirm,
 }: {

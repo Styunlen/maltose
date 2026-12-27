@@ -23,7 +23,6 @@ import {
   ordinalToLocalDate,
   parseLocalDateTimeString,
   resolveWallToEpoch,
-  timezoneOffsetMinutes,
   validateDecorationConfig,
   localPartsAt,
   type DecorationConfig,
@@ -49,12 +48,29 @@ import {
   type DecorationAdminPayload,
 } from "../lib/api";
 import { toast } from "../lib/toast";
+import { tAdmin as t } from "../lib/i18n";
+import {
+  decorationFieldHelp,
+  decorationFieldLabel,
+  decorationOptionLabel,
+  decorationPackDescription,
+  decorationPackDisplay,
+  decorationPackName,
+  decorationPackNameById,
+  decorationModeLabel,
+  formatDecorationTimezone,
+  formatDecorationUpcomingHeading,
+  formatLunarEndpointLabel,
+  decorationLunarMonthLabel,
+  localizeDecorationError,
+  localizeDecorationState,
+} from "../lib/decoration-i18n";
 
 const RULE_TYPES = [
-  { value: "once", label: "一次性日期范围" },
-  { value: "solar-annual", label: "每年（公历）" },
-  { value: "lunar-annual", label: "每年（农历）" },
-  { value: "every-days", label: "每 N 天重复" },
+  { value: "once", label: "decoration.rule.once" as const },
+  { value: "solar-annual", label: "decoration.rule.solar" as const },
+  { value: "lunar-annual", label: "decoration.rule.lunar" as const },
+  { value: "every-days", label: "decoration.rule.interval" as const },
 ] as const;
 
 type RuleType = (typeof RULE_TYPES)[number]["value"];
@@ -75,21 +91,6 @@ interface EnvSlot {
   error: string | null;
   dirty: boolean;
 }
-
-const LUNAR_MONTHS = [
-  "正月",
-  "二月",
-  "三月",
-  "四月",
-  "五月",
-  "六月",
-  "七月",
-  "八月",
-  "九月",
-  "十月",
-  "冬月",
-  "腊月",
-];
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -166,23 +167,11 @@ function formatZoned(epochMs: number, zone: DecorationTimezone): string {
   return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")} ${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
 }
 
-function timezoneLabel(zone: DecorationTimezone, epochMs: number): string {
-  if (zone.kind === "fixed") {
-    const offset = zone.offsetMinutes;
-    const sign = offset >= 0 ? "+" : "-";
-    const abs = Math.abs(offset);
-    return `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
-  }
-  const offset = timezoneOffsetMinutes(zone, epochMs);
-  const sign = offset >= 0 ? "+" : "-";
-  const abs = Math.abs(offset);
-  return `${zone.name}（UTC${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}）`;
-}
-
 function ruleSummary(rule: DecorationRule): string {
-  const label = rule.label?.trim();
-  if (label) return label;
-  return RULE_TYPES.find((item) => item.value === rule.type)?.label ?? rule.type;
+  const customLabel = rule.label?.trim();
+  if (customLabel) return customLabel;
+  const typeItem = RULE_TYPES.find((item) => item.value === rule.type);
+  return typeItem ? t(typeItem.label) : rule.type;
 }
 
 function solarMonthDays(month: number): number {
@@ -191,11 +180,7 @@ function solarMonthDays(month: number): number {
 }
 
 function lunarEndpointLabel(endpoint: LunarEndpoint): string {
-  const month = LUNAR_MONTHS[endpoint.month - 1] ?? `${endpoint.month}月`;
-  const day = endpoint.day === "last" ? "月末" : `${endpoint.day}日`;
-  const leap =
-    endpoint.leap === "common" ? "普通月" : endpoint.leap === "leap" ? "仅闰月" : "普通/闰月";
-  return `${leap}${month}${day} ${timeInputValue(endpoint.minute)}`;
+  return formatLunarEndpointLabel(endpoint);
 }
 
 function makeRuleFields(type: RuleType, now: LocalDateTime): DecorationRule {
@@ -289,19 +274,19 @@ function LunarEndpointEditor({
     <div className="rounded-lg border border-border/70 bg-background/40 p-3">
       <div className="mb-2 text-xs font-bold text-foreground">{title}</div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
-        <Labeled label="月份">
+        <Labeled label={t("月份")}>
           <select
             value={endpoint.month}
             onChange={(e) => onChange({ ...endpoint, month: Number(e.target.value) })}
           >
-            {LUNAR_MONTHS.map((name, index) => (
-              <option key={name} value={index + 1}>
-                {name}
+            {Array.from({ length: 12 }, (_, index) => index + 1).map((month) => (
+              <option key={month} value={month}>
+                {decorationLunarMonthLabel(month)}
               </option>
             ))}
           </select>
         </Labeled>
-        <Labeled label="日期">
+        <Labeled label={t("日期")}>
           <select
             value={endpoint.day === "last" ? "last" : String(endpoint.day)}
             onChange={(e) =>
@@ -311,25 +296,25 @@ function LunarEndpointEditor({
               })
             }
           >
-            <option value="last">月末（大小月自动）</option>
+            <option value="last">{t("月末（大小月自动）")}</option>
             {Array.from({ length: 30 }, (_, i) => i + 1).map((day) => (
               <option key={day} value={day}>
-                {day} 日
+                {day}  {t("日")}
               </option>
             ))}
           </select>
         </Labeled>
-        <Labeled label="闰月规则">
+        <Labeled label={t("闰月规则")}>
           <select
             value={endpoint.leap}
             onChange={(e) => onChange({ ...endpoint, leap: e.target.value as LunarLeapPolicy })}
           >
-            <option value="common">普通月</option>
-            <option value="leap">仅闰月</option>
-            <option value="both">普通月与闰月</option>
+            <option value="common">{t("普通月")}</option>
+            <option value="leap">{t("仅闰月")}</option>
+            <option value="both">{t("普通月与闰月")}</option>
           </select>
         </Labeled>
-        <Labeled label="时间">
+        <Labeled label={t("时间")}>
           <input
             type="time"
             value={timeInputValue(endpoint.minute)}
@@ -356,7 +341,7 @@ function RuleFields({
   if (rule.type === "once") {
     return (
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
-        <Labeled label="开始时间（含）" hint="按站点时区解释。">
+        <Labeled label={t("开始时间（含）")} hint={t("按站点时区解释。")}>
           <input
             type="datetime-local"
             value={formatLocalDateTime(rule.start)}
@@ -366,7 +351,7 @@ function RuleFields({
             }}
           />
         </Labeled>
-        <Labeled label="结束时间（不含）">
+        <Labeled label={t("结束时间（不含）")}>
           <input
             type="datetime-local"
             value={formatLocalDateTime(rule.end)}
@@ -388,10 +373,10 @@ function RuleFields({
           return (
             <div key={edge} className="rounded-lg border border-border/70 bg-background/40 p-3">
               <div className="mb-2 text-xs font-bold">
-                {edge === "start" ? "开始（含）" : "结束（不含）"}
+                {edge === "start" ? t("开始（含）") : t("结束（不含）")}
               </div>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
-                <Labeled label="月">
+                <Labeled label={t("月")}>
                   <select
                     value={endpoint.month}
                     onChange={(e) => {
@@ -405,12 +390,12 @@ function RuleFields({
                   >
                     {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
                       <option key={month} value={month}>
-                        {month} 月
+                        {month}  {t("月")}
                       </option>
                     ))}
                   </select>
                 </Labeled>
-                <Labeled label="日">
+                <Labeled label={t("日")}>
                   <select
                     value={endpoint.day}
                     onChange={(e) =>
@@ -427,7 +412,7 @@ function RuleFields({
                     ))}
                   </select>
                 </Labeled>
-                <Labeled label="时间">
+                <Labeled label={t("时间")}>
                   <input
                     type="time"
                     value={timeInputValue(endpoint.minute)}
@@ -447,7 +432,8 @@ function RuleFields({
           );
         })}
         <p className="col-span-full text-[11px] leading-relaxed text-muted-foreground">
-          每年按公历重复；结束时间早于开始时间视为跨到次年；2 月 29 日在非闰年跳过。结束时间不含。
+
+          {t("每年按公历重复；结束时间早于开始时间视为跨到次年；2 月 29 日在非闰年跳过。结束时间不含。")}
         </p>
       </div>
     );
@@ -457,18 +443,19 @@ function RuleFields({
       <div className="flex flex-col gap-2">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-2">
           <LunarEndpointEditor
-            title="开始（含）"
+            title={t("开始（含）")}
             endpoint={rule.start}
             onChange={(start) => onChange({ ...rule, start } satisfies LunarAnnualRule)}
           />
           <LunarEndpointEditor
-            title="结束（不含）"
+            title={t("结束（不含）")}
             endpoint={rule.end}
             onChange={(end) => onChange({ ...rule, end } satisfies LunarAnnualRule)}
           />
         </div>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
-          每年按农历重复，起止分别选择普通月或闰月；两端都选「普通/闰月」时同类优先配对。结束早于开始视为跨农历年；缺日或指定闰月不存在则跳过该次，不延长到下一年。
+
+          {t("每年按农历重复，起止分别选择普通月或闰月；两端都选「普通/闰月」时同类优先配对。结束早于开始视为跨农历年；缺日或指定闰月不存在则跳过该次，不延长到下一年。")}
         </p>
       </div>
     );
@@ -478,7 +465,7 @@ function RuleFields({
     return (
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
-          <Labeled label="首次开始（含）">
+          <Labeled label={t("首次开始（含）")}>
             <input
               type="datetime-local"
               value={formatLocalDateTime(rule.start)}
@@ -488,7 +475,7 @@ function RuleFields({
               }}
             />
           </Labeled>
-          <Labeled label="每 N 天重复" hint="以首次开始时间为基准。">
+          <Labeled label={t("每 N 天重复")} hint={t("以首次开始时间为基准。")}>
             <input
               type="number"
               min={1}
@@ -503,8 +490,8 @@ function RuleFields({
             />
           </Labeled>
           <Labeled
-            label="每次持续（分钟）"
-            hint={`约 ${formatLocalDateTime(approxEnd)} 结束（实际受夏令时影响）`}
+            label={t("每次持续（分钟）")}
+            hint={t("decoration.durationHint", { time: formatLocalDateTime(approxEnd) })}
           >
             <input
               type="number"
@@ -519,7 +506,7 @@ function RuleFields({
               }
             />
           </Labeled>
-          <Labeled label="重复截止日期（可选）" hint="留空一直重复；按开始日期包含当天。">
+          <Labeled label={t("重复截止日期（可选）")} hint={t("留空一直重复；按开始日期包含当天。")}>
             <input
               type="date"
               value={rule.until ? dateInputValue(rule.until) : ""}
@@ -532,7 +519,8 @@ function RuleFields({
           </Labeled>
         </div>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
-          每次展示实际持续时长相同；持续时间必须短于重复间隔，避免规则自身重叠。
+
+          {t("每次展示实际持续时长相同；持续时间必须短于重复间隔，避免规则自身重叠。")}
         </p>
       </div>
     );
@@ -557,29 +545,30 @@ function RuleEditor({
     <div className="rounded-xl border border-border/70 bg-card/60 p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="rounded-md bg-muted px-2 py-1 text-[11px] font-bold text-muted-foreground">
-          规则 {index + 1}
+
+          {t("规则")} {index + 1}
         </span>
         <input
           type="text"
           className="min-w-36 flex-1"
           maxLength={80}
-          placeholder="规则名称（可选）"
+          placeholder={t("规则名称（可选）")}
           value={rule.label ?? ""}
-          aria-label={`规则 ${index + 1} 名称`}
+          aria-label={t("decoration.ruleName", { n: index + 1 })}
           onChange={(e) => {
             const value = e.target.value;
             onChange({ ...rule, label: value || undefined } as DecorationRule);
           }}
         />
         <select
-          aria-label={`规则 ${index + 1} 类型`}
+          aria-label={t("decoration.ruleType", { n: index + 1 })}
           className="w-40"
           value={rule.type}
           onChange={(e) => onChange(changeRuleType(rule, e.target.value as RuleType, now))}
         >
-          {RULE_TYPES.map((item) => (
+            {RULE_TYPES.map((item) => (
             <option key={item.value} value={item.value}>
-              {item.label}
+              {t(item.label)}
             </option>
           ))}
         </select>
@@ -587,11 +576,11 @@ function RuleEditor({
           <Switch
             checked={rule.enabled}
             onChange={(enabled) => onChange({ ...rule, enabled } as DecorationRule)}
-            label={`启用规则：${ruleSummary(rule)}`}
+            label={t("decoration.ruleEnable", { summary: ruleSummary(rule) })}
           />
-          <span className="text-xs text-muted-foreground">启用</span>
+          <span className="text-xs text-muted-foreground">{t("启用")}</span>
         </div>
-        <Button variant="ghost" className="h-8 px-2" onClick={onDelete} aria-label="删除日程规则">
+        <Button variant="ghost" className="h-8 px-2" onClick={onDelete} aria-label={t("删除日程规则")}>
           <Trash2 className="size-4" />
         </Button>
       </div>
@@ -618,6 +607,8 @@ function PackEditor({
   onMove: (direction: -1 | 1) => void;
 }) {
   const manifestPack = findDecorationPack(pack.id, manifest);
+  const packName = manifestPack ? decorationPackName(manifestPack) : pack.id;
+  const packDescription = manifestPack ? decorationPackDescription(manifestPack) : undefined;
   const fields = manifestPack?.fields ?? [];
   const rules = pack.rules ?? [];
   const updateSetting = (key: string, value: boolean | string | number) => {
@@ -632,14 +623,15 @@ function PackEditor({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-bold text-foreground">
-              {manifestPack?.name ?? pack.id}
+              {packName}
             </h3>
             <span className="rounded-md bg-muted px-2 py-1 text-[11px] text-muted-foreground">
-              优先级 {index + 1} · {pack.id}
+
+              {t("优先级")} {index + 1} · {pack.id}
             </span>
           </div>
-          {manifestPack?.description && (
-            <p className="mt-1 text-xs text-muted-foreground">{manifestPack.description}</p>
+          {packDescription && (
+            <p className="mt-1 text-xs text-muted-foreground">{packDescription}</p>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -648,7 +640,7 @@ function PackEditor({
             className="h-8 px-2"
             disabled={index === 0}
             onClick={() => onMove(-1)}
-            aria-label={`上移${manifestPack?.name ?? pack.id}`}
+            aria-label={t("decoration.moveUp", { name: packName })}
           >
             <ArrowUp className="size-4" />
           </Button>
@@ -657,7 +649,7 @@ function PackEditor({
             className="h-8 px-2"
             disabled={index === total - 1}
             onClick={() => onMove(1)}
-            aria-label={`下移${manifestPack?.name ?? pack.id}`}
+            aria-label={t("decoration.moveDown", { name: packName })}
           >
             <ArrowDown className="size-4" />
           </Button>
@@ -665,9 +657,9 @@ function PackEditor({
             <Switch
               checked={pack.autoEnabled}
               onChange={(autoEnabled) => onChange({ ...pack, autoEnabled })}
-              label={`${manifestPack?.name ?? pack.id} 参与自动展示`}
+              label={t("decoration.autoToggle", { name: packName })}
             />
-            <span className="text-xs font-semibold text-foreground/80">参与自动展示</span>
+            <span className="text-xs font-semibold text-foreground/80">{t("参与自动展示")}</span>
           </div>
         </div>
       </div>
@@ -675,6 +667,8 @@ function PackEditor({
       <div className="mb-4 grid gap-3 rounded-xl border border-border/70 bg-background/40 p-4 sm:grid-cols-2 lg:grid-cols-4">
         {fields.map((field) => {
           const value = pack.settings[field.key];
+          const fieldLabel = decorationFieldLabel(pack.id, field);
+          const fieldHelp = decorationFieldHelp(pack.id, field);
           if (field.type === "toggle") {
             return (
               <div
@@ -682,31 +676,31 @@ function PackEditor({
                 className="flex items-start justify-between gap-3 rounded-lg bg-card/70 p-3"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-bold">{field.label}</div>
-                  {field.help && (
+                  <div className="text-xs font-bold">{fieldLabel}</div>
+                  {fieldHelp && (
                     <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                      {field.help}
+                      {fieldHelp}
                     </p>
                   )}
                 </div>
                 <Switch
                   checked={value === true}
                   onChange={(next) => updateSetting(field.key, next)}
-                  label={field.label}
+                  label={fieldLabel}
                 />
               </div>
             );
           }
           if (field.type === "select") {
             return (
-              <Labeled key={field.key} label={field.label} hint={field.help}>
+              <Labeled key={field.key} label={fieldLabel} hint={fieldHelp}>
                 <select
                   value={typeof value === "string" ? value : field.default}
                   onChange={(e) => updateSetting(field.key, e.target.value)}
                 >
                   {field.options.map((option) => (
                     <option key={option.value} value={option.value}>
-                      {option.label}
+                      {decorationOptionLabel(pack.id, field.key, option.value, option.label)}
                     </option>
                   ))}
                 </select>
@@ -714,7 +708,7 @@ function PackEditor({
             );
           }
           return (
-            <Labeled key={field.key} label={field.label} hint={field.help}>
+            <Labeled key={field.key} label={fieldLabel} hint={fieldHelp}>
               <input
                 type="number"
                 min={field.min}
@@ -730,9 +724,10 @@ function PackEditor({
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-sm font-semibold">自动展示日程</div>
+          <div className="text-sm font-semibold">{t("自动展示日程")}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
-            同一包内多条规则取并集；只展示后台顺序最靠前的命中装饰包，不叠加。
+
+            {t("同一包内多条规则取并集；只展示后台顺序最靠前的命中装饰包，不叠加。")}
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -744,14 +739,15 @@ function PackEditor({
               onClick={() => addRule(item.value)}
             >
               <Plus className="size-3.5" />
-              {item.label}
+              {t(item.label)}
             </Button>
           ))}
         </div>
       </div>
       {rules.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-          暂无日程规则。开启上方「参与自动展示」并添加规则后，日程模式才会展示这个装饰包。
+
+          {t("暂无日程规则。开启上方「参与自动展示」并添加规则后，日程模式才会展示这个装饰包。")}
         </p>
       ) : (
         <div className="flex flex-col gap-3">
@@ -783,16 +779,18 @@ function StatusSummary({
   zone,
   evalNow,
   evaluateError,
+  manifest,
 }: {
   snapshot: DecorationSnapshot | null;
   zone: DecorationTimezone;
   evalNow: number;
   evaluateError?: string | null;
+  manifest: DecorationManifest;
 }) {
   if (!snapshot) {
     return (
       <p className="text-xs text-muted-foreground">
-        {evaluateError || "修正配置或模拟时间后显示当前生效状态。"}
+        {evaluateError || t("修正配置或模拟时间后显示当前生效状态。")}
       </p>
     );
   }
@@ -801,10 +799,14 @@ function StatusSummary({
     <div className="flex flex-col gap-3">
       <div className="rounded-lg border border-border/70 bg-background/40 p-3">
         <div className="text-xs font-bold text-foreground">
-          {snapshot.current ? `当前生效：${snapshot.current.name}` : "当前无装饰"}
+          {snapshot.current
+            ? t("decoration.current", {
+                name: decorationPackNameById(snapshot.current.packId, snapshot.current.name, manifest),
+              })
+            : t("decoration.currentNone")}
         </div>
         <div className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-          {snapshot.current ? "按当前模式与规则命中，详情见上方状态说明。" : "此刻没有任何已启用装饰包命中。"}
+          {snapshot.current ? t("按当前模式与规则命中，详情见上方状态说明。") : t("此刻没有任何已启用装饰包命中。")}
         </div>
         {snapshot.current && (
           <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
@@ -814,15 +816,16 @@ function StatusSummary({
               </span>
             ))}
             <span className="rounded bg-muted px-1.5 py-0.5">
-              展示标识: {snapshot.current.segmentKey}
+
+              {t("展示标识:")} {snapshot.current.segmentKey}
             </span>
           </div>
         )}
       </div>
       <div>
-        <div className="mb-1 text-xs font-bold text-foreground">接下来的启停（站点时区 {timezoneLabel(zone, evalNow)}）</div>
+        <div className="mb-1 text-xs font-bold text-foreground">{formatDecorationUpcomingHeading(zone, evalNow)}</div>
         {next.length === 0 ? (
-          <p className="text-[11px] text-muted-foreground">当前及可计算范围内没有后续切换。</p>
+          <p className="text-[11px] text-muted-foreground">{t("当前及可计算范围内没有后续切换。")}</p>
         ) : (
           <ol className="flex flex-col gap-1 text-[11px] text-muted-foreground">
             {next.map((item, index) => (
@@ -830,7 +833,9 @@ function StatusSummary({
                 <span className="font-mono">{formatZoned(item.at, zone)}</span>
                 <span>→</span>
                 <span className="font-semibold text-foreground/80">
-                  {item.current ? item.current.name : "无装饰（停止）"}
+                  {item.current
+                    ? decorationPackNameById(item.current.packId, item.current.name, manifest)
+                    : t("无装饰（停止）")}
                 </span>
               </li>
             ))}
@@ -919,7 +924,7 @@ export function DecorationsPage() {
           },
         }));
       } catch (err) {
-        const message = err instanceof Error ? err.message : "加载失败";
+        const message = err instanceof Error ? err.message : t("compatibility.loadError");
         setSlots((prev) => {
           const existing = prev[target];
           if (!existing) return prev;
@@ -973,13 +978,16 @@ export function DecorationsPage() {
   }, [slot?.payload?.timezone]);
 
   const simParsed = React.useMemo(() => {
-    if (!simValue) return { empty: true, epoch: null as number | null, error: null as string | null };
+    if (!simValue) return { empty: true, epoch: null as number | null, error: null as "format" | "range" | null };
     const parsed = parseLocalDateTimeString(simValue);
-    if (!parsed) return { empty: false, epoch: null, error: "模拟时间格式应为 YYYY-MM-DDTHH:mm" };
+    if (!parsed) return { empty: false, epoch: null, error: "format" as const };
     const epoch = resolveWallToEpoch(zone, parsed);
-    if (epoch === null) return { empty: false, epoch: null, error: "模拟时间不在支持范围" };
+    if (epoch === null) return { empty: false, epoch: null, error: "range" as const };
     return { empty: false, epoch, error: null };
   }, [simValue, zone]);
+  const simError = simParsed.error
+    ? t(simParsed.error === "format" ? "decoration.simFormat" : "decoration.simOutOfRange")
+    : null;
 
   const evalNow = React.useMemo(() => {
     if (!simParsed.empty) return simParsed.epoch ?? Date.now();
@@ -1025,7 +1033,7 @@ export function DecorationsPage() {
         src: null,
         token: null,
         env,
-        message: "后台未配置该环境的预览站点地址",
+        message: t("decoration.previewNoSite"),
       });
       return;
     }
@@ -1050,7 +1058,7 @@ export function DecorationsPage() {
           token,
           src: null,
           env,
-          message: err instanceof Error ? err.message : "生成预览失败",
+          message: err instanceof Error ? err.message : t("decoration.previewError"),
         });
       }
     }, 550);
@@ -1083,13 +1091,13 @@ export function DecorationsPage() {
       setConfirmPublish(false);
       toast.success(
         result.unchanged
-          ? "配置没有变化"
+          ? t("decoration.noChanges")
           : env === "production"
-            ? "正式配置已发布"
-            : "开发站试运行配置已保存并开始同步",
+            ? t("decoration.productionPublished")
+            : t("decoration.devSaved"),
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "保存失败");
+      toast.error(err instanceof Error ? err.message : t("compatibility.saveError"));
     } finally {
       setSaving(false);
     }
@@ -1099,7 +1107,7 @@ export function DecorationsPage() {
     if (!normalizedDraft || copying) return;
     const existing = slots.production;
     if (existing?.dirty) {
-      toast.error("正式站有未发布的修改，请先保存或丢弃后再复制。");
+      toast.error(t("decoration.productionDirty"));
       return;
     }
     setCopying(true);
@@ -1129,9 +1137,9 @@ export function DecorationsPage() {
         },
       }));
       setEnv("production");
-      toast.success("已复制为正式草稿，尚未发布");
+      toast.success(t("decoration.copied"));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "复制失败");
+      toast.error(err instanceof Error ? err.message : t("decoration.copyError"));
     } finally {
       setCopying(false);
     }
@@ -1147,13 +1155,16 @@ export function DecorationsPage() {
     });
   };
 
-  const selectedDescription =
+  const rawSelectedDescription =
     normalizedDraft && snapshot
       ? describeDecorationState(normalizedDraft, snapshot)
       : null;
+  const selectedDescription = rawSelectedDescription
+    ? localizeDecorationState(rawSelectedDescription, manifest)
+    : null;
 
   const reload = async () => {
-    if (slot?.dirty && !window.confirm("丢弃当前未保存修改并重新读取已发布配置？")) return;
+    if (slot?.dirty && !window.confirm(t("decoration.reloadConfirm"))) return;
     await loadEnv(env, true);
   };
 
@@ -1170,11 +1181,11 @@ export function DecorationsPage() {
     return (
       <>
         <PageHeader
-          title="节日装饰"
-          description="节日限定装饰包、自动日程、手动开关与真页面预览"
+          title={t("节日装饰")}
+          description={t("节日限定装饰包、自动日程、手动开关与真页面预览")}
         />
         <Card>
-          <p className="text-sm text-muted-foreground">加载中…</p>
+          <p className="text-sm text-muted-foreground">{t("加载中…")}</p>
         </Card>
       </>
     );
@@ -1183,24 +1194,24 @@ export function DecorationsPage() {
     return (
       <>
         <PageHeader
-          title="节日装饰"
-          description="节日限定装饰包、自动日程、手动开关与真页面预览"
+          title={t("节日装饰")}
+          description={t("节日限定装饰包、自动日程、手动开关与真页面预览")}
         />
         <Card>
           <p className="mb-3 text-sm text-destructive">{slot.error}</p>
-          <Button onClick={() => void loadEnv(env, true)}>重试</Button>
+          <Button onClick={() => void loadEnv(env, true)}>{t("重试")}</Button>
         </Card>
       </>
     );
   }
 
-  const envLabel = env === "dev" ? "开发站试运行" : "正式站发布";
+  const envLabel = env === "dev" ? t("decoration.env.dev") : t("decoration.env.production");
 
   return (
     <>
       <PageHeader
-        title="节日装饰"
-        description="节日限定装饰包、自动日程、手动开关与真页面预览"
+        title={t("节日装饰")}
+        description={t("节日限定装饰包、自动日程、手动开关与真页面预览")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {slot.dirty && (
@@ -1210,7 +1221,8 @@ export function DecorationsPage() {
                   patchDraft(() => clone(slot.baseline))
                 }
               >
-                丢弃修改
+
+                {t("丢弃修改")}
               </Button>
             )}
             <Button
@@ -1221,7 +1233,7 @@ export function DecorationsPage() {
               }}
               disabled={!normalizedDraft || saving || !slot.dirty}
             >
-              {saving ? "保存中…" : env === "production" ? "发布正式配置" : "保存并同步试运行"}
+              {saving ? t("保存中…") : env === "production" ? t("发布正式配置") : t("保存并同步试运行")}
             </Button>
           </div>
         }
@@ -1229,7 +1241,7 @@ export function DecorationsPage() {
 
       <Card className="mb-4 border-primary/30">
         <div className="flex flex-wrap items-start gap-4">
-          <div className="flex rounded-lg border border-border p-1" role="tablist" aria-label="装饰环境">
+          <div className="flex rounded-lg border border-border p-1" role="tablist" aria-label={t("装饰环境")}>
             {(["dev", "production"] as const).map((item) => (
               <button
                 key={item}
@@ -1243,7 +1255,7 @@ export function DecorationsPage() {
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
               >
-                {item === "dev" ? "开发站试运行" : "正式站发布"}
+                {item === "dev" ? t("开发站试运行") : t("正式站发布")}
                 {slots[item]?.dirty ? " ·" : ""}
               </button>
             ))}
@@ -1251,16 +1263,19 @@ export function DecorationsPage() {
           <div className="min-w-64 flex-1 text-xs leading-relaxed text-muted-foreground">
             {env === "dev" ? (
               <>
-                开发站独立保存试运行配置，保存后由 dev 服务端约 10 秒内同步；不会影响正式站。
+
+                {t("开发站独立保存试运行配置，保存后由 dev 服务端约 10 秒内同步；不会影响正式站。")}
               </>
             ) : (
               <>
-                正式配置发布后才会生效。请在「装饰设置」查看草稿状态和下次切换时间，在「页面预览」确认效果。
+
+                {t("正式配置发布后才会生效。请在「装饰设置」查看草稿状态和下次切换时间，在「页面预览」确认效果。")}
               </>
             )}
             {slot.dirty && (
               <span className="ml-1 font-semibold text-amber-600 dark:text-amber-400">
-                有未保存修改
+
+                {t("有未保存修改")}
               </span>
             )}
           </div>
@@ -1272,21 +1287,22 @@ export function DecorationsPage() {
                 disabled={!normalizedDraft || copying}
               >
                 <Copy className="size-4" />
-                {copying ? "复制中…" : "复制为正式草稿"}
+                {copying ? t("复制中…") : t("复制为正式草稿")}
               </Button>
             )}
             <Button variant="ghost" onClick={() => void reload()} disabled={slot.loading}>
               <RefreshCw className="size-4" />
-              重新读取
+
+              {t("重新读取")}
             </Button>
           </div>
         </div>
       </Card>
 
-      <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-border bg-muted/40 p-1" role="tablist" aria-label="节日装饰页面">
+      <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-border bg-muted/40 p-1" role="tablist" aria-label={t("节日装饰页面")}>
         {([
-          ["settings", "装饰设置"],
-          ["preview", "页面预览"],
+          ["settings", t("装饰设置")],
+          ["preview", t("页面预览")],
         ] as const).map(([value, label]) => (
           <button
             key={value}
@@ -1317,15 +1333,15 @@ export function DecorationsPage() {
       </div>
 
       {section === "settings" ? (
-      <section id="decoration-settings-panel" role="tabpanel" aria-label="装饰设置">
+      <section id="decoration-settings-panel" role="tabpanel" aria-label={t("装饰设置")}>
       {errors.length > 0 && (
         <Card className="mb-4 border-destructive/60 bg-destructive/5">
-          <div className="mb-2 text-sm font-bold text-destructive">配置有误，修正后才能保存或预览</div>
+          <div className="mb-2 text-sm font-bold text-destructive">{t("配置有误，修正后才能保存或预览")}</div>
           <ul className="list-disc space-y-1 pl-5 text-xs text-foreground/80">
             {errors.slice(0, 12).map((issue, index) => (
               <li key={`${issue.path}-${index}`}>
                 {issue.path ? <code className="mr-1">{issue.path}</code> : null}
-                {issue.message}
+                {localizeDecorationError(issue.message)}
               </li>
             ))}
           </ul>
@@ -1334,32 +1350,34 @@ export function DecorationsPage() {
 
       <div className="min-w-0">
           <Card className="mb-4">
-            <h3 className="mb-2 text-base font-bold">草稿状态</h3>
+            <h3 className="mb-2 text-base font-bold">{t("草稿状态")}</h3>
             {selectedDescription && (
               <p className="mb-3 rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-foreground/85">
-                {selectedDescription.label}：{selectedDescription.detail}
+                {selectedDescription.label}{selectedDescription.separator}{selectedDescription.detail}
               </p>
             )}
-            <StatusSummary snapshot={snapshot} zone={zone} evalNow={Number.isFinite(evalNow) ? evalNow : Date.now()} evaluateError={simParsed.error} />
+            <StatusSummary snapshot={snapshot} zone={zone} evalNow={Number.isFinite(evalNow) ? evalNow : Date.now()} evaluateError={simError} manifest={manifest} />
           </Card>
           <Card className="mb-4">
             <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h3 className="text-base font-bold">全站统一模式</h3>
+                <h3 className="text-base font-bold">{t("全站统一模式")}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  切到手动时暂停自动选择；切回按日程立即重新计算。切换模式会保留各包已填效果、日程和顺序。
+
+                  {t("切到手动时暂停自动选择；切回按日程立即重新计算。切换模式会保留各包已填效果、日程和顺序。")}
                 </p>
               </div>
               <span className="rounded-md bg-muted px-2 py-1 text-[11px] text-muted-foreground">
-                站点时区：{timezoneLabel(zone, Number.isFinite(evalNow) ? evalNow : Date.now())}
+
+                {t("站点时区：")}{formatDecorationTimezone(zone, Number.isFinite(evalNow) ? evalNow : Date.now())}
               </span>
             </div>
-            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="全站模式">
+            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t("全站模式")}>
               {(
                 [
-                  { value: "off", label: "关闭", hint: "不展示任何节日装饰" },
-                  { value: "manual", label: "手动指定", hint: "临时换装或暂停自动选择" },
-                  { value: "schedule", label: "按日程", hint: "按以下规则和优先级自动展示" },
+                  { value: "off", label: decorationModeLabel("off"), hint: t("不展示任何节日装饰") },
+                  { value: "manual", label: decorationModeLabel("manual"), hint: t("临时换装或暂停自动选择") },
+                  { value: "schedule", label: decorationModeLabel("schedule"), hint: t("按以下规则和优先级自动展示") },
                 ] as Array<{ value: DecorationMode; label: string; hint: string }>
               ).map((item) => {
                 const active = slot.draft.mode === item.value;
@@ -1393,7 +1411,7 @@ export function DecorationsPage() {
             </div>
             {slot.draft.mode === "manual" && (
               <div className="mt-3 max-w-sm">
-                <Labeled label="手动指定的装饰包">
+                <Labeled label={t("手动指定的装饰包")}>
                   <select
                     value={slot.draft.manualPackId ?? ""}
                     onChange={(e) =>
@@ -1405,7 +1423,7 @@ export function DecorationsPage() {
                   >
                     {manifest.packs.map((pack) => (
                       <option key={pack.id} value={pack.id}>
-                        {pack.name}（{pack.id}）
+                        {decorationPackDisplay(pack)}
                       </option>
                     ))}
                   </select>
@@ -1439,23 +1457,24 @@ export function DecorationsPage() {
         </div>
       </section>
       ) : (
-      <section id="decoration-preview-panel" role="tabpanel" aria-label="页面预览">
+      <section id="decoration-preview-panel" role="tabpanel" aria-label={t("页面预览")}>
         <Card className="mb-4">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold">真页面预览</h3>
+              <h3 className="text-base font-bold">{t("真页面预览")}</h3>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                预览{envLabel}的当前草稿，无需保存。预览链接一小时后过期，不影响访客。
+
+                {t("预览")}{envLabel}{t("的当前草稿，无需保存。预览链接一小时后过期，不影响访客。")}
               </p>
             </div>
             <Button variant="secondary" className="h-8 px-2.5 text-xs" onClick={refreshPreview}>
-              <RefreshCw className="size-3.5" />刷新预览
+              <RefreshCw className="size-3.5" />{t("刷新预览")}
             </Button>
           </div>
           <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
             <Labeled
-              label="模拟站点时间（可选）"
-              hint="按站点时区解释；留空使用当前站点时间。支持跨夏令时前后移动。"
+              label={t("模拟站点时间（可选）")}
+              hint={t("按站点时区解释；留空使用当前站点时间。支持跨夏令时前后移动。")}
             >
               <input
                 type="datetime-local"
@@ -1464,26 +1483,27 @@ export function DecorationsPage() {
               />
             </Labeled>
             <Labeled
-              label="直接预览装饰包（可选）"
-              hint="选择后不受草稿模式和日程限制，直接查看该包当前效果。"
+              label={t("直接预览装饰包（可选）")}
+              hint={t("选择后不受草稿模式和日程限制，直接查看该包当前效果。")}
             >
               <select value={forcedPack} onChange={(e) => setForcedPack(e.target.value)}>
-                <option value="">跟随草稿模式与日程</option>
+                <option value="">{t("跟随草稿模式与日程")}</option>
                 {manifest.packs.map((pack) => (
                   <option key={pack.id} value={pack.id}>
-                    强制：{pack.name}（{pack.id}）
+
+                    {t("强制：")}{decorationPackDisplay(pack)}
                   </option>
                 ))}
               </select>
             </Labeled>
           </div>
-          {simParsed.error && <p className="mb-2 text-xs font-semibold text-destructive">{simParsed.error}</p>}
+          {simError && <p className="mb-2 text-xs font-semibold text-destructive">{simError}</p>}
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <div className="flex rounded-lg border border-border p-1" role="group" aria-label="预览视口">
+            <div className="flex rounded-lg border border-border p-1" role="group" aria-label={t("预览视口")}>
               {(
                 [
-                  { value: "desktop", label: "桌面", icon: Monitor },
-                  { value: "mobile", label: "手机", icon: Smartphone },
+                  { value: "desktop", label: t("桌面"), icon: Monitor },
+                  { value: "mobile", label: t("手机"), icon: Smartphone },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
@@ -1513,11 +1533,12 @@ export function DecorationsPage() {
                 className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
               >
                 <ExternalLink className="size-3.5" />
-                在新窗口打开预览
+
+                {t("在新窗口打开预览")}
               </a>
             )}
             {preview.status === "posting" && (
-              <span className="text-xs text-muted-foreground">正在更新预览…</span>
+              <span className="text-xs text-muted-foreground">{t("正在更新预览…")}</span>
             )}
             {preview.status === "error" && (
               <span className="text-xs font-semibold text-destructive">{preview.message}</span>
@@ -1531,7 +1552,7 @@ export function DecorationsPage() {
             >
               <iframe
                 key={`${env}:${preview.src}`}
-                title="节日装饰页面预览"
+                title={t("节日装饰页面预览")}
                 src={preview.src}
                 className={`block w-full border-0 bg-background ${
                   device === "mobile" ? "h-[760px]" : "h-[75vh] min-h-[560px]"
@@ -1542,11 +1563,12 @@ export function DecorationsPage() {
             </div>
           ) : preview.status === "error" ? null : (
             <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
-              {normalizedDraft ? "预览准备中…" : "修正配置错误后生成页面预览"}
+              {normalizedDraft ? t("预览准备中…") : t("修正配置错误后生成页面预览")}
             </div>
           )}
           <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-            预览只渲染草稿并禁用访客偏好保存与文章阅读量记录；嵌入受限时可使用新窗口打开。
+
+            {t("预览只渲染草稿并禁用访客偏好保存与文章阅读量记录；嵌入受限时可使用新窗口打开。")}
           </p>
         </Card>
       </section>
@@ -1567,25 +1589,37 @@ export function DecorationsPage() {
             className="w-full max-w-lg rounded-xl border border-border bg-card p-5 text-card-foreground shadow-2xl"
           >
             <h3 id="decor-publish-title" className="text-base font-bold">
-              确认发布正式站节日装饰配置？
+
+              {t("确认发布正式站节日装饰配置？")}
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              该操作会更新正式站配置、递增版本并通知所有在线访客立即切换。当前草稿：
+
+              {t("该操作会更新正式站配置、递增版本并通知所有在线访客立即切换。当前草稿：")}
               <span className="font-semibold text-foreground">
                 {normalizedDraft?.mode === "off"
-                  ? "关闭"
+                  ? decorationModeLabel("off")
                   : normalizedDraft?.mode === "manual"
-                    ? `手动：${findDecorationPack(normalizedDraft.manualPackId ?? "", manifest)?.name ?? normalizedDraft.manualPackId}`
-                    : "按日程"}
+                    ? t("decoration.manual", {
+                        name: decorationPackNameById(
+                          normalizedDraft.manualPackId,
+                          findDecorationPack(normalizedDraft.manualPackId ?? "", manifest)?.name ??
+                            normalizedDraft.manualPackId ??
+                            "",
+                          manifest,
+                        ),
+                      })
+                    : t("按日程")}
               </span>
-              。请确认已在「页面预览」中核对效果。
+
+              {t("。请确认已在「页面预览」中核对效果。")}
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setConfirmPublish(false)} disabled={saving}>
-                取消
+
+                {t("取消")}
               </Button>
               <Button onClick={() => void save()} disabled={saving}>
-                {saving ? "发布中…" : "确认发布正式设置"}
+                {saving ? t("发布中…") : t("确认发布正式设置")}
               </Button>
             </div>
           </div>

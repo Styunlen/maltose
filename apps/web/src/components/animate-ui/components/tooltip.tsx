@@ -221,7 +221,7 @@ function TooltipProvider({
   }, []);
 
   // Dismiss on scroll only while a tooltip is actually open. Attaching this
-  // permanently made every Lenis frame call setCurrentTooltip(null) from each
+  // permanently made every scroll frame call setCurrentTooltip(null) from each
   // provider (two on the article page), which showed up as scroll-time CPU.
   React.useEffect(() => {
     if (currentTooltip === null) return;

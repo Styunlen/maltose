@@ -3,6 +3,8 @@ import MainLayout from "@/layouts/MainLayout.astro";
 import { getTimelineStats } from "@/api/ssr";
 import { logger } from "@/lib/logger";
 import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";
+import { t } from "@/lib/i18n/browse";
+import { localizedHref } from "@/lib/i18n";
 
 export const prerender = false;
 
@@ -55,42 +57,42 @@ function pad(value: number): string {
 applyHtmlCacheHeaders(Astro, await getHtmlCachePolicy());
 ---
 
-<MainLayout title="文章" description="全部文章归档">
+<MainLayout title={t("browse.archive.title")} description={t("browse.archive.description")}>
   <div class="archive-page">
     <header class="archive-head">
       <div class="archive-kicker">Archive</div>
-      <h1 class="archive-title">文章归档</h1>
-      <p class="archive-sub">共 {posts.length} 篇 · 按年月浏览</p>
+      <h1 class="archive-title">{t("browse.archive.heading")}</h1>
+      <p class="archive-sub">{t(posts.length === 1 ? "browse.archive.summaryOne" : "browse.archive.summary", { count: posts.length })}</p>
     </header>
 
     {
       hasError ? (
-        <p class="archive-empty">加载失败，请稍后重试。</p>
+        <p class="archive-empty">{t("browse.archive.loadFailed")}</p>
       ) : years.length === 0 ? (
-        <p class="archive-empty">暂无文章。</p>
+        <p class="archive-empty">{t("browse.archive.empty")}</p>
       ) : (
         years.map((yearGroup) => (
           <section class="year-block">
             <div class="year-head">
               <span class="year-num">{yearGroup.year}</span>
-              <span class="year-count">{yearGroup.count} 篇</span>
+              <span class="year-count">{t(yearGroup.count === 1 ? "browse.archive.postOne" : "browse.archive.posts", { count: yearGroup.count })}</span>
             </div>
             {yearGroup.months.map((monthGroup) => (
               <div class="month-block">
-                <div class="month-label">{pad(monthGroup.month)} 月</div>
+                <div class="month-label">{t("browse.archive.month", { month: pad(monthGroup.month) })}</div>
                 <ul class="month-list">
                   {monthGroup.posts.map((post) => (
                     <li>
-                      <a href={post.uri} class="post-row">
+                      <a href={localizedHref(post.uri)} class="post-row">
                         <span class="row-day">
                           {pad(new Date(post.date).getDate())}
                         </span>
                         <span class="row-main">
                           <span class="row-title">{post.title}</span>
                           <span class="row-meta">
-                            <span>{post.commentCount ?? 0} 评论</span>
+                            <span>{t(post.commentCount === 1 ? "browse.archive.commentOne" : "browse.archive.comments", { count: post.commentCount ?? 0 })}</span>
                             <span>·</span>
-                            <span>{post.viewCount ?? 0} 浏览</span>
+                            <span>{t(post.viewCount === 1 ? "browse.archive.viewOne" : "browse.archive.views", { count: post.viewCount ?? 0 })}</span>
                           </span>
                         </span>
                       </a>

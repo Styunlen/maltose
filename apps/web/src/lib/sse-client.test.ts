@@ -116,4 +116,34 @@ describe("shared SSE client", () => {
     expect(FakeEventSource.instances).toHaveLength(3);
     off();
   });
+
+  it("closes while the page is hidden and reconnects automatically when visible", () => {
+    let visibility: DocumentVisibilityState = "visible";
+    const events: string[] = [];
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => visibility,
+    });
+    const off = subscribeSSE(["post:1469"], (name) => events.push(name));
+    const first = FakeEventSource.instances[0];
+    expect(FakeEventSource.instances).toHaveLength(1);
+
+    try {
+      visibility = "hidden";
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(first.closed).toBe(true);
+
+      visibility = "visible";
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(FakeEventSource.instances).toHaveLength(2);
+      const second = FakeEventSource.instances[1];
+      expect(second.url).toBe("/api/events/stream?channels=post%3A1469");
+      second.emit("open", null);
+      expect(events).toContain("open");
+    } finally {
+      off();
+      delete (document as unknown as { visibilityState?: DocumentVisibilityState })
+        .visibilityState;
+    }
+  });
 });

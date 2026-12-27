@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { t } from "@/lib/i18n/discussion";
+import { localizedDayLabel } from "@/lib/relative-time";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { MessageGroup } from "@/components/ui/message";
 import { ChatMessage } from "./ChatMessage";
@@ -77,7 +79,7 @@ function StatusLine({
           onClick={retry}
           className="rounded-full border border-border bg-background px-2.5 py-1 text-[0.7rem] font-bold text-primary transition-colors hover:bg-primary/10"
         >
-          重试
+          {t("retry")}
         </button>
       )}
     </div>
@@ -105,7 +107,7 @@ export const VirtualCommentList = React.forwardRef<
     onRetryNewer,
     justJoined = false,
     highlightedId = null,
-    label = "文章群聊",
+    label = t("groupChat"),
     focusRequest = null,
     latestToken = 0,
     onReturnVisibilityChange,
@@ -115,7 +117,7 @@ export const VirtualCommentList = React.forwardRef<
   const rows = React.useMemo<Row[]>(() => {
     const base = buildCommentChatRows(buildChatSections(comments));
     const join: CommentChatRow[] = justJoined
-      ? [{ kind: "system", key: "system-join", text: "你已加入群聊" }]
+      ? [{ kind: "system", key: "system-join", text: t("joinedGroup") }]
       : [];
     if (variant !== "main") return [...base, ...join];
     const top: StatusRow = {
@@ -390,17 +392,17 @@ export const VirtualCommentList = React.forwardRef<
     const error = top ? errorOlder : errorNewer;
     const more = top ? hasOlder : hasNewer;
     const retry = top ? onRetryOlder : onRetryNewer;
-    if (loading) return <StatusLine>{top ? "加载更早的消息…" : "加载更新的消息…"}</StatusLine>;
-    if (error) return <StatusLine retry={retry}>{top ? "更早的消息加载失败" : "更新的消息加载失败"}</StatusLine>;
+    if (loading) return <StatusLine>{top ? t("olderMessageLoad") : t("latestMessageLoad")}</StatusLine>;
+    if (error) return <StatusLine retry={retry}>{top ? t("olderMessageFailed") : t("latestMessageFailed")}</StatusLine>;
     if (!more)
       return (
         <StatusLine>
-          {top ? "— 已显示全部消息 —" : "— 已经是最新消息 —"}
+          {top ? t("allMessagesShown") : t("latestMessagesShown")}
         </StatusLine>
       );
     return (
       <StatusLine>
-        {top ? "继续向上滚动加载更早" : "继续向下滚动加载更新"}
+        {top ? t("scrollUpForOlder") : t("scrollDownForNewer")}
       </StatusLine>
     );
   };
@@ -428,7 +430,7 @@ export const VirtualCommentList = React.forwardRef<
               covered ? "opacity-0" : ""
             }`}
           >
-            {row.label}
+            {localizedDayLabel(row.label)}
           </span>
         </div>
       );
@@ -454,7 +456,7 @@ export const VirtualCommentList = React.forwardRef<
             ref={pillRef}
             className="rounded-full border border-border/60 bg-background/85 px-3 py-0.5 text-[0.68rem] font-semibold text-muted-foreground shadow-sm backdrop-blur will-change-transform"
           >
-            {activeDayLabel}
+            {localizedDayLabel(activeDayLabel)}
           </span>
         </div>
       )}

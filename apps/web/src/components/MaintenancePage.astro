@@ -2,6 +2,7 @@
 import "@/styles/tailwind.css";
 import "@/styles/global.scss";
 import { SITE_NAME } from "@/lib/site-meta";
+import { t } from "@/lib/i18n";
 
 interface Props {
   title?: string;
@@ -9,12 +10,12 @@ interface Props {
 }
 
 const {
-  title = "站点维护中",
-  message = "当前站点正在维护中，请稍后再来访问。",
+  title = t("maintenance.title"),
+  message = t("maintenance.message"),
 } = Astro.props;
 ---
 
-<html lang="zh-CN">
+<html lang={Astro.locals.lang === "en" ? "en" : "zh-CN"}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />

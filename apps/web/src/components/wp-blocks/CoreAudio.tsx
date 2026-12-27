@@ -1,6 +1,7 @@
 import type { BlockRendererProps } from "@lib/blocks/types";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { messages as content } from "@/lib/i18n/content";
 import { readAttr } from "./html-utils";
+import { markScriptsForRerun } from "@/lib/wp-html";
 
 function parseAudio(html: string): { src: string; caption: string } {
   const audio = /<audio\b([^>]*)>/i.exec(html);
@@ -33,12 +34,12 @@ export default function CoreAudio({ block, className }: BlockRendererProps) {
           />
         </div>
       ) : (
-        <p className="m-0 text-sm text-muted-foreground">音频地址缺失</p>
+        <p className="m-0 text-sm text-muted-foreground">{content.t("missingAudioUrl")}</p>
       )}
       {caption && (
         <figcaption
           className="mt-2 text-center text-sm text-muted-foreground"
-          dangerouslySetInnerHTML={{ __html: sanitizeHtml(caption) }}
+          dangerouslySetInnerHTML={{ __html: markScriptsForRerun(caption) }}
         />
       )}
     </figure>

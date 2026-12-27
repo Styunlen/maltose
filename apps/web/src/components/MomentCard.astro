@@ -1,0 +1,195 @@
+---
+import ReactionBar from "@/components/ReactionBar";
+import {
+  linkMomentHashtags,
+  momentTagsNotInContent,
+  momentTagHref,
+} from "@/lib/moment-tags";
+import { momentDisplayTitle, type MomentListItem } from "@/lib/moments";
+import { formatPostDate } from "@maltose/core/time";
+import { messages as content } from "@/lib/i18n/content";
+import { localizedHref } from "@/lib/i18n";
+import { markScriptsForRerun } from "@/lib/wp-html";
+
+interface Props {
+  item: MomentListItem;
+  initialSummary?: any;
+  loggedIn?: boolean;
+}
+
+const { item, initialSummary = null, loggedIn = false } = Astro.props;
+const displayTitle = momentDisplayTitle(item.title);
+const dateLabel = formatPostDate(item.date, true);
+const rawHtml = item.content ? markScriptsForRerun(item.content) : "";
+const tags = item.tags ?? [];
+const contentHtml = linkMomentHashtags(rawHtml, tags);
+const extraTags = momentTagsNotInContent(rawHtml, tags);
+---
+
+<article class="moment-card" data-moment-id={item.databaseId}>
+  <header class="moment-card__head">
+    <a class="moment-card__date" href={localizedHref(item.uri)}>
+      <time datetime={item.date}>{dateLabel}</time>
+    </a>
+  </header>
+  {displayTitle && (
+    <h2 class="moment-card__title font-display">
+      <a href={localizedHref(item.uri)}>{displayTitle}</a>
+    </h2>
+  )}
+  {contentHtml && (
+    <div class="moment-card__content" set:html={contentHtml} />
+  )}
+  {extraTags.length > 0 && (
+    <div class="moment-card__tags" aria-label={content.t("momentTagLabel")}>
+      {extraTags.map((tag) => (
+        <a class="moment-tag-link" href={momentTagHref(tag.slug)}>#{tag.name}</a>
+      ))}
+    </div>
+  )}
+  <footer class="moment-card__foot">
+    <div class="moment-card__reactions">
+      <ReactionBar
+        client:load
+        objectType="moment"
+        objectId={item.databaseId}
+        loggedIn={loggedIn}
+        size="sm"
+        initialSummary={initialSummary}
+      />
+    </div>
+    <div class="moment-card__links">
+      <a
+        class="moment-card__comments"
+        href={localizedHref(`${item.uri}#comments-section`)}
+      >
+        {content.t((item.commentCount ?? 0) === 1 ? "commentCountOne" : "commentCount", { count: item.commentCount ?? 0 })}
+      </a>
+      <a class="moment-card__detail" href={localizedHref(item.uri)}>
+        {content.t("viewDetails")}
+      </a>
+    </div>
+  </footer>
+</article>
+
+<style>
+  .moment-card {
+    padding: 1.1rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+  .moment-card__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+  }
+  .moment-card__date {
+    color: var(--muted-foreground);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .moment-card__date:hover {
+    color: var(--primary);
+  }
+  .moment-card__title {
+    margin: 0 0 0.65rem;
+    font-size: 1.15rem;
+    line-height: 1.4;
+  }
+  .moment-card__title a {
+    color: var(--foreground);
+    text-decoration: none;
+  }
+  .moment-card__title a:hover {
+    color: var(--primary);
+  }
+  .moment-card__content {
+    font-size: 0.95rem;
+    line-height: 1.75;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+  }
+  .moment-card__content :global(p) {
+    margin: 0.4rem 0;
+  }
+  .moment-card__content :global(p:first-child) {
+    margin-top: 0;
+  }
+  .moment-card__content :global(p:last-child) {
+    margin-bottom: 0;
+  }
+  .moment-card__content :global(img) {
+    max-width: 100%;
+    height: auto;
+    border-radius: calc(var(--radius) - 4px);
+  }
+  .moment-card__content :global(a) {
+    color: var(--primary);
+  }
+  .moment-card__content :global(.moment-tag-link) {
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .moment-card__content :global(.moment-tag-link:hover) {
+    text-decoration: underline;
+  }
+  .moment-card__content :global(blockquote) {
+    margin: 0.6rem 0;
+    padding-left: 0.85rem;
+    border-left: 3px solid var(--border);
+    color: var(--muted-foreground);
+  }
+  .moment-card__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.6rem;
+    margin-top: 0.65rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .moment-tag-link {
+    color: var(--primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .moment-tag-link:hover {
+    text-decoration: underline;
+  }
+  .moment-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+  }
+  .moment-card__reactions {
+    min-width: 0;
+  }
+  .moment-card__links {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .moment-card__comments {
+    color: var(--muted-foreground);
+    text-decoration: none;
+  }
+  .moment-card__comments:hover,
+  .moment-card__detail:hover {
+    color: var(--primary);
+  }
+  .moment-card__detail {
+    color: var(--primary);
+    text-decoration: none;
+  }
+</style>

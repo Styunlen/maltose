@@ -1,6 +1,7 @@
 import React from "react";
 import type { EmbedBlock, BlockRendererProps } from "@lib/blocks/types";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { markScriptsForRerun } from "@/lib/wp-html";
+import { messages as content } from "@/lib/i18n/content";
 
 export default function CoreEmbed({ block, className }: BlockRendererProps) {
   const embedBlock = block as EmbedBlock;
@@ -21,12 +22,12 @@ export default function CoreEmbed({ block, className }: BlockRendererProps) {
   return (
     <figure className={embedClass}>
       <div className="wp-block-embed__wrapper">
-        <iframe src={url} allowFullScreen title="Embedded content" />
+        <iframe src={url} allowFullScreen title={content.t("embeddedContent")} />
       </div>
       {caption && (
         <figcaption
           className="wp-element-caption"
-          dangerouslySetInnerHTML={{ __html: sanitizeHtml(caption) }}
+          dangerouslySetInnerHTML={{ __html: markScriptsForRerun(caption) }}
         />
       )}
     </figure>

@@ -8,6 +8,8 @@ import {
   sendEmailOtp,
   verifyEmailOtp,
 } from "@/api/web/auth";
+import { messages as t } from "@/lib/i18n/account";
+import { localizedHref } from "@/lib/i18n";
 
 type LoginMode = "otp" | "password";
 
@@ -68,14 +70,14 @@ export default function LoginForm({
   }, []);
 
   const finish = (path: string) => {
-    window.location.href = path;
+    window.location.href = localizedHref(path);
   };
 
   const sendCode = async () => {
     setError("");
     setInfo("");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("请输入正确的邮箱地址");
+      setError(t("account.invalidEmail"));
       return;
     }
     setSending(true);
@@ -84,7 +86,7 @@ export default function LoginForm({
       setStep("code");
       // 倒计时 = 重发冷却（后端 RESEND_MIN_INTERVAL=60s），而非验证码有效期。
       setInfo(
-        `验证码已发送，请查收邮件（${Math.round((data.expiresIn || 600) / 60)} 分钟内有效）`,
+        t("account.codeSent", { minutes: Math.round((data.expiresIn || 600) / 60) }),
       );
       setCountdown(60);
       const timer = setInterval(() => {
@@ -98,7 +100,7 @@ export default function LoginForm({
       }, 1000);
     } catch (err) {
       setError(
-        err instanceof Error && err.message ? err.message : "验证码发送失败",
+        err instanceof Error && err.message ? err.message : t("account.sendCodeFailed"),
       );
     } finally {
       setSending(false);
@@ -120,11 +122,11 @@ export default function LoginForm({
       // profile page can send the user back (no longer dropped to "/").
       finish(
         data.needsProfile
-          ? `/user/profile?redirect=${encodeURIComponent(redirect)}`
+          ? localizedHref(`/user/profile?redirect=${encodeURIComponent(redirect)}`)
           : redirect,
       );
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "验证失败");
+      setError(err instanceof Error && err.message ? err.message : t("account.verifyFailed"));
     } finally {
       setVerifying(false);
     }
@@ -134,7 +136,7 @@ export default function LoginForm({
     setError("");
     setInfo("");
     if (!username || !password) {
-      setError("请输入用户名和密码");
+      setError(t("account.enterCredentials"));
       return;
     }
     setLoggingIn(true);
@@ -142,7 +144,7 @@ export default function LoginForm({
       await loginWithPassword(username, password);
       finish(redirect);
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "登录失败");
+      setError(err instanceof Error && err.message ? err.message : t("account.loginFailed"));
     } finally {
       setLoggingIn(false);
     }
@@ -170,7 +172,7 @@ export default function LoginForm({
             color: "var(--foreground)",
           }}
         >
-          登录
+          {t("account.login")}
         </h2>
       )}
 
@@ -203,7 +205,7 @@ export default function LoginForm({
                 mode === "otp" ? "var(--primary)" : "var(--muted-foreground)",
             }}
           >
-            邮箱登录
+            {t("account.loginEmail")}
           </button>
           <button
             type="button"
@@ -233,7 +235,7 @@ export default function LoginForm({
                   : "var(--muted-foreground)",
             }}
           >
-            账号密码
+            {t("account.loginPassword")}
           </button>
         </div>
       )}
@@ -272,7 +274,7 @@ export default function LoginForm({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="邮箱地址"
+              placeholder={t("account.email")}
               style={{
                 padding: "0.55rem 0.8rem",
                 fontSize: "0.9rem",
@@ -298,7 +300,7 @@ export default function LoginForm({
                 opacity: sending ? 0.6 : 1,
               }}
             >
-              {sending ? "发送中…" : "发送验证码"}
+              {sending ? t("account.sending") : t("account.sendCode")}
             </button>
           </div>
         ) : (
@@ -311,7 +313,7 @@ export default function LoginForm({
               onChange={(e) =>
                 setCode(e.target.value.replace(/\D/g, "").slice(0, 6))
               }
-              placeholder="6 位验证码"
+              placeholder={t("account.code")}
               inputMode="numeric"
               maxLength={6}
               style={{
@@ -342,7 +344,7 @@ export default function LoginForm({
                 opacity: verifying || code.length !== 6 ? 0.6 : 1,
               }}
             >
-              {verifying ? "验证中…" : "验证并登录"}
+              {verifying ? t("account.verifying") : t("account.verifyLogin")}
             </button>
             <div
               style={{
@@ -366,11 +368,11 @@ export default function LoginForm({
                   textDecoration: "underline",
                 }}
               >
-                更换邮箱
+                {t("account.changeEmail")}
               </button>
               {countdown > 0 ? (
                 <span style={{ color: "var(--muted-foreground)" }}>
-                  {countdown}s 后重新发送
+                  {t("account.resendAfter", { seconds: countdown })}
                 </span>
               ) : (
                 <button
@@ -384,7 +386,7 @@ export default function LoginForm({
                     textDecoration: "underline",
                   }}
                 >
-                  重新发送
+                  {t("account.resend")}
                 </button>
               )}
             </div>
@@ -398,7 +400,7 @@ export default function LoginForm({
             type="text"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="用户名"
+            placeholder={t("account.username")}
             autoComplete="username"
             style={{
               padding: "0.55rem 0.8rem",
@@ -413,7 +415,7 @@ export default function LoginForm({
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="密码"
+            placeholder={t("account.password")}
             autoComplete="current-password"
             onKeyDown={(e) => {
               if (e.key === "Enter") passwordLogin();
@@ -443,7 +445,7 @@ export default function LoginForm({
               opacity: loggingIn ? 0.6 : 1,
             }}
           >
-            {loggingIn ? "登录中…" : "登录"}
+            {loggingIn ? t("account.loggingIn") : t("account.login")}
           </button>
         </div>
       )}
@@ -461,7 +463,7 @@ export default function LoginForm({
           }}
         >
           <span style={{ flex: 1, height: "1px", background: "var(--border)" }} />
-          或
+          {t("account.or")}
           <span style={{ flex: 1, height: "1px", background: "var(--border)" }} />
         </div>
       )}
@@ -484,7 +486,7 @@ export default function LoginForm({
             color: "var(--foreground)",
           }}
         >
-          使用 Authentik 登录
+          {t("account.authentik")}
         </button>
       ) : (
         /* inline：保留一行小字次入口，指向完整登录页 */
@@ -496,12 +498,12 @@ export default function LoginForm({
             color: "var(--muted-foreground)",
           }}
         >
-          已有账号？{" "}
+          {t("account.existingAccount")}{" "}
           <a
-            href={`/login?redirect=${encodeURIComponent(redirect)}`}
+            href={localizedHref(`/login?redirect=${encodeURIComponent(redirect)}`)}
             style={{ color: "var(--primary)", fontWeight: 600 }}
           >
-            账号密码 / Authentik 登录
+            {t("account.passwordOrAuthentik")}
           </a>
         </p>
       )}

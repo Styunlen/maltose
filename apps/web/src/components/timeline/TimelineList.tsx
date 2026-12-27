@@ -1,5 +1,6 @@
 import { motion, useInView } from "motion/react";
 import { useRef, useState } from "react";
+import { t } from "@/lib/i18n/browse";
 
 interface TimelinePost {
   databaseId: number;
@@ -48,7 +49,7 @@ export default function TimelineList({ posts }: TimelineListProps) {
           marginBottom: "1.25rem",
         }}
       >
-        时间轴
+        {t("browse.timeline.title")}
       </h2>
       <div style={{ position: "relative" }}>
         {/* Track line */}
@@ -127,7 +128,7 @@ export default function TimelineList({ posts }: TimelineListProps) {
                         fontWeight: 500,
                       }}
                     >
-                      {g.posts.length} 篇
+                      {t(g.posts.length === 1 ? "browse.timeline.postOne" : "browse.timeline.posts", { count: g.posts.length })}
                       <span style={{ marginLeft: "0.4rem" }}>{isOpen ? "▾" : "▸"}</span>
                     </span>
                   </button>
@@ -200,7 +201,7 @@ export default function TimelineList({ posts }: TimelineListProps) {
                               marginTop: "0.1rem",
                             }}
                           >
-                            {p.viewCount || 0} 浏览 · {p.commentCount || 0} 评论
+                            {t("browse.timeline.viewsComments", { views: p.viewCount || 0, comments: p.commentCount || 0 })}
                           </div>
                         </div>
                         </motion.div>

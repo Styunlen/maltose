@@ -1,6 +1,7 @@
 ---
 import HeroAceternityEffects from "./HeroAceternityEffects";
 import { getBannerUrls } from "../lib/banner-urls";
+import { t } from "@/lib/i18n/browse";
 
 const {
   title = "九仞之行",
@@ -29,8 +30,9 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
   into the content shell: progress = scrollY / innerHeight drives
   opacity: 1 - progress and blur: 20px * progress (reference mechanics).
   Background slides come from the runtime banner-urls JSON (remote URLs) or
-  fall back to the bundled placeholders. Fast wheel gestures switch whole
-  pages via the speed threshold (ADR-0041); slow ones scroll freely.
+  fall back to the bundled placeholders. On desktop homepage page 1, native
+  CSS Scroll Snap handles the two-rest-page switch with no JS guard
+  (ADR-0041 update); mobile keeps the native scrolling layout.
 -->
 <div class="brand-banner-backdrop" data-brand-backdrop aria-hidden="true">
   {
@@ -94,11 +96,11 @@ for (let i = bannerImages.length - 1; i > 0; i -= 1) {
       </p>
     </div>
 
-    <div class="brand-visual" aria-label="九仞之行插画">
+    <div class="brand-visual" aria-label={t("browse.hero.illustrationLabel")}>
       <div class="visual-shell">
         <img
           src="https://styunlen.cn/hello.png"
-          alt="九仞之行品牌插画"
+          alt={t("browse.hero.illustrationAlt")}
           width="640"
           height="640"
           loading="eager"

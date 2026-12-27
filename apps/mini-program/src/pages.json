@@ -13,6 +13,12 @@
       "style": {
         "navigationBarTitleText": "\u6587\u7ae0"
       }
+    },
+    {
+      "path": "pages/about/about",
+      "style": {
+        "navigationBarTitleText": "\u5173\u4e8e"
+      }
     }
   ],
   "globalStyle": {

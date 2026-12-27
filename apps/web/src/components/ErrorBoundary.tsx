@@ -1,4 +1,5 @@
 import React from "react";
+import { t as c } from "@/lib/i18n/chrome";
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -32,7 +33,7 @@ export default class ErrorBoundary extends React.Component<ErrorBoundaryProps, E
       return (
         this.props.fallback ?? (
           <div className="error-boundary-fallback">
-            评论区加载出错了，刷新页面重试
+            {c("chrome.commentError")}
           </div>
         )
       );

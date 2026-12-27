@@ -1,5 +1,5 @@
 import type { TableBlock, BlockRendererProps } from "@lib/blocks/types";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { markScriptsForRerun } from "@/lib/wp-html";
 import {
   Table,
   TableBody,
@@ -36,7 +36,7 @@ export default function CoreTable({ block, className }: BlockRendererProps) {
                   key={cellIndex}
                   className={cell.align ? `has-text-align-${cell.align}` : ""}
                   dangerouslySetInnerHTML={{
-                    __html: sanitizeHtml(cell.content),
+                    __html: markScriptsForRerun(cell.content),
                   }}
                 />
               ))}
@@ -53,7 +53,7 @@ export default function CoreTable({ block, className }: BlockRendererProps) {
                   key={cellIndex}
                   className={cell.align ? `has-text-align-${cell.align}` : ""}
                   dangerouslySetInnerHTML={{
-                    __html: sanitizeHtml(cell.content),
+                    __html: markScriptsForRerun(cell.content),
                   }}
                 />
               ))}
@@ -69,7 +69,7 @@ export default function CoreTable({ block, className }: BlockRendererProps) {
                 <TableCell
                   key={cellIndex}
                   className={cell.align ? `has-text-align-${cell.align}` : ""}
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(cell.content) }}
+                  dangerouslySetInnerHTML={{ __html: markScriptsForRerun(cell.content) }}
                 />
               ))}
             </TableRow>

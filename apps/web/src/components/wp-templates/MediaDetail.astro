@@ -1,11 +1,12 @@
 ---
 import { formatPostDate } from "@maltose/core/time";
+import { messages as content } from "@/lib/i18n/content";
 
 const { node } = Astro.props;
 
 const sourceUrl = typeof node.sourceUrl === "string" ? node.sourceUrl : "";
 const mimeType = typeof node.mimeType === "string" ? node.mimeType : "";
-const title = node.title || "媒体文件";
+const title = node.title || content.t("mediaFile");
 const altText = node.altText || title;
 const width = Number(node.mediaDetails?.width) || undefined;
 const height = Number(node.mediaDetails?.height) || undefined;
@@ -26,12 +27,12 @@ const mediaKind = mimeType.startsWith("image/")
 
 const kindLabel =
   mediaKind === "image"
-    ? "图片"
+    ? content.t("mediaImage")
     : mediaKind === "video"
-      ? "视频"
+      ? content.t("mediaVideo")
       : mediaKind === "audio"
-        ? "音频"
-        : "文件";
+        ? content.t("mediaAudio")
+        : content.t("mediaGeneric");
 ---
 
 <article class="media-detail">
@@ -42,7 +43,7 @@ const kindLabel =
       {mimeType && <span>{mimeType}</span>}
       {width && height && <span>{width} × {height}</span>}
       {fileName && <span class="media-filename">{fileName}</span>}
-      {modifiedLabel && <span>更新于 {modifiedLabel}</span>}
+      {modifiedLabel && <span>{content.t("updatedAt", { date: modifiedLabel })}</span>}
     </div>
   </header>
 
@@ -82,7 +83,7 @@ const kindLabel =
         {mediaKind === "file" && (
           <div class="media-file-card">
             <a href={sourceUrl} download={fileName || undefined} rel="noopener">
-              下载 / 查看原文件
+              {content.t("downloadOrViewFile")}
             </a>
           </div>
         )}
@@ -100,7 +101,7 @@ const kindLabel =
     sourceUrl && (
       <p class="media-original">
         <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
-          打开原文件 ↗
+          {content.t("openOriginalFile")}
         </a>
       </p>
     )

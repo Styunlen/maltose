@@ -9,6 +9,7 @@ import { logger } from "@/lib/logger";
 import { getDocumentSlots } from "@/lib/document-slots";
 import { applyHtmlCacheHeaders, getHtmlCachePolicy } from "@/lib/html-cache";
 import { catchAllKindFor, isCatchAllSingular } from "@/lib/catch-all-route";
+import { messages as content } from "@/lib/i18n/content";
 
 const rawUri = `/${Astro.params.uri}`;
 // 路径式分页：/archives/xxx/page/2 → uri=/archives/xxx, page=2
@@ -107,28 +108,28 @@ if (!isTestPage && node && Template) {
 
 {
   fetchError ? (
-    <MainLayout title="服务异常">
+    <MainLayout title={content.t("momentServiceErrorTitle")}>
       <div style="max-width: 600px; margin: 3rem auto; text-align: center; padding: 2rem;">
-        <h1 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.75rem;">⚠️ 服务暂时不可用</h1>
+        <h1 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.75rem;">{content.t("serviceTemporarilyUnavailable")}</h1>
         <p style="font-size: 0.9rem; color: var(--muted-foreground); margin-bottom: 1.5rem; line-height: 1.6;">
-          数据获取失败，请稍后重试。如问题持续，请联系管理员。
+          {content.t("retryOrContactAdmin")}
         </p>
         {fetchErrorMessage && (
           <details style="text-align: left; font-size: 0.78rem; color: var(--muted-foreground); background: var(--muted); padding: 0.75rem 1rem; border-radius: var(--radius); max-height: 200px; overflow-y: auto;">
-            <summary style="cursor: pointer; font-weight: 600; margin-bottom: 0.3rem;">查看详细错误</summary>
+            <summary style="cursor: pointer; font-weight: 600; margin-bottom: 0.3rem;">{content.t("showDetailedError")}</summary>
             <pre style="white-space: pre-wrap; word-break: break-word; margin: 0; background: transparent; padding: 0;">{fetchErrorMessage}</pre>
           </details>
         )}
       </div>
     </MainLayout>
   ) : !node || !Template ? (
-    <MainLayout title="not found">
-      <h1>404 - not found</h1>
-      <p>the requested content could not be found.</p>
+    <MainLayout title={content.t("notFoundTitle")}>
+      <h1>{content.t("notFoundHeading")}</h1>
+      <p>{content.t("notFoundMessage")}</p>
     </MainLayout>
   ) : (
     <MainLayout
-      title={node.title || node.name || "未命名"}
+      title={node.title || node.name || content.t("untitled")}
       description={node.excerpt}
       robots={isTestPage ? "noindex, nofollow" : undefined}
       documentSlots={documentSlots}

@@ -8,6 +8,9 @@ import MobileSplash from "../components/MobileSplash.astro";
 import LayoutShell from "./LayoutShell";
 import { getLayoutData } from "@/api/ssr";
 import { getCustomizationPreview } from "@/lib/customization";
+import { getChangelog } from "@/lib/changelog";
+import { markInlineScriptsForRerun, markScriptsForRerun } from "@/lib/wp-html";
+import { isDevSite as detectDevSite } from "@/lib/site-env";
 import { getDecorationEnvironment } from "@/lib/decorations-env";
 import decorationBoot from "@/lib/decoration-boot.js?raw";
 import { getDecorationPreviewSnapshot } from "@/lib/decorations-server";
@@ -66,10 +69,16 @@ if (previewToken) {
       footerHtml: draft.footerHtml,
       leftSidebarModules: draft.leftSidebarModules,
     };
+    if (Object.prototype.hasOwnProperty.call(draft, "navMenu")) {
+      primaryMenu = draft.navMenu ?? null;
+    }
   }
   Astro.response.headers.set("Cache-Control", "private, no-store");
   Astro.response.headers.set("X-Robots-Tag", "noindex");
 }
+
+const changelog = getChangelog();
+const devSite = detectDevSite(Astro.url.hostname);
 
 // Admin seasonal-decoration preview: private env-scoped draft rendered through
 // a signed token. Never cached; expired tokens show an explicit notice rather
@@ -122,12 +131,20 @@ const headPolicy: HeadPolicy = documentSlots?.headPolicy ?? {
   overrides: { "meta:robots": "astro" },
 };
 const wpHeadTags = documentSlots?.document.head ?? [];
-const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
-  .map((tag) => tag.html)
-  .join("\n");
+const injectedHead = markInlineScriptsForRerun(
+  injectableHeadTags(wpHeadTags, headPolicy)
+    .map((tag) => tag.html)
+    .join("\n"),
+);
+const footerHtml = documentSlots?.document.footerHtml
+  ? markScriptsForRerun(documentSlots.document.footerHtml)
+  : "";
+const bodyOpenHtml = documentSlots?.document.bodyOpenHtml
+  ? markScriptsForRerun(documentSlots.document.bodyOpenHtml)
+  : "";
 ---
 
-<html lang="en" data-decoration-hint={decorationPreview ? undefined : `maltose:palette-v1:${decorationEnv}`}>
+<html lang={Astro.locals.lang === "en" ? "en" : "zh-CN"} data-decoration-hint={decorationPreview ? undefined : `maltose:palette-v1:${decorationEnv}`} data-home-snap={sidebarStartsAfterIntro ? "true" : undefined}>
   <head>
     <meta charset="utf-8" />
     {!decorationPreview && <script is:inline set:html={decorationBoot} />}
@@ -298,9 +315,7 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
     {customHeadHtml && <Fragment set:html={customHeadHtml} />}
   </head>
   <body class={bodyClass || undefined}>
-    {documentSlots?.document.bodyOpenHtml && (
-      <Fragment set:html={documentSlots.document.bodyOpenHtml} />
-    )}
+    {bodyOpenHtml && <Fragment set:html={bodyOpenHtml} />}
     {/* Launch Splash (ADR-0045): plain SSR element, mobile-only, removed after
         the first ClientRouter swap — never replayed on in-app navigation. */}
     <MobileSplash siteName={generalSettings.title} />
@@ -320,6 +335,9 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
       sidebarStartsAfterIntro={sidebarStartsAfterIntro}
       initialUser={Astro.locals.user ?? null}
       pathname={Astro.url.pathname}
+      isDevSite={devSite}
+      latestChangelog={changelog.latest}
+      inProgressHtml={changelog.inProgressHtml}
       decorationPreview={decorationPreview}
       client:load
     >
@@ -329,9 +347,7 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
         customHtml={siteConfig?.footerHtml}
       />
     </LayoutShell>
-    {documentSlots?.document.footerHtml && (
-      <Fragment set:html={documentSlots.document.footerHtml} />
-    )}
+    {footerHtml && <Fragment set:html={footerHtml} />}
   </body>
 </html>
 
@@ -361,8 +377,6 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
   // router animates the scroll-to-top, then drop the class after the page
   // settles so ordinary programmatic scrolls stay instant.
   document.addEventListener("astro:before-preparation", () => {
-    // Native smooth scrolling would fight the site-wide Lenis (ADR-0041).
-    if (window.__lenis) return;
     document.documentElement.classList.add("smooth-scroll");
   });
   document.addEventListener("astro:page-load", () => {
@@ -440,12 +454,6 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
   document.addEventListener("astro:page-load", applyTheme);
 </script>
 
-<script>
-  import { initSmoothScroll } from "../scripts/smooth-scroll";
-
-  initSmoothScroll();
-</script>
-
 <style>
   html,
   body {
@@ -463,6 +471,16 @@ const injectedHead = injectableHeadTags(wpHeadTags, headPolicy)
   .homepage-intro {
     position: relative;
     width: 100%;
+  }
+  @media (min-width: 768px) {
+    :global(html[data-home-snap]) {
+      scroll-snap-type: y mandatory;
+    }
+    :global(html[data-home-snap] .homepage-intro),
+    :global(html[data-home-snap] [data-slot="sidebar-wrapper"]) {
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
   }
   /* Mobile WebApp: the full-viewport banner is desktop-only. */
   @media (max-width: 767px) {

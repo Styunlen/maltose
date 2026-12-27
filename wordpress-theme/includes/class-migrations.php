@@ -78,6 +78,18 @@ class MaltoseMigrations {
             'description' => '为 maltose_reaction_packs 表新增可空的 picker_size_px 列（16–200 px 固定表情显示大小），幂等，不改动既有数据。',
             'callback'    => static fn() => MaltoseReactionPacks::install(),
         ]);
+
+        // 1.6.0 consolidates the development-only migrations since the
+        // previous v1.5.0 release into one idempotent upgrade.
+        self::register([
+            'id'          => 'release-1-6',
+            'version'     => 1,
+            'label'       => __('1.6.0 数据升级', 'maltose'),
+            'description' => __('合并 1.6.0 开发期迁移为一次幂等升级：扫描现有说说正文底部话题标签并写入 moment_tag 词条与同步快照，不改写正文、不调用全局缓存 flush。', 'maltose'),
+            'callback'    => static fn() => [
+                'moment_tags' => MaltoseMomentTags::migrateExisting(),
+            ],
+        ]);
     }
 
     public static function register(array $def): void {

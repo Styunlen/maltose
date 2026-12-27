@@ -1,6 +1,7 @@
 ---
 import PostCard from "../PostCard.astro";
 import Pagination from "../Pagination.astro";
+import { messages as content } from "@/lib/i18n/content";
 
 interface Props {
   node: any;
@@ -30,7 +31,7 @@ const posts = allPosts.slice(startIdx, startIdx + perPage);
       ))}
     </div>
   ) : (
-    <p class="archive-empty">这个目录下还没有文章</p>
+    <p class="archive-empty">{content.t("archiveEmpty")}</p>
   )}
 </div>
 

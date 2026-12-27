@@ -10,6 +10,7 @@ export interface CustomEmojiMeta {
   key: string;
   name: string;
   url: string;
+  originalUrl?: string;
   enabled?: boolean;
 }
 
@@ -36,6 +37,7 @@ export interface ReactionPackEmoji {
   name: string;
   keywords: string;
   url: string;
+  originalUrl?: string;
   enabled: boolean;
   sortOrder: number;
 }
@@ -46,6 +48,7 @@ export interface ReactionEmojiPack {
   enabled?: boolean;
   sortOrder: number;
   pickerScale?: number;
+  pickerSizePx?: number | null;
   emojis: ReactionPackEmoji[];
 }
 

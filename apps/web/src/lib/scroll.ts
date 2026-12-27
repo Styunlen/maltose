@@ -1,32 +1,7 @@
-import type Lenis from "lenis";
-
 /**
- * Shared programmatic-scroll helpers (ADR-0041). They prefer the site-wide
- * Lenis instance so programmatic jumps match the smoothed scroll feel, and
- * fall back to native scrolling when Lenis is absent (reduced motion).
+ * Shared programmatic-scroll helpers. All scrolling is native browser
+ * scrolling; reduced-motion users jump instantly.
  */
-
-/**
- * The smooth-scroll controller runs Lenis with `autoRaf: false` and only
- * animates while its own loop is awake, so programmatic scrolls must wake it
- * first. The controller registers its kicker at init; the `null` default keeps
- * this module free of a runtime import from `src/scripts/smooth-scroll.ts`.
- */
-let kicker: (() => void) | null = null;
-
-/** @internal Called by `src/scripts/smooth-scroll.ts` when the instance changes. */
-export function registerLenisKicker(kick: (() => void) | null): void {
-  kicker = kick;
-}
-
-/** Wake the on-demand Lenis frame loop, if a Lenis instance is alive. */
-export function kickLenisRaf(): void {
-  kicker?.();
-}
-
-function getLenis(): Lenis | null {
-  return window.__lenis ?? null;
-}
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -37,20 +12,9 @@ export function scrollToY(
   top: number,
   options: {
     immediate?: boolean;
-    duration?: number;
     onComplete?: () => void;
   } = {},
 ): void {
-  const lenis = getLenis();
-  if (lenis) {
-    kickLenisRaf();
-    lenis.scrollTo(top, {
-      immediate: options.immediate === true,
-      duration: options.duration,
-      onComplete: options.onComplete,
-    });
-    return;
-  }
   window.scrollTo({
     top,
     behavior: options.immediate || prefersReducedMotion() ? "auto" : "smooth",

@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
+import { t } from "@/lib/i18n/discussion";
 import {
   commentDateTime,
   formatCommentClock,
   formatCommentEdited,
-  formatCommentTime,
 } from "@maltose/core/time";
+import { formatCommentTime } from "@/lib/relative-time";
 import IconChrome from "virtual:icons/tabler/brand-chrome";
 import IconFirefox from "virtual:icons/tabler/brand-firefox";
 import IconSafari from "virtual:icons/tabler/brand-safari";
@@ -178,22 +179,22 @@ export function ChatBubble({
           <DropdownMenuItem
             onClick={() => onJumpToComment?.(jumpTargetId)}
           >
-            跳到这条
+            {t("jumpToComment")}
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={!hasParent}
             onClick={() => onOpenParent?.(comment.databaseId)}
           >
-            打开父评论
+            {t("openParentComment")}
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={!hasParent}
             onClick={() => onOpenRoot?.(comment.databaseId)}
           >
-            打开根讨论
+            {t("openRootDiscussion")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleReply}>回复</DropdownMenuItem>
+          <DropdownMenuItem onClick={handleReply}>{t("replies")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -255,10 +256,10 @@ export function ChatBubble({
           {isOwner && (
             <span className="chat-badge chat-badge--owner">
               <Crown className="chat-badge-icon" />
-              博主
+              {t("authorBlogOwner")}
             </span>
           )}
-          {isOwn && <span className="chat-badge chat-badge--self">我</span>}
+          {isOwn && <span className="chat-badge chat-badge--self">{t("me")}</span>}
           {(comment.ua || comment.commentGeo) && (
             <span
               className={`chat-meta-line inline-flex items-center gap-1 opacity-60${
@@ -307,14 +308,14 @@ export function ChatBubble({
 
         {isOrphan && !editing && (
           <div className="chat-orphan-bar">
-            <span>原段落已删除</span>
+            <span>{t("deletedParagraph")}</span>
             {onRebind && (canRebind || currentUserIsOwner) && (
               <button
                 type="button"
                 className="chat-orphan-rebind"
                 onClick={() => onRebind(comment)}
               >
-                重新绑定段落
+                {t("rebindParagraph")}
               </button>
             )}
           </div>
@@ -352,7 +353,7 @@ export function ChatBubble({
               className="chat-block-ref__tag shrink-0 self-center rounded-md border border-border px-1 py-px text-[0.62rem] font-semibold leading-none text-muted-foreground"
               aria-hidden="true"
             >
-              旁注
+              {t("aside")}
             </span>
             <svg
               className="chat-block-ref__icon"
@@ -470,7 +471,7 @@ export function ChatBubble({
                   <button
                     type="button"
                     className="chat-action-btn chat-reply-btn"
-                    title="回复"
+                    title={t("replies")}
                     onClick={() =>
                       onReply
                         ? onReply(
@@ -485,32 +486,32 @@ export function ChatBubble({
                             ),
                           )
                     }
-                    aria-label="回复"
+                    aria-label={t("replies")}
                   >
                     <MessageSquare className="size-3.5" />
-                    <span>回复</span>
+                    <span>{t("replies")}</span>
                   </button>
                   {isOwn && (
                     <>
                       <button
                         type="button"
                         className="chat-action-btn chat-edit-btn"
-                        title="编辑"
+                        title={t("edit")}
                         onClick={() => onEdit?.(comment.id)}
-                        aria-label="编辑"
+                        aria-label={t("edit")}
                       >
                         <Edit2 className="size-3.5" />
-                        <span>编辑</span>
+                        <span>{t("edit")}</span>
                       </button>
                       <button
                         type="button"
                         className="chat-action-btn chat-delete-btn"
-                        title="删除"
+                        title={t("delete")}
                         onClick={() => onDelete?.(comment.id)}
-                        aria-label="删除"
+                        aria-label={t("delete")}
                       >
                         <Trash2 className="size-3.5" />
-                        <span>删除</span>
+                        <span>{t("delete")}</span>
                       </button>
                     </>
                   )}
@@ -518,8 +519,8 @@ export function ChatBubble({
                     <button
                       type="button"
                       className="chat-action-btn chat-menu-btn"
-                      title="更多操作"
-                      aria-label="更多操作"
+                      title={t("moreActions")}
+                      aria-label={t("moreActions")}
                     >
                       <MoreHorizontal className="size-3.5" />
                     </button>,
@@ -550,7 +551,7 @@ export function ChatBubble({
                         <button
                           type="button"
                           className="chat-edited-link"
-                          title="查看编辑记录"
+                          title={t("editHistoryView")}
                           onClick={() => setHistoryOpen(true)}
                         >
                           {editedLabel}
@@ -575,7 +576,7 @@ export function ChatBubble({
                 data-children={comment.children
                   .map((c) => c.databaseId)
                   .join(",")}
-                aria-label={`${replyCount} 条回复`}
+                aria-label={t(replyCount === 1 ? "singularReplyCount" : "pluralReplyCount", { count: replyCount })}
                 onClick={() =>
                   onOpenReplies(
                     comment.databaseId,

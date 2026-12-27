@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
 import type { BlockRendererProps } from "@lib/blocks/types";
 import { resolveCodeLanguage } from "@/lib/code-lang";
+import { messages as content } from "@/lib/i18n/content";
 import lodash from "lodash-es";
 
 // Singleton highlighter instance to avoid recreating it
@@ -40,7 +41,7 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
   const [isLoading, setIsLoading] = useState(true);
 
   const attributes = block.attributes;
-  const content = useMemo(
+  const sourceCode = useMemo(
     () => lodash.unescape(attributes?.content || ""),
     [attributes?.content],
   );
@@ -52,18 +53,18 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
   const languageInfo = useMemo(
     () =>
       resolveCodeLanguage({
-        content,
+        content: sourceCode,
         cssClassName,
         cssClassNames: block.cssClassNames,
         renderedHtml: block.renderedHtml,
       }),
-    [content, cssClassName, block],
+    [sourceCode, cssClassName, block],
   );
   // Badge label: explicit/detected language name, "text" for plain fallback.
   const displayLanguage = useMemo(() => {
     if (languageInfo.source === "explicit") return languageInfo.lang;
     if (languageInfo.source === "detected") {
-      return `${languageInfo.lang} (Auto identified)`;
+      return `${languageInfo.lang} (${content.t("autoIdentified")})`;
     }
     return "text";
   }, [languageInfo]);
@@ -93,7 +94,7 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
           }
         }
 
-        const html = highlighter.codeToHtml(content, {
+        const html = highlighter.codeToHtml(sourceCode, {
           lang: langToUse,
           theme: "tokyo-night",
           transformers: [
@@ -124,7 +125,7 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
         console.error("Shiki highlight error:", err);
         // Fallback to plain text if shiki fails
         if (highlighter) {
-          const fallbackHtml = highlighter.codeToHtml(content, {
+          const fallbackHtml = highlighter.codeToHtml(sourceCode, {
             lang: "text",
             theme: "tokyo-night",
             transformers: [
@@ -146,7 +147,7 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
           setHighlightedCode(fallbackHtml);
         } else {
           setHighlightedCode(
-            `<pre><code class="text-white">${lodash.escape(content)}</code></pre>`,
+            `<pre><code class="text-white">${lodash.escape(sourceCode)}</code></pre>`,
           );
         }
       } finally {
@@ -159,11 +160,11 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
     return () => {
       mounted = false;
     };
-  }, [content, languageInfo.lang]);
+  }, [sourceCode, languageInfo.lang]);
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(content);
+      await navigator.clipboard.writeText(sourceCode);
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
     } catch (err) {
@@ -202,7 +203,7 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
               "rounded p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white",
               wrapLines && "bg-white/10 text-white",
             )}
-            title="Toggle Word Wrap"
+            title={content.t("toggleWordWrap")}
           >
             <WrapText className="h-4 w-4" />
           </button>
@@ -212,14 +213,14 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
               "rounded p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white",
               showLineNumbers && "bg-white/10 text-white",
             )}
-            title="Toggle Line Numbers"
+            title={content.t("toggleLineNumbers")}
           >
             <ListOrdered className="h-4 w-4" />
           </button>
           <button
             onClick={handleCopy}
             className="rounded p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
-            title="Copy Code"
+            title={content.t("copyCode")}
           >
             {isCopied ? (
               <Check className="h-4 w-4 text-green-400" />
@@ -230,7 +231,7 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
             className="rounded p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
-            title={isCollapsed ? "Expand" : "Collapse"}
+            title={content.t(isCollapsed ? "expandCode" : "collapseCode")}
           >
             <motion.div
               animate={{ rotate: isCollapsed ? 0 : 180 }}
@@ -253,7 +254,6 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
             className="w-full max-w-full overflow-hidden" // Added max-w-full
           >
             <div
-              data-lenis-prevent-horizontal
               className={cn(
                 "relative w-full p-4 text-sm font-mono leading-relaxed",
                 // Remove overflow-x-auto from here and handle wrapping specifically
@@ -271,8 +271,8 @@ export default function CoreCode({ block, className }: BlockRendererProps) {
                 /*   <div className="h-4 w-1/2 rounded bg-white/10"></div> */
                 /*   <div className="h-4 w-3/4 rounded bg-white/10"></div> */
                 /* </div> */
-                // 遇到爬虫直接返回 content, 不走前端 loading 逻辑
-                <div className="text-white shiki-code-block">{content}</div>
+                // 遇到爬虫直接返回源码, 不走前端 loading 逻辑
+                <div className="text-white shiki-code-block">{sourceCode}</div>
               ) : (
                 <div
                   dangerouslySetInnerHTML={innerHTML}

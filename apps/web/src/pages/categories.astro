@@ -1,6 +1,7 @@
 ---
 import MainLayout from "@/layouts/MainLayout.astro";
 import TermsIndex from "@/components/TermsIndex.astro";
+import { t } from "@/lib/i18n/browse";
 import CategoryTree, {
   type CategoryNode,
 } from "@/components/CategoryTree";
@@ -64,17 +65,17 @@ try {
 }
 ---
 
-<MainLayout title="分类" description="按分类浏览全部文章">
+<MainLayout title={t("browse.terms.categoriesTitle")} description={t("browse.terms.categoriesDescription")}>
   <TermsIndex
     kicker="Categories"
-    title="分类"
-    description={`共 ${total} 个分类 · 按层级与文章数排序`}
+    title={t("browse.terms.categoriesTitle")}
+    description={t("browse.terms.categoriesSummary", { count: total })}
   >
     {
       hasError ? (
-        <p class="terms-empty">加载失败，请稍后重试。</p>
+        <p class="terms-empty">{t("browse.terms.loadFailed")}</p>
       ) : roots.length === 0 ? (
-        <p class="terms-empty">暂无分类。</p>
+        <p class="terms-empty">{t("browse.terms.categoriesEmpty")}</p>
       ) : (
         <CategoryTree nodes={roots} />
       )

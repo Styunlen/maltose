@@ -1,8 +1,8 @@
 /**
  * Shared page scroll activity signal.
  *
- * One passive window scroll listener (plus marks from the Lenis frame loop)
- * drives a single `html[data-maltose-scrolling]` attribute. Components and CSS
+ * One passive window scroll listener (plus direct marks) drives a single
+ * `html[data-maltose-scrolling]` attribute. Components and CSS
  * use it to park expensive scroll-time work (fixed glass blur, Live2D/hero
  * effects) without toggling DOM every frame. State lives on `window` so every
  * island bundle shares the same listeners and timers.
@@ -68,7 +68,7 @@ function scheduleIdle(state: ScrollActivityState): void {
   state.timeout = window.setTimeout(check, IDLE_MS);
 }
 
-/** Mark scroll motion (called from window scroll listener / Lenis frame). */
+/** Mark scroll motion (called from the window scroll listener or tests). */
 export function markScrollActivity(): void {
   const state = getState();
   if (!state) return;

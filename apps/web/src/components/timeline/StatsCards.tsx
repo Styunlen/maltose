@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { t } from "@/lib/i18n/browse";
 
 interface StatsCardsProps {
   posts: { date: string; viewCount?: number; commentCount?: number }[];
@@ -50,12 +51,12 @@ export default function StatsCards({ posts, totalComments }: StatsCardsProps) {
     }
 
     return [
-      { label: "文章", value: totalPosts },
-      { label: "评论", value: totalComments },
-      { label: "浏览", value: totalViews.toLocaleString() },
-      { label: "写作天数", value: daysWriting },
-      { label: "活跃月份", value: activeMonths },
-      { label: "最长连续", value: `${longest} 天` },
+      { label: t("browse.timeline.statPosts"), value: totalPosts },
+      { label: t("browse.timeline.statComments"), value: totalComments },
+      { label: t("browse.timeline.statViews"), value: totalViews.toLocaleString() },
+      { label: t("browse.timeline.writingDays"), value: daysWriting },
+      { label: t("browse.timeline.activeMonths"), value: activeMonths },
+      { label: t("browse.timeline.longestStreak"), value: t("browse.timeline.days", { count: longest }) },
     ];
   }, [posts, totalComments]);
 

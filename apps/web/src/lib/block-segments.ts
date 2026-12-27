@@ -1,5 +1,5 @@
-import { sanitizeHtml } from "@/lib/sanitize";
 import type { SupportedBlock } from "@maltose/blocks";
+import { t } from "./i18n";
 
 /**
  * Plugin block inner comments support.
@@ -111,10 +111,8 @@ export function canRenderUnsupportedInnerBlocks(block: SupportedBlock): boolean 
 
   let ok = false;
   try {
-    const parentTokens = canonicalTokens(sanitizeHtml(parentRaw));
-    const childTokens = canonicalTokens(
-      childRaws.map((raw) => sanitizeHtml(raw)).join(""),
-    );
+    const parentTokens = canonicalTokens(parentRaw);
+    const childTokens = canonicalTokens(childRaws.join(""));
     ok =
       parentTokens.length === childTokens.length &&
       parentTokens.every((token, index) => token === childTokens[index]);
@@ -232,7 +230,7 @@ function chipHtml(count: number): string {
     ? `<text x="${width / 2}" y="10.5" text-anchor="middle" dominant-baseline="central" font-size="${fontSize}" font-weight="600" fill="currentColor" stroke="none" style="font-family:inherit">${digits}</text>`
     : "";
   const svg = `<svg viewBox="0 0 ${width} 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="overflow:visible"><path d="M${width - 3} 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h${width - 10}a2 2 0 0 1 2 2z"/>${text}</svg>`;
-  const label = count > 0 ? `评论这段（${count} 条）` : "评论这段";
+  const label = count > 0 ? t("comments.paragraphCount", { count }) : t("comments.paragraph");
   return `<button type="button" class="block-comment-trigger" aria-label="${label}" data-comment-trigger>${svg}</button>`;
 }
 
@@ -322,10 +320,7 @@ export function collectSyntheticBlockAnchors(
           ""
         ).trim();
         if (raw) {
-          const result = segmentUnsupportedHtml(
-            sanitizeHtml(raw),
-            block.clientId,
-          );
+          const result = segmentUnsupportedHtml(raw, block.clientId);
           anchors.push(...result.anchors);
         }
         continue;

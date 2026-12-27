@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import MarkdownEditor from "@/components/MarkdownEditor";
+import { t } from "@/lib/i18n/discussion";
 import type { MarkdownEditorHandle } from "@/components/MarkdownEditor";
 import type { FlatComment } from "@maltose/core/comment";
 import { fetchCommentRaw, updateComment } from "@/api/web/comments";
@@ -73,7 +74,7 @@ export function InlineEditBox({
       await updateComment(comment.id, md);
       onSave(md);
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "保存失败");
+      setError(err instanceof Error && err.message ? err.message : t("saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -100,7 +101,7 @@ export function InlineEditBox({
           marginBottom: "0.4rem",
         }}
       >
-        编辑评论
+        {t("editComment")}
       </div>
       <MarkdownEditor ref={ref} minHeight={120} onReady={handleEditorReady} />
       {!loadingDone && (
@@ -130,7 +131,7 @@ export function InlineEditBox({
               animation: "chat-spin 0.8s linear infinite",
             }}
           />
-          正在加载评论内容…
+          {t("commentContentLoading")}
         </div>
       )}
       {error && (
@@ -160,7 +161,7 @@ export function InlineEditBox({
             cursor: "pointer",
           }}
         >
-          取消
+          {t("cancel")}
         </button>
         <button
           type="button"
@@ -178,7 +179,7 @@ export function InlineEditBox({
             opacity: saving || !loadingDone ? 0.6 : 1,
           }}
         >
-          {saving ? "保存中…" : "保存"}
+          {saving ? t("saving") : t("save")}
         </button>
       </div>
       <style>{`

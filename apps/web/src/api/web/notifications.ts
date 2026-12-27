@@ -1,4 +1,5 @@
 import { browserClient } from "@/api/web/client";
+import { feedback } from "@/lib/i18n/feedback";
 import type {
   NotificationList,
   NotificationPreferences,
@@ -109,7 +110,7 @@ export async function saveNotificationSubscription(input: {
   }>(`${NOTIFICATIONS_BASE}/settings`, {
     method: "POST",
     body: input,
-    toastOnError: { title: "保存失败" },
+    toastOnError: { title: feedback("save") },
   });
 }
 
@@ -132,6 +133,6 @@ export async function saveNotificationPreferences(
   }>(`${NOTIFICATIONS_BASE}/preferences`, {
     method: "POST",
     body: input,
-    toastOnError: { title: "保存失败" },
+    toastOnError: { title: feedback("save") },
   });
 }

@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   customEmojiLookup,
   normalizePickerScale,
-  packEmojiScaleLookup,
+  normalizePickerSizePx,
+  packEmojiSizingLookup,
   PICKER_SCALE_DEFAULT,
   PICKER_SCALE_MAX,
   PICKER_SCALE_MIN,
+  PICKER_SIZE_PX_MAX,
+  PICKER_SIZE_PX_MIN,
   resolveReactionVisual,
 } from "./reaction-packs";
 import { normalizeReactionKeys } from "./reaction-history";
@@ -27,6 +30,7 @@ const packs: ReactionEmojiPack[] = [
         name: "猫猫点赞",
         keywords: "cat good",
         url: "https://example.test/cat.png",
+        originalUrl: "https://example.test/cat-original.png",
         enabled: true,
         sortOrder: 0,
       },
@@ -35,11 +39,14 @@ const packs: ReactionEmojiPack[] = [
 ];
 
 describe("reaction packs visual helpers", () => {
-  it("builds a lookup keyed by full reaction key", () => {
+  it("builds a lookup keyed by full reaction key with original url", () => {
     const map = customEmojiLookup(packs);
     expect(map.get("custom:cat_ok")?.name).toBe("猫猫点赞");
     expect(map.get("custom:cat_ok")?.url).toBe(
       "https://example.test/cat.png",
+    );
+    expect(map.get("custom:cat_ok")?.originalUrl).toBe(
+      "https://example.test/cat-original.png",
     );
   });
 
@@ -48,6 +55,7 @@ describe("reaction packs visual helpers", () => {
       kind: "unicode",
       text: "👍",
       url: "",
+      originalUrl: "",
     });
     expect(
       resolveReactionVisual("custom:cat_ok", {
@@ -56,21 +64,28 @@ describe("reaction packs visual helpers", () => {
         name: "内联名",
         url: "/inline.png",
       }),
-    ).toMatchObject({ kind: "custom", name: "内联名", url: "/inline.png" });
+    ).toMatchObject({
+      kind: "custom",
+      name: "内联名",
+      url: "/inline.png",
+      originalUrl: "/inline.png",
+    });
     const map = customEmojiLookup(packs);
     expect(resolveReactionVisual("custom:cat_ok", null, map)).toMatchObject({
       kind: "custom",
       name: "猫猫点赞",
       url: "https://example.test/cat.png",
+      originalUrl: "https://example.test/cat-original.png",
     });
     expect(resolveReactionVisual("custom:missing", null, map)).toMatchObject({
       kind: "custom",
       name: "自定义表情",
       url: "",
+      originalUrl: "",
     });
   });
 
-  it("normalizes per-pack picker scales and builds the scale lookup", () => {
+  it("normalizes per-pack picker scales and builds the sizing lookup", () => {
     expect(PICKER_SCALE_DEFAULT).toBe(100);
     expect(normalizePickerScale(undefined)).toBe(100);
     expect(normalizePickerScale(null)).toBe(100);
@@ -79,14 +94,16 @@ describe("reaction packs visual helpers", () => {
     expect(normalizePickerScale("140")).toBe(140);
     expect(normalizePickerScale(128.6)).toBe(129);
     expect(normalizePickerScale(PICKER_SCALE_MIN - 1)).toBe(80);
-    expect(normalizePickerScale(PICKER_SCALE_MAX + 10)).toBe(200);
-    const lookup = packEmojiScaleLookup([
+    expect(normalizePickerScale(399)).toBe(399);
+    expect(normalizePickerScale(PICKER_SCALE_MAX + 10)).toBe(400);
+    const lookup = packEmojiSizingLookup([
       { ...packs[0], pickerScale: 150 },
       {
         id: 2,
         name: "摸鱼",
         sortOrder: 1,
         pickerScale: 999,
+        pickerSizePx: 64,
         emojis: [
           {
             ...packs[0].emojis[0],
@@ -97,8 +114,22 @@ describe("reaction packs visual helpers", () => {
         ],
       },
     ]);
-    expect(lookup.get("custom:cat_ok")).toBe(1.5);
-    expect(lookup.get("custom:fish")).toBe(2);
+    expect(lookup.get("custom:cat_ok")).toEqual({ scale: 1.5, sizePx: null });
+    expect(lookup.get("custom:fish")).toEqual({ scale: 4, sizePx: 64 });
+  });
+
+  it("normalizes optional fixed pixel sizes to 16–200 or null", () => {
+    expect(PICKER_SIZE_PX_MIN).toBe(16);
+    expect(PICKER_SIZE_PX_MAX).toBe(200);
+    expect(normalizePickerSizePx(undefined)).toBeNull();
+    expect(normalizePickerSizePx(null)).toBeNull();
+    expect(normalizePickerSizePx("")).toBeNull();
+    expect(normalizePickerSizePx("bad")).toBeNull();
+    expect(normalizePickerSizePx(48)).toBe(48);
+    expect(normalizePickerSizePx("64")).toBe(64);
+    expect(normalizePickerSizePx(48.6)).toBe(49);
+    expect(normalizePickerSizePx(1)).toBe(16);
+    expect(normalizePickerSizePx(999)).toBe(200);
   });
 
   it("normalizes recent/favorite lists", () => {

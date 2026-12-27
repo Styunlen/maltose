@@ -28,6 +28,7 @@ import { subscribePageScroll } from "@/lib/page-scroll-ticker";
 import { useRightRailOpen } from "@/lib/right-rail-store";
 import { cn } from "@/lib/utils";
 import { initReadingSettings } from "@/stores/reading-settings-store";
+import { t as c } from "@/lib/i18n/chrome";
 
 /**
  * Global reading tools (ADR-0048). Mounted once in LayoutShell so every page
@@ -184,7 +185,7 @@ function MobileSheet({
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭"
+            aria-label={c("chrome.close")}
             className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
           >
             <X className="size-5" />
@@ -192,7 +193,6 @@ function MobileSheet({
         </div>
         <div
           ref={contentRef}
-          data-lenis-prevent
           className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
         >
           {children}
@@ -274,7 +274,7 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
   const tocButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const mobileTocListRef = React.useRef<HTMLDivElement | null>(null);
   const desktopTocListRef = React.useRef<HTMLDivElement | null>(null);
-  // Bumped on every jump and on unmount so a stale Lenis onComplete cannot
+  // Bumped on every jump and on unmount so a stale scroll callback cannot
   // correct a newer jump or a page that no longer exists.
   const jumpTokenRef = React.useRef(0);
   // Manual "near origin" clearing must only arm after the jump has actually
@@ -321,8 +321,8 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
   }, [pathname]);
 
   // Back-to-top threshold: a 1px sentinel at the 400px mark, observed instead
-  // of reading window.scrollY from a permanent scroll listener. The scroll
-  // handler used to force layout on every Lenis frame.
+  // of reading window.scrollY from a permanent scroll listener. The old scroll
+  // handler forced layout on every scroll frame.
   React.useEffect(() => {
     if (typeof document === "undefined") return;
     const sentinel = document.createElement("div");
@@ -602,7 +602,7 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
                 (desktop ? 16 : 12));
           }
           if (Math.abs(delta) > 8) {
-            scrollToY(Math.max(0, window.scrollY + delta), { duration: 0.3 });
+            scrollToY(Math.max(0, window.scrollY + delta));
           }
         },
       });
@@ -656,8 +656,8 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
       >
         {showToc && (
           <ToolButton
-            label="文章目录"
-            title="文章目录"
+            label={c("chrome.readingContents")}
+            title={c("chrome.readingContents")}
             expanded={tocOpen}
             onClick={openToc}
           >
@@ -666,16 +666,16 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
         )}
         {isArticle && !inComments && (
           <ToolButton
-            label="查看评论"
-            title="查看评论"
+            label={c("chrome.viewComments")}
+            title={c("chrome.viewComments")}
             onClick={handleComments}
           >
             <MessageSquare className="size-5" />
           </ToolButton>
         )}
         <ToolButton
-          label="阅读设置"
-          title="阅读设置"
+          label={c("chrome.readingSettings")}
+          title={c("chrome.readingSettings")}
           expanded={settingsOpen}
           onClick={openSettings}
         >
@@ -683,8 +683,8 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
         </ToolButton>
         {showTop && (
           <ToolButton
-            label="回到顶部"
-            title="回到顶部"
+            label={c("chrome.top")}
+            title={c("chrome.top")}
             onClick={handleBackToTop}
             className="reading-tool-enter"
           >
@@ -696,7 +696,7 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
             ref={mobileProgressRef}
             className="reading-progress reading-progress--mobile"
             role="progressbar"
-            aria-label="阅读进度"
+            aria-label={c("chrome.readingProgress")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={0}
@@ -729,11 +729,11 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
           <button
             type="button"
             className="rt-return"
-            aria-label="返回阅读位置"
+            aria-label={c("chrome.returnReadingPosition")}
             onClick={goToOrigin}
           >
             <Undo2 className="size-3.5" />
-            返回阅读
+            {c("chrome.returnReading")}
           </button>
         )}
 
@@ -744,48 +744,48 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
               type="button"
               className="rt-btn"
               data-toc-trigger
-              aria-label="文章目录"
-              title="文章目录"
+              aria-label={c("chrome.readingContents")}
+              title={c("chrome.readingContents")}
               aria-expanded={tocOpen}
               onClick={openToc}
             >
               <List className="size-5" />
-              <span className="rt-btn__label">目录</span>
+              <span className="rt-btn__label">{c("chrome.contentsShort")}</span>
             </button>
           )}
           {isArticle && !inComments && (
             <button
               type="button"
               className="rt-btn"
-              aria-label="查看评论"
-              title="查看评论"
+              aria-label={c("chrome.viewComments")}
+              title={c("chrome.viewComments")}
               onClick={handleComments}
             >
               <MessageSquare className="size-5" />
-              <span className="rt-btn__label">评论</span>
+              <span className="rt-btn__label">{c("chrome.commentsShort")}</span>
             </button>
           )}
           <button
             type="button"
             className="rt-btn"
-            aria-label="阅读设置"
-            title="阅读设置"
+            aria-label={c("chrome.readingSettings")}
+            title={c("chrome.readingSettings")}
             aria-expanded={settingsOpen}
             onClick={openSettings}
           >
             <Settings2 className="size-5" />
-            <span className="rt-btn__label">设置</span>
+            <span className="rt-btn__label">{c("chrome.settings")}</span>
           </button>
           {showTop && (
             <button
               type="button"
               className="rt-btn rt-btn--top reading-tool-enter"
-              aria-label="回到顶部"
-              title="回到顶部"
+              aria-label={c("chrome.top")}
+              title={c("chrome.top")}
               onClick={handleBackToTop}
             >
               <ArrowUp className="size-5" />
-              <span className="rt-btn__label">回到顶部</span>
+              <span className="rt-btn__label">{c("chrome.top")}</span>
             </button>
           )}
           {isArticle && (
@@ -793,7 +793,7 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
               ref={desktopProgressRef}
               className="rt-progress"
               role="progressbar"
-              aria-label="阅读进度"
+              aria-label={c("chrome.readingProgress")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={0}
@@ -818,13 +818,13 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
           <div
             className="rt-panel rt-panel--toc"
             role="dialog"
-            aria-label="文章目录"
+            aria-label={c("chrome.readingContents")}
           >
             <div className="rt-panel__header">
-              <h2>文章目录</h2>
+              <h2>{c("chrome.readingContents")}</h2>
               <button
                 type="button"
-                aria-label="关闭目录"
+                aria-label={c("chrome.closeContents")}
                 onClick={() => setTocOpen(false)}
               >
                 <X className="size-4" />
@@ -832,12 +832,11 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
             </div>
             <div
               ref={desktopTocListRef}
-              data-lenis-prevent
               className="rt-panel__body"
             >
               {toc.length === 0 ? (
                 <p className="py-10 text-center text-sm text-muted-foreground">
-                  暂无目录
+                  {c("chrome.noContents")}
                 </p>
               ) : (
                 <TocList
@@ -854,19 +853,19 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
           <div
             className="rt-panel rt-panel--settings"
             role="dialog"
-            aria-label="阅读设置"
+            aria-label={c("chrome.readingSettings")}
           >
             <div className="rt-panel__header">
-              <h2>阅读设置</h2>
+              <h2>{c("chrome.readingSettings")}</h2>
               <button
                 type="button"
-                aria-label="关闭阅读设置"
+                aria-label={c("chrome.closeReadingSettings")}
                 onClick={() => setSettingsOpen(false)}
               >
                 <X className="size-4" />
               </button>
             </div>
-            <div data-lenis-prevent className="rt-panel__body">
+            <div className="rt-panel__body">
               <ReadingSettingsPanel />
             </div>
           </div>
@@ -875,13 +874,13 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
 
       {tocOpen && !isDesktop && (
         <MobileSheet
-          title="文章目录"
+          title={c("chrome.readingContents")}
           onClose={() => setTocOpen(false)}
           contentRef={mobileTocListRef}
         >
           {toc.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              暂无目录
+              {c("chrome.noContents")}
             </p>
           ) : (
             <TocList
@@ -894,7 +893,7 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
       )}
 
       {settingsOpen && !isDesktop && (
-        <MobileSheet title="阅读设置" onClose={() => setSettingsOpen(false)}>
+        <MobileSheet title={c("chrome.readingSettings")} onClose={() => setSettingsOpen(false)}>
           <ReadingSettingsPanel />
         </MobileSheet>
       )}
@@ -906,11 +905,11 @@ export default function ReadingTools({ pathname }: ReadingToolsProps) {
           type="button"
           data-mobile-return-toc
           className="mobile-return-toc md:hidden"
-          aria-label="返回阅读位置"
+          aria-label={c("chrome.returnReadingPosition")}
           onClick={goToOrigin}
         >
           <Undo2 className="size-3.5" />
-          返回阅读
+          {c("chrome.returnReading")}
         </button>
       )}
     </>

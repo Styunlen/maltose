@@ -31,18 +31,18 @@ class MaltoseAnnouncements {
     private static function registerPostType(): void {
         register_post_type(self::POST_TYPE, [
             'labels'              => [
-                'name'               => '公告',
-                'singular_name'      => '公告',
-                'add_new'            => '添加公告',
-                'add_new_item'       => '添加公告',
-                'edit_item'          => '编辑公告',
-                'new_item'           => '新公告',
-                'view_item'          => '查看公告',
-                'search_items'       => '搜索公告',
-                'not_found'          => '未找到公告',
-                'not_found_in_trash' => '回收站中无公告',
-                'all_items'          => '全部公告',
-                'menu_name'          => '公告',
+                'name'               => __('公告', 'maltose'),
+                'singular_name'      => __('公告', 'maltose'),
+                'add_new'            => __('添加公告', 'maltose'),
+                'add_new_item'       => __('添加公告', 'maltose'),
+                'edit_item'          => __('编辑公告', 'maltose'),
+                'new_item'           => __('新公告', 'maltose'),
+                'view_item'          => __('查看公告', 'maltose'),
+                'search_items'       => __('搜索公告', 'maltose'),
+                'not_found'          => __('未找到公告', 'maltose'),
+                'not_found_in_trash' => __('回收站中无公告', 'maltose'),
+                'all_items'          => __('全部公告', 'maltose'),
+                'menu_name'          => __('公告', 'maltose'),
             ],
             'public'              => false,
             'show_ui'             => true,
@@ -202,7 +202,7 @@ class MaltoseAnnouncements {
     public static function columns(array $columns): array {
         $date = $columns['date'] ?? null;
         unset($columns['date']);
-        $columns[self::STICKY_META_KEY] = '置顶';
+        $columns[self::STICKY_META_KEY] = __('置顶', 'maltose');
         if ($date !== null) {
             $columns['date'] = $date;
         }
@@ -215,7 +215,7 @@ class MaltoseAnnouncements {
         }
         if ((bool) get_post_meta($postId, self::STICKY_META_KEY, true)) {
             echo '<span aria-hidden="true">📌</span>';
-            echo '<span class="screen-reader-text">置顶</span>';
+            echo '<span class="screen-reader-text">' . esc_html__('置顶', 'maltose') . '</span>';
         } else {
             echo '—';
         }

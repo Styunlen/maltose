@@ -6,11 +6,10 @@ import {
   PaginationContent,
   PaginationItem,
   PaginationLink,
-  PaginationPrevious,
-  PaginationNext,
 } from "@/components/ui/pagination";
 import { emitter } from "@/lib/mitt";
 import { scrollToElement } from "@/lib/scroll";
+import { messages as content } from "@/lib/i18n/content";
 
 interface ArticlePaginationProps {
   totalPages: number;
@@ -76,16 +75,22 @@ export default function ArticlePagination({
   }, [totalPages]);
 
   return (
-    <Pagination className="mt-8">
+    <Pagination className="mt-8" aria-label={content.t("articlePagination")}>
       <PaginationContent>
         <PaginationItem>
-          <PaginationPrevious
+          <PaginationLink
+            aria-label={content.t("paginationPrevious")}
+            size="default"
+            className="gap-1 px-2.5 sm:pl-2.5"
             href={`#page-${Math.max(1, current - 1)}`}
             onClick={(e) => {
               e.preventDefault();
               switchTo(current - 1);
             }}
-          />
+          >
+            <span aria-hidden="true">←</span>
+            <span className="hidden sm:block">{content.t("paginationPrevious")}</span>
+          </PaginationLink>
         </PaginationItem>
 
         {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
@@ -104,13 +109,19 @@ export default function ArticlePagination({
         ))}
 
         <PaginationItem>
-          <PaginationNext
+          <PaginationLink
+            aria-label={content.t("paginationNext")}
+            size="default"
+            className="gap-1 px-2.5 sm:pr-2.5"
             href={`#page-${Math.min(totalPages, current + 1)}`}
             onClick={(e) => {
               e.preventDefault();
               switchTo(current + 1);
             }}
-          />
+          >
+            <span className="hidden sm:block">{content.t("paginationNext")}</span>
+            <span aria-hidden="true">→</span>
+          </PaginationLink>
         </PaginationItem>
       </PaginationContent>
     </Pagination>

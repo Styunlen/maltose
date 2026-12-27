@@ -4,6 +4,7 @@ import * as React from "react";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import type { MarkdownEditorHandle } from "@/components/MarkdownEditor";
 import { MessageSquare } from "lucide-react";
+import { t } from "@/lib/i18n/discussion";
 import { createComment } from "@/api/web/comments";
 
 /* ─── Comment Composer (shared) ───
@@ -76,24 +77,24 @@ export function CommentComposer({
     (isPanel
       ? undefined
       : firstComment === true
-        ? "不进来吐槽两句？"
+        ? t("joinPrompt")
         : firstComment === false
-          ? "继续聊聊…"
+          ? t("continueChat")
           : undefined);
 
   const submitLabel = submitting
     ? groupChat
-      ? "发送中…"
-      : "提交中…"
+      ? t("sending")
+      : t("submitting")
     : parent
       ? groupChat
-        ? "回复"
-        : "提交回复"
+        ? t("replies")
+        : t("submitReply")
       : groupChat
         ? firstComment
-          ? "加入群聊"
-          : "发送"
-        : "发表评论";
+          ? t("joinGroup")
+          : t("send")
+        : t("submitComment");
 
   // 跟踪 Cherry 编辑器是否为空（用于显示占位）；Cherry 的 CodeMirror 会冒泡
   // `input` 事件，据此读 getMarkdown 判断。
@@ -141,7 +142,7 @@ export function CommentComposer({
         userAgent: navigator.userAgent,
       });
       if (data?.error) {
-        setError(data.error || "提交失败，请稍后重试");
+        setError(data.error || t("submitFailed"));
         return;
       }
       editorRef.current?.setMarkdown("");
@@ -159,7 +160,7 @@ export function CommentComposer({
       setError(
         err instanceof Error && err.message
           ? err.message
-          : "提交失败，请稍后重试",
+          : t("submitFailed"),
       );
     } finally {
       setSubmitting(false);
@@ -179,14 +180,14 @@ export function CommentComposer({
         <div className="comment-composer__replybar">
           <MessageSquare className="comment-composer__replybar-icon" />
           <span className="comment-composer__replybar-text">
-            回复 @{replyTargetName}
+            {t("replyTo", { name: `@${replyTargetName}` })}
           </span>
           <button
             type="button"
             className="comment-composer__replybar-cancel"
             onClick={onCancelReply}
           >
-            取消回复
+            {t("cancelReply")}
           </button>
         </div>
       )}
@@ -237,11 +238,9 @@ export function CommentComposer({
             </span>
           )}
           <span>
-            以{" "}
             <b style={{ color: "var(--foreground)", fontWeight: 700 }}>
-              {identityName}
-            </b>{" "}
-            的身份发言
+              {t("identity", { name: identityName ?? "" })}
+            </b>
           </span>
           <a
             href="/user/profile"
@@ -253,7 +252,7 @@ export function CommentComposer({
               flexShrink: 0,
             }}
           >
-            更换
+            {t("change")}
           </a>
         </div>
       )}
@@ -291,7 +290,7 @@ export function CommentComposer({
       <div className="comment-composer__actions">
         <span className="comment-composer__actions-left">
           {leadingAction}
-          <span className="comment-composer__hint">支持 Markdown</span>
+          <span className="comment-composer__hint">{t("markdownSupported")}</span>
         </span>
         <button
           type="submit"

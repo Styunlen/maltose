@@ -13,6 +13,7 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
+import { localizedHref } from "@/lib/i18n";
 
 export interface MobileCategory {
   name: string;
@@ -81,7 +82,7 @@ export default function MobileCategorySheet({
                 return (
                   <li key={c.uri}>
                     <a
-                      href={c.uri}
+                      href={localizedHref(c.uri)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         "flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm font-semibold no-underline transition-colors",

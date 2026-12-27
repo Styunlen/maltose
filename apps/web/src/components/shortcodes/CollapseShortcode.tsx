@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { messages as i18n } from "@/lib/i18n/content";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -8,8 +9,8 @@ import {
 } from "@/components/animate-ui/radix/collapsible";
 import { parseContentWithCode } from "@maltose/core/shortcodes";
 import CoreCode from "@/components/wp-blocks/CoreCode";
-import { sanitizeHtml } from "@/lib/sanitize";
 import { ChevronDown } from "lucide-react";
+import { markScriptsForRerun } from "@/lib/wp-html";
 
 interface CollapseShortcodeProps {
   attrs: { [key: string]: string };
@@ -44,7 +45,7 @@ export default function CollapseShortcode({
             className=""
           />
         ) : (
-          <div key={i} dangerouslySetInnerHTML={{ __html: sanitizeHtml(seg.value) }} />
+          <div key={i} dangerouslySetInnerHTML={{ __html: markScriptsForRerun(seg.value) }} />
         ),
       ),
     [content],
@@ -56,7 +57,7 @@ export default function CollapseShortcode({
         <ChevronDown
           className={`size-4 shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
         />
-        {attrs.title || "展开查看"}
+        {attrs.title || i18n.t("collapseExpand")}
       </CollapsibleTrigger>
       <CollapsibleContent
         className="mt-3 border-l-2 border-primary/40 pl-4"

@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { localizedHref } from "@/lib/i18n";
 
 /**
  * Recursive category tree for `/categories` (ADR-0045). Server-rendered only
@@ -26,7 +27,7 @@ function CategoryBranch({
   return (
     <li>
       <a
-        href={node.uri}
+        href={localizedHref(node.uri)}
         className={cn(
           "flex min-h-11 items-center gap-2 rounded-xl transition-colors active:scale-[0.995]",
           isRoot

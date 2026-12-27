@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n/browse";
+
 interface ProgressItem {
   label: string;
   count: number;
@@ -48,7 +50,7 @@ export default function ProgressBars({ items }: ProgressBarsProps) {
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            {it.count.toLocaleString()} 篇
+            {t(it.count === 1 ? "browse.stats.postCountOne" : "browse.stats.postCount", { count: it.count.toLocaleString() })}
           </div>
         </div>
       ))}

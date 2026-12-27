@@ -7,19 +7,21 @@ import {
   TextInput,
 } from "../components";
 import { useSettingsForm } from "../lib/useSettingsForm";
+import { useAdminI18n } from "../lib/i18n";
 
 export function PreviewPage() {
+  const { t } = useAdminI18n();
   const { form, saving, set, save } = useSettingsForm();
 
   if (!form) {
-    return <PageHeader title="阅读增强" description="内链悬浮预览的参数" />;
+    return <PageHeader title={t("page.preview")} description={t("preview.loadingDescription")} />;
   }
 
   return (
     <>
       <PageHeader
-        title="阅读增强"
-        description="文章内链悬浮预览（链接卡片）的行为参数"
+        title={t("page.preview")}
+        description={t("preview.description")}
         actions={
           <Button
             onClick={() =>
@@ -34,24 +36,24 @@ export function PreviewPage() {
             }
             disabled={saving}
           >
-            {saving ? "保存中…" : "保存"}
+            {saving ? t("common.saving") : t("common.save")}
           </Button>
         }
       />
       <Card>
         <Field
-          label="悬浮预览"
-          description="关闭后鼠标悬停站内链接不再弹出预览卡片。"
+          label={t("preview.enabled")}
+          description={t("preview.enabledHelp")}
         >
           <Switch
             checked={form.preview_enabled === 1}
             onChange={(v) => set("preview_enabled", v ? 1 : 0)}
-            label="悬浮预览"
+            label={t("preview.enabled")}
           />
         </Field>
         <Field
-          label="触发延时（毫秒）"
-          description="悬停多久后显示预览，避免快速划过时闪烁。"
+          label={t("preview.delay")}
+          description={t("preview.delayHelp")}
         >
           <TextInput
             type="number"
@@ -61,8 +63,8 @@ export function PreviewPage() {
           />
         </Field>
         <Field
-          label="摘要字数"
-          description="预览卡片中显示的文章摘要长度（字符）。"
+          label={t("preview.excerpt")}
+          description={t("preview.excerptHelp")}
         >
           <TextInput
             type="number"
@@ -71,7 +73,7 @@ export function PreviewPage() {
             onChange={(e) => set("preview_excerpt_len", Number(e.target.value))}
           />
         </Field>
-        <Field label="阅读速度（字/分钟）" description="用于估算阅读时长。">
+        <Field label={t("preview.speed")} description={t("preview.speedHelp")}>
           <TextInput
             type="number"
             min={100}
@@ -79,7 +81,7 @@ export function PreviewPage() {
             onChange={(e) => set("preview_wpm", Number(e.target.value))}
           />
         </Field>
-        <Field label="缓存时长（秒）" description="预览数据的服务端缓存时间。">
+        <Field label={t("preview.cache")} description={t("preview.cacheHelp")}>
           <TextInput
             type="number"
             min={0}
@@ -88,8 +90,8 @@ export function PreviewPage() {
           />
         </Field>
         <Field
-          label="归档卡最近文章数"
-          description="归档卡片中显示的最近文章条数。"
+          label={t("preview.recent")}
+          description={t("preview.recentHelp")}
         >
           <TextInput
             type="number"

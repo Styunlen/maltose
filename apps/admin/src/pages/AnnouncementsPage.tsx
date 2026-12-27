@@ -7,6 +7,7 @@ import {
   type AnnouncementItem,
   type AnnouncementPayload,
 } from "../lib/api";
+import { tAdmin as t } from "../lib/i18n";
 
 function formatDate(value: string): string {
   const d = new Date(value.endsWith("Z") ? value : `${value}Z`);
@@ -56,7 +57,7 @@ export function AnnouncementsPage() {
       .listAnnouncements()
       .then(({ items: list }) => setItems(sortItems(list)))
       .catch((error) =>
-        toast.error(error instanceof Error ? error.message : "公告加载失败"),
+        toast.error(error instanceof Error ? error.message : t("announcement.loadError")),
       );
   }, []);
 
@@ -79,7 +80,7 @@ export function AnnouncementsPage() {
   const save = async () => {
     if (!draft) return;
     if (stripHtml(draft.content) === "") {
-      toast.error("公告内容不能为空");
+      toast.error(t("announcement.emptyError"));
       return;
     }
     const payload: AnnouncementPayload = {
@@ -91,15 +92,15 @@ export function AnnouncementsPage() {
     try {
       if (draft.id === null) {
         await adminApi.createAnnouncement(payload);
-        toast.success("已发布");
+        toast.success(t("common.published"));
       } else {
         await adminApi.updateAnnouncement(draft.id, payload);
-        toast.success("已保存");
+        toast.success(t("common.saved"));
       }
       setDraft(null);
       load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败");
+      toast.error(error instanceof Error ? error.message : t("announcement.saveError"));
     } finally {
       setSaving(false);
     }
@@ -107,25 +108,26 @@ export function AnnouncementsPage() {
 
   const remove = async (item: AnnouncementItem) => {
     const preview = stripHtml(item.content).slice(0, 40);
-    if (!window.confirm(`删除这条公告？\n\n${preview}`)) return;
+    if (!window.confirm(t("confirm.announcementDelete", { preview }))) return;
     try {
       await adminApi.deleteAnnouncement(item.id);
-      toast.success("已删除");
+      toast.success(t("common.deleted"));
       load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "删除失败");
+      toast.error(error instanceof Error ? error.message : t("announcement.deleteError"));
     }
   };
 
   return (
     <>
       <PageHeader
-        title="公告"
-        description="侧栏公告卡展示最新一条（置顶优先）；点击可查看全部公告时间轴"
+        title={t("公告")}
+        description={t("侧栏公告卡展示最新一条（置顶优先）；点击可查看全部公告时间轴")}
         actions={
           <Button onClick={startCreate} disabled={!!draft}>
             <Plus className="size-4" />
-            新建公告
+
+            {t("新建公告")}
           </Button>
         }
       />
@@ -133,48 +135,49 @@ export function AnnouncementsPage() {
       {draft && (
         <Card className="mb-4">
           <div className="mb-3 text-sm font-semibold">
-            {draft.id === null ? "新建公告" : "编辑公告"}
+            {draft.id === null ? t("新建公告") : t("编辑公告")}
           </div>
           <Field
-            label="内容（HTML）"
-            description="支持 HTML（如 <p>、<strong>、<a>）；纯文本会自动按段落渲染。"
+            label={t("内容（HTML）")}
+            description={t("支持 HTML（如 <p>、<strong>、<a>）；纯文本会自动按段落渲染。")}
           >
             <textarea
               className="min-h-40 w-full"
               value={draft.content}
-              placeholder="<p>站点公告内容……</p>"
+              placeholder={t("<p>站点公告内容……</p>")}
               onChange={(e) => patch({ content: e.target.value })}
             />
           </Field>
           <div className="grid grid-cols-2 gap-4">
             <Field
-              label="置顶"
-              description="置顶公告优先显示在侧栏与时间轴顶部。"
+              label={t("置顶")}
+              description={t("置顶公告优先显示在侧栏与时间轴顶部。")}
             >
               <Switch
                 checked={draft.sticky}
                 onChange={(v) => patch({ sticky: v })}
-                label="置顶"
+                label={t("置顶")}
               />
             </Field>
-            <Field label="状态" description="草稿不会在前台展示。">
+            <Field label={t("状态")} description={t("草稿不会在前台展示。")}>
               <select
                 value={draft.status}
                 onChange={(e) =>
                   patch({ status: e.target.value as Draft["status"] })
                 }
               >
-                <option value="publish">发布</option>
-                <option value="draft">草稿</option>
+                <option value="publish">{t("发布")}</option>
+                <option value="draft">{t("草稿")}</option>
               </select>
             </Field>
           </div>
           <div className="mt-2 flex gap-2">
             <Button onClick={save} disabled={saving}>
-              {saving ? "保存中…" : "保存"}
+              {saving ? t("保存中…") : t("保存")}
             </Button>
             <Button variant="secondary" onClick={() => setDraft(null)}>
-              取消
+
+              {t("取消")}
             </Button>
           </div>
         </Card>
@@ -182,11 +185,12 @@ export function AnnouncementsPage() {
 
       <Card>
         {items === null && (
-          <p className="py-2 text-sm text-muted-foreground">加载中…</p>
+          <p className="py-2 text-sm text-muted-foreground">{t("加载中…")}</p>
         )}
         {items && items.length === 0 && (
           <p className="py-2 text-sm text-muted-foreground">
-            暂无公告，点击右上角「新建公告」发布第一条。
+
+            {t("暂无公告，点击右上角「新建公告」发布第一条。")}
           </p>
         )}
         {items && items.length > 0 && (
@@ -204,7 +208,8 @@ export function AnnouncementsPage() {
                     {item.sticky && (
                       <span className="inline-flex items-center gap-0.5 rounded bg-primary/15 px-1.5 py-0.5 font-bold text-primary">
                         <Star className="size-3" />
-                        置顶
+
+                        {t("置顶")}
                       </span>
                     )}
                     <span
@@ -214,27 +219,27 @@ export function AnnouncementsPage() {
                           : "rounded bg-muted px-1.5 py-0.5 font-semibold text-muted-foreground"
                       }
                     >
-                      {item.status === "publish" ? "已发布" : "草稿"}
+                      {item.status === "publish" ? t("已发布") : t("草稿")}
                     </span>
                   </div>
                   <p className="mt-1 line-clamp-2 text-sm text-foreground/85">
-                    {stripHtml(item.content).slice(0, 120) || "（空内容）"}
+                    {stripHtml(item.content).slice(0, 120) || t("（空内容）")}
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-1">
                   <Button
                     variant="ghost"
                     onClick={() => startEdit(item)}
-                    aria-label="编辑"
-                    title="编辑"
+                    aria-label={t("编辑")}
+                    title={t("编辑")}
                   >
                     <Pencil className="size-4" />
                   </Button>
                   <Button
                     variant="ghost"
                     onClick={() => remove(item)}
-                    aria-label="删除"
-                    title="删除"
+                    aria-label={t("删除")}
+                    title={t("删除")}
                   >
                     <Trash2 className="size-4" />
                   </Button>

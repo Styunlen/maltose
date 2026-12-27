@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Card, PageHeader } from "../components";
 import { toast } from "../lib/toast";
+import { tAdmin as t } from "../lib/i18n";
 import { adminApi, type OrphanCommentItem } from "../lib/api";
 
 export function OrphansPage() {
@@ -11,35 +12,36 @@ export function OrphansPage() {
       .orphanComments()
       .then(({ items: list }) => setItems(list))
       .catch((error) =>
-        toast.error(error instanceof Error ? error.message : "列表加载失败"),
+        toast.error(error instanceof Error ? error.message : t("orphans.loadError")),
       );
   }, []);
 
   return (
     <>
       <PageHeader
-        title="悬空评论"
-        description="带段落锚定（maltose_block_ref）的评论总览。若锚定段落被删除/重构，评论会显示「原段落已删除」；可在文章评论区用「重新绑定段落」把它挂到新段落。"
+        title={t("悬空评论")}
+        description={t("带段落锚定（maltose_block_ref）的评论总览。若锚定段落被删除/重构，评论会显示「原段落已删除」；可在文章评论区用「重新绑定段落」把它挂到新段落。")}
       />
       <Card>
         {items === null && (
-          <p className="text-sm text-muted-foreground">加载中…</p>
+          <p className="text-sm text-muted-foreground">{t("加载中…")}</p>
         )}
         {items && items.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            暂无带段落锚定的评论。
+
+            {t("暂无带段落锚定的评论。")}
           </p>
         )}
         {items && items.length > 0 && (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="py-2 pr-3 font-medium">评论 ID</th>
-                <th className="py-2 pr-3 font-medium">作者</th>
-                <th className="py-2 pr-3 font-medium">锚定段落</th>
-                <th className="py-2 pr-3 font-medium">评论摘要</th>
-                <th className="py-2 pr-3 font-medium">时间</th>
-                <th className="py-2 font-medium">操作</th>
+                <th className="py-2 pr-3 font-medium">{t("评论 ID")}</th>
+                <th className="py-2 pr-3 font-medium">{t("作者")}</th>
+                <th className="py-2 pr-3 font-medium">{t("锚定段落")}</th>
+                <th className="py-2 pr-3 font-medium">{t("评论摘要")}</th>
+                <th className="py-2 pr-3 font-medium">{t("时间")}</th>
+                <th className="py-2 font-medium">{t("操作")}</th>
               </tr>
             </thead>
             <tbody>
@@ -72,7 +74,8 @@ export function OrphansPage() {
                         rel="noreferrer"
                         className="text-xs font-semibold text-primary hover:underline"
                       >
-                        在文章内查看/重绑
+
+                        {t("在文章内查看/重绑")}
                       </a>
                     )}
                   </td>

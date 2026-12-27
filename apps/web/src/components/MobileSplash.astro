@@ -1,4 +1,5 @@
 ---
+import { t } from "@/lib/i18n/chrome";
 /**
  * Launch Splash (ADR-0045). Deliberately plain Astro + inline JS, not a React
  * island: it must paint on the very first frame (before hydration) and must
@@ -23,15 +24,13 @@ const { siteName = "Blog" } = Astro.props;
   data-mobile-splash
   role="button"
   tabindex="0"
-  aria-label="跳过开屏"
+  aria-label={t("chrome.skipSplash")}
 >
   <div class="mobile-splash-kicker">Maltose · Mobile</div>
   <div class="mobile-splash-seal">九</div>
   <div class="mobile-splash-title">{siteName}</div>
-  <div class="mobile-splash-slogan">
-    严于律己，宽以待人，<br />深自警省，讷言敏行
-  </div>
-  <div class="mobile-splash-hint">轻触任意位置跳过</div>
+  <div class="mobile-splash-slogan">{t("chrome.slogan")}</div>
+  <div class="mobile-splash-hint">{t("chrome.splashHint")}</div>
 </div>
 
 <style is:inline>
@@ -102,6 +101,7 @@ const { siteName = "Blog" } = Astro.props;
     font-weight: 600;
     line-height: 1.7;
     letter-spacing: 0.02em;
+    white-space: pre-line;
     color: rgba(234, 255, 246, 0.82);
     animation: mobile-splash-up 0.7s ease both 0.52s;
   }

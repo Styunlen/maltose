@@ -14,6 +14,7 @@ import {
   type ReactionEmojiPack,
   type ReactionPackEmoji,
 } from "../lib/api";
+import { tAdmin as t } from "../lib/i18n";
 
 type EmojiDraft = {
   id: number | null;
@@ -31,7 +32,7 @@ function pickMediaImage(): Promise<{ id: number; url: string } | null> {
   return new Promise((resolve) => {
     const wp = (window as unknown as { wp?: any }).wp;
     if (!wp || typeof wp.media !== "function") {
-      toast.error("WordPress 媒体库未加载，请刷新页面后重试");
+      toast.error(t("reaction.mediaMissing"));
       resolve(null);
       return;
     }
@@ -42,15 +43,15 @@ function pickMediaImage(): Promise<{ id: number; url: string } | null> {
       resolve(value);
     };
     const frame = wp.media({
-      title: "选择表情图片",
-      button: { text: "使用这张图片" },
+      title: t("reaction.chooseImageTitle"),
+      button: { text: t("reaction.useImage") },
       library: { type: "image" },
       multiple: false,
     });
     // Kadence Blocks injects a higher-priority Pexels tab into the Select
     // frame's router. If that tab becomes active on open, the WordPress media
     // library grid and its confirm toolbar are hidden; always land on the
-    // built-in library so the "使用这张图片" button is visible.
+    // built-in library so the confirm button is visible.
     frame.on("open", () => {
       try {
         const root = (frame.$el?.[0] ?? document) as ParentNode;
@@ -131,7 +132,7 @@ function PackCard({
       await adminApi.updateReactionPack(pack.id, payload);
       onChanged();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败");
+      toast.error(error instanceof Error ? error.message : t("reaction.saveError"));
       setName(pack.name);
       setSort(String(pack.sortOrder));
       setPickerScale(String(pack.pickerScale ?? 100));
@@ -195,24 +196,24 @@ function PackCard({
   };
 
   const removePack = async () => {
-    if (!window.confirm(`删除表情包「${pack.name}」？`)) return;
+    if (!window.confirm(t("reaction.deletePack", { name: pack.name }))) return;
     try {
       await adminApi.deleteReactionPack(pack.id);
-      toast.success("表情包已删除");
+      toast.success(t("reaction.deleted"));
       onChanged();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "删除失败");
+      toast.error(error instanceof Error ? error.message : t("reaction.deleteError"));
     }
   };
 
   const removeEmoji = async (emoji: ReactionPackEmoji) => {
-    if (!window.confirm(`删除表情「${emoji.name}」？`)) return;
+    if (!window.confirm(t("reaction.deleteEmoji", { name: emoji.name }))) return;
     try {
       await adminApi.deleteReactionEmoji(emoji.id);
-      toast.success("表情已删除");
+      toast.success(t("reaction.emojiDeleted"));
       onChanged();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "删除失败");
+      toast.error(error instanceof Error ? error.message : t("reaction.deleteError"));
     }
   };
 
@@ -221,7 +222,7 @@ function PackCard({
       await adminApi.updateReactionEmoji(emoji.id, { enabled });
       onChanged();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败");
+      toast.error(error instanceof Error ? error.message : t("reaction.saveError"));
     }
   };
 
@@ -239,10 +240,11 @@ function PackCard({
           }}
           disabled={busy}
           className="max-w-xs font-semibold"
-          aria-label="表情包名称"
+          aria-label={t("表情包名称")}
         />
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          排序
+
+          {t("排序")}
           <TextInput
             type="number"
             value={sort}
@@ -250,14 +252,15 @@ function PackCard({
             onBlur={commitSort}
             disabled={busy}
             className="w-20"
-            aria-label="表情包排序"
+            aria-label={t("表情包排序")}
           />
         </label>
         <label
           className="flex items-center gap-2 text-xs text-muted-foreground"
-          title="控制表情选择器网格密度（每列最小宽度）；未填固定像素时也联动图片大小；范围 80–400%"
+          title={t("控制表情选择器网格密度（每列最小宽度）；未填固定像素时也联动图片大小；范围 80–400%")}
         >
-          网格缩放
+
+          {t("网格缩放")}
           <TextInput
             type="number"
             min={80}
@@ -273,21 +276,22 @@ function PackCard({
             }}
             disabled={busy}
             className="w-20"
-            aria-label="表情包网格缩放百分比"
+            aria-label={t("表情包网格缩放百分比")}
           />
           <span>%</span>
         </label>
         <label
           className="flex items-center gap-2 text-xs text-muted-foreground"
-          title="固定表情选择器内图片的显示尺寸；范围 16–200 px，留空则跟随网格缩放；图片大于网格单元时会自动撑开网格"
+          title={t("固定表情选择器内图片的显示尺寸；范围 16–200 px，留空则跟随网格缩放；图片大于网格单元时会自动撑开网格")}
         >
-          表情像素
+
+          {t("表情像素")}
           <TextInput
             type="number"
             min={16}
             max={200}
             step={4}
-            placeholder="跟随缩放"
+            placeholder={t("跟随缩放")}
             value={pickerSizePx}
             onChange={(event) => setPickerSizePx(event.target.value)}
             onBlur={commitPickerSizePx}
@@ -298,35 +302,39 @@ function PackCard({
             }}
             disabled={busy}
             className="w-24"
-            aria-label="表情包固定像素大小"
+            aria-label={t("表情包固定像素大小")}
           />
           <span>px</span>
         </label>
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          启用
+
+          {t("启用")}
           <Switch
             checked={pack.enabled}
-            label={`${pack.name} 启用`}
+            label={t("reaction.enableLabel", { name: pack.name })}
             onChange={(value) => void savePack({ enabled: value })}
           />
         </label>
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" onClick={removePack} title="删除表情包">
+          <Button variant="ghost" onClick={removePack} title={t("删除表情包")}>
             <Trash2 className="size-4" />
           </Button>
         </div>
       </div>
 
       <div className="mb-4 rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-        <span className="font-medium text-foreground">网格缩放</span>{" "}
-        调整表情选择器网格密度与列数（80–400%）；{" "}
-        <span className="font-medium text-foreground">表情像素</span>{" "}
-        固定图片显示大小（16–200 px，留空跟随缩放）；图片大于网格单元时会自动撑开网格。
+        <span className="font-medium text-foreground">{t("网格缩放")}</span>{" "}
+
+        {t("调整表情选择器网格密度与列数（80–400%）；")}{" "}
+        <span className="font-medium text-foreground">{t("表情像素")}</span>{" "}
+
+        {t("固定图片显示大小（16–200 px，留空跟随缩放）；图片大于网格单元时会自动撑开网格。")}
       </div>
 
       {pack.emojis.length === 0 ? (
         <p className="py-3 text-xs text-muted-foreground">
-          这个表情包还没有表情。
+
+          {t("这个表情包还没有表情。")}
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
@@ -344,12 +352,12 @@ function PackCard({
                     loading="lazy"
                   />
                 ) : (
-                  <span className="text-[10px] text-muted-foreground">无图</span>
+                  <span className="text-[10px] text-muted-foreground">{t("无图")}</span>
                 )}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold">
-                  {emoji.name || "（未命名）"}
+                  {emoji.name || t("（未命名）")}
                 </div>
                 <div className="truncate text-[11px] text-muted-foreground">
                   {emoji.key}
@@ -357,14 +365,14 @@ function PackCard({
                 <div className="mt-1.5 flex items-center gap-2">
                   <Switch
                     checked={emoji.enabled}
-                    label={`${emoji.name} 启用`}
+                    label={t("reaction.enableLabel", { name: emoji.name })}
                     onChange={(value) => void toggleEmoji(emoji, value)}
                   />
                   <button
                     type="button"
                     className="ml-auto inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                    title="编辑"
-                    aria-label="编辑表情"
+                    title={t("编辑")}
+                    aria-label={t("编辑表情")}
                     onClick={() => onEditEmoji(pack, emoji)}
                   >
                     <Pencil className="size-3.5" />
@@ -372,8 +380,8 @@ function PackCard({
                   <button
                     type="button"
                     className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
-                    title="删除"
-                    aria-label="删除表情"
+                    title={t("删除")}
+                    aria-label={t("删除表情")}
                     onClick={() => void removeEmoji(emoji)}
                   >
                     <Trash2 className="size-3.5" />
@@ -388,7 +396,8 @@ function PackCard({
       <div className="mt-4">
         <Button variant="secondary" onClick={() => onAddEmoji(pack)}>
           <Plus className="size-4" />
-          添加表情
+
+          {t("添加表情")}
         </Button>
       </div>
     </Card>
@@ -408,7 +417,7 @@ export function ReactionPacksPage() {
       .listReactionPacks()
       .then(({ packs: list }) => setPacks(list))
       .catch((error) =>
-        toast.error(error instanceof Error ? error.message : "加载失败"),
+        toast.error(error instanceof Error ? error.message : t("reaction.loadError")),
       );
   }, []);
 
@@ -419,18 +428,18 @@ export function ReactionPacksPage() {
   const createPack = async () => {
     const name = packName.trim();
     if (!name) {
-      toast.error("请输入表情包名称");
+      toast.error(t("reaction.nameRequired"));
       return;
     }
     setSavingPack(true);
     try {
       await adminApi.createReactionPack({ name, enabled: true });
-      toast.success("表情包已创建");
+      toast.success(t("reaction.created"));
       setPackName("");
       setCreatingPack(false);
       load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "创建失败");
+      toast.error(error instanceof Error ? error.message : t("reaction.createError"));
     } finally {
       setSavingPack(false);
     }
@@ -480,11 +489,11 @@ export function ReactionPacksPage() {
   const saveEmoji = async () => {
     if (!draft) return;
     if (!draft.name.trim()) {
-      toast.error("请输入表情名称");
+      toast.error(t("reaction.emojiNameRequired"));
       return;
     }
     if (!draft.attachmentId) {
-      toast.error("请选择表情图片");
+      toast.error(t("reaction.emojiImageRequired"));
       return;
     }
     setSavingEmoji(true);
@@ -501,15 +510,15 @@ export function ReactionPacksPage() {
       };
       if (draft.id === null) {
         await adminApi.createReactionEmoji(draft.packId, payload);
-        toast.success("表情已添加");
+        toast.success(t("reaction.emojiAdded"));
       } else {
         await adminApi.updateReactionEmoji(draft.id, payload);
-        toast.success("表情已保存");
+        toast.success(t("reaction.emojiSaved"));
       }
       setDraft(null);
       load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败");
+      toast.error(error instanceof Error ? error.message : t("reaction.saveError"));
     } finally {
       setSavingEmoji(false);
     }
@@ -518,31 +527,32 @@ export function ReactionPacksPage() {
   return (
     <>
       <PageHeader
-        title="互动表情"
-        description="管理自定义 reaction 表情包：前台按表情包分组展示，支持后台增删改、启停与排序。每个表情包可分别设置选择器网格缩放（80–400%）与可选固定像素大小（16–200 px），不影响 reaction 胶囊。"
+        title={t("互动表情")}
+        description={t("管理自定义 reaction 表情包：前台按表情包分组展示，支持后台增删改、启停与排序。每个表情包可分别设置选择器网格缩放（80–400%）与可选固定像素大小（16–200 px），不影响 reaction 胶囊。")}
         actions={
           <Button onClick={() => setCreatingPack(true)} disabled={creatingPack}>
             <Plus className="size-4" />
-            新建表情包
+
+            {t("新建表情包")}
           </Button>
         }
       />
 
       {creatingPack && (
         <Card className="mb-4">
-          <div className="mb-3 text-sm font-semibold">新建表情包</div>
-          <Field label="表情包名称">
+          <div className="mb-3 text-sm font-semibold">{t("新建表情包")}</div>
+          <Field label={t("表情包名称")}>
             <TextInput
               value={packName}
               onChange={(event) => setPackName(event.target.value)}
-              placeholder="例如：日常、猫咪、摸鱼"
+              placeholder={t("例如：日常、猫咪、摸鱼")}
               maxLength={80}
               autoFocus
             />
           </Field>
           <div className="mt-2 flex gap-2">
             <Button onClick={createPack} disabled={savingPack}>
-              {savingPack ? "创建中…" : "创建"}
+              {savingPack ? t("创建中…") : t("创建")}
             </Button>
             <Button
               variant="secondary"
@@ -551,7 +561,8 @@ export function ReactionPacksPage() {
                 setPackName("");
               }}
             >
-              取消
+
+              {t("取消")}
             </Button>
           </div>
         </Card>
@@ -559,13 +570,14 @@ export function ReactionPacksPage() {
 
       {packs === null && (
         <Card>
-          <p className="py-2 text-sm text-muted-foreground">加载中…</p>
+          <p className="py-2 text-sm text-muted-foreground">{t("加载中…")}</p>
         </Card>
       )}
       {packs && packs.length === 0 && (
         <Card>
           <p className="py-2 text-sm text-muted-foreground">
-            还没有自定义表情包，点击右上角「新建表情包」开始添加。
+
+            {t("还没有自定义表情包，点击右上角「新建表情包」开始添加。")}
           </p>
         </Card>
       )}
@@ -584,25 +596,25 @@ export function ReactionPacksPage() {
           <div className="w-full max-w-lg rounded-xl border border-border bg-card p-5 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
               <div className="text-sm font-semibold">
-                {draft.id === null ? "添加表情" : "编辑表情"}
+                {draft.id === null ? t("添加表情") : t("编辑表情")}
               </div>
               <button
                 type="button"
                 className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => setDraft(null)}
-                aria-label="关闭"
+                aria-label={t("关闭")}
               >
                 <X className="size-4" />
               </button>
             </div>
 
-            <Field label="表情图片">
+            <Field label={t("表情图片")}>
               <div className="flex items-center gap-3">
                 <div className="flex size-16 items-center justify-center rounded-lg border border-border bg-muted">
                   {draft.attachmentUrl ? (
                     <img
                       src={draft.attachmentUrl}
-                      alt="表情预览"
+                      alt={t("表情预览")}
                       className="size-14 object-contain"
                     />
                   ) : (
@@ -610,21 +622,22 @@ export function ReactionPacksPage() {
                   )}
                 </div>
                 <Button variant="secondary" onClick={() => void chooseImage()}>
-                  从媒体库选择
+
+                  {t("从媒体库选择")}
                 </Button>
               </div>
             </Field>
-            <Field label="名称" description="显示在提示与搜索中。">
+            <Field label={t("名称")} description={t("显示在提示与搜索中。")}>
               <TextInput
                 value={draft.name}
                 onChange={(event) => patchDraft({ name: event.target.value })}
                 maxLength={80}
-                placeholder="例如：猫猫点赞"
+                placeholder={t("例如：猫猫点赞")}
               />
             </Field>
             <Field
-              label="关键词"
-              description="空格或逗号分隔，用于表情选择器搜索。"
+              label={t("关键词")}
+              description={t("空格或逗号分隔，用于表情选择器搜索。")}
             >
               <TextInput
                 value={draft.keywords}
@@ -636,11 +649,11 @@ export function ReactionPacksPage() {
               />
             </Field>
             <Field
-              label="自定义 ID"
+              label={t("自定义 ID")}
               description={
                 draft.id === null
-                  ? "可选，留空则使用媒体库附件 ID；创建后不可修改。"
-                  : `创建后不可修改（当前：${draft.customId || "附件 ID"}）`
+                  ? t("可选，留空则使用媒体库附件 ID；创建后不可修改。")
+                  : t("reaction.customIdEditHelp", { value: draft.customId || t("reaction.currentAttachmentId") })
               }
             >
               <TextInput
@@ -649,20 +662,20 @@ export function ReactionPacksPage() {
                   patchDraft({ customId: event.target.value })
                 }
                 disabled={draft.id !== null}
-                placeholder="留空使用附件 ID"
+                placeholder={t("留空使用附件 ID")}
                 maxLength={64}
                 spellCheck={false}
               />
             </Field>
             <div className="grid grid-cols-2 gap-4">
-              <Field label="启用">
+              <Field label={t("启用")}>
                 <Switch
                   checked={draft.enabled}
-                  label="启用表情"
+                  label={t("启用表情")}
                   onChange={(value) => patchDraft({ enabled: value })}
                 />
               </Field>
-              <Field label="排序">
+              <Field label={t("排序")}>
                 <TextInput
                   type="number"
                   value={String(draft.sortOrder)}
@@ -674,10 +687,11 @@ export function ReactionPacksPage() {
             </div>
             <div className="mt-2 flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setDraft(null)}>
-                取消
+
+                {t("取消")}
               </Button>
               <Button onClick={saveEmoji} disabled={savingEmoji}>
-                {savingEmoji ? "保存中…" : "保存"}
+                {savingEmoji ? t("保存中…") : t("保存")}
               </Button>
             </div>
           </div>

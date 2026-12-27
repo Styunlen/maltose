@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { t as c } from "@/lib/i18n/chrome";
 
 // Intercept clicks on external links site-wide and ask for confirmation
 // before navigating away (see ADR-0022). Uses document-level event delegation
@@ -40,24 +41,24 @@ export default function ExternalLinkGuard() {
       onOpenChange={(o) => {
         if (!o) setPendingUrl(null);
       }}
-      title="即将离开本站"
+      title={c("chrome.externalTitle")}
       description={
         pendingUrl ? (
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm text-muted-foreground">您即将访问外部网站：</span>
+            <span className="text-sm text-muted-foreground">{c("chrome.externalMessage")}</span>
             <code
               className="block max-w-full rounded-md bg-muted px-2 py-1.5 text-xs text-foreground break-all font-mono"
             >
               {pendingUrl}
             </code>
             <span className="text-xs text-muted-foreground mt-0.5">
-              请注意信息安全，谨慎操作。
+              {c("chrome.externalWarning")}
             </span>
           </div>
         ) : undefined
       }
-      confirmLabel="继续访问"
-      cancelLabel="取消"
+      confirmLabel={c("chrome.continue")}
+      cancelLabel={c("chrome.cancel")}
       confirmVariant="primary"
       onConfirm={() => {
         if (pendingUrl) {

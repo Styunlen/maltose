@@ -19,6 +19,7 @@ import {
   countContentWords,
 } from "@/api/ssr";
 import { logger } from "@/lib/logger";
+import { t } from "@/lib/i18n/browse";
 
 Astro.response.headers.set("Cache-Control", "max-age=600");
 
@@ -112,7 +113,7 @@ for (let i = 29; i >= 0; i--) {
   rhythm.push({
     label: `${d.getMonth() + 1}/${d.getDate()}`,
     value: dayCounts.get(iso) || 0,
-    title: `${iso} · ${dayCounts.get(iso) || 0} 篇`,
+    title: `${iso} · ${t((dayCounts.get(iso) || 0) === 1 ? "browse.stats.postCountOne" : "browse.stats.postCount", { count: dayCounts.get(iso) || 0 })}`,
   });
 }
 const rhythmTotal = rhythm.reduce((s, r) => s + r.value, 0);
@@ -124,7 +125,7 @@ for (const p of posts) {
   if (y) yearCounts.set(y, (yearCounts.get(y) || 0) + 1);
 }
 const yearly = [...yearCounts.entries()]
-  .map(([label, value]) => ({ label, value, title: `${label} 年 · ${value} 篇` }))
+  .map(([label, value]) => ({ label, value, title: `${label} · ${t(value === 1 ? "browse.stats.postCountOne" : "browse.stats.postCount", { count: value })}` }))
   .sort((a, b) => a.label.localeCompare(b.label));
 
 // ── 分类占比（Top 12）──
@@ -136,7 +137,7 @@ const categoryItems = categories.slice(0, 12).map((c: any) => ({
 }));
 ---
 
-<MainLayout title="站点数据看板">
+<MainLayout title={t("browse.stats.title")}>
   <div
     style={{
       maxWidth: 760,
@@ -146,15 +147,15 @@ const categoryItems = categories.slice(0, 12).map((c: any) => ({
     }}
   >
     <h1 style={{ fontSize: "1.5rem", fontWeight: 800, marginBottom: "0.25rem" }}>
-      📊 站点数据看板
+      📊 {t("browse.stats.title")}
     </h1>
     <p style={{ fontSize: "0.85rem", color: "var(--muted-foreground)", marginBottom: "1rem" }}>
-      这个博客到今天为止，长成了什么样子
+      {t("browse.stats.subtitle")}
     </p>
 
     {hasError ? (
       <p style={{ color: "var(--muted-foreground)", textAlign: "center", padding: "2rem" }}>
-        数据加载失败，请稍后重试
+        {t("browse.stats.error")}
       </p>
     ) : (
       <>
@@ -166,7 +167,7 @@ const categoryItems = categories.slice(0, 12).map((c: any) => ({
           avgInterval={avgInterval}
         />
 
-        {/* 近 30 天发布节奏 */}
+        {/* Recent publishing rhythm */}
         <section
           style={{
             background: "var(--card)",
@@ -177,15 +178,15 @@ const categoryItems = categories.slice(0, 12).map((c: any) => ({
           }}
         >
           <h2 style={{ fontSize: "0.95rem", fontWeight: 700, marginBottom: "0.25rem" }}>
-            近 30 天发布节奏
+            {t("browse.stats.rhythm")}
             <span style={{ fontSize: "0.75rem", color: "var(--muted-foreground)", fontWeight: 400, marginLeft: "0.5rem" }}>
-              共 {rhythmTotal} 篇
+              {t(rhythmTotal === 1 ? "browse.stats.postsCountOne" : "browse.stats.postsCount", { count: rhythmTotal })}
             </span>
           </h2>
           <BarChart data={rhythm} height={120} />
         </section>
 
-        {/* 年度产出 */}
+        {/* Yearly output */}
         <section
           style={{
             background: "var(--card)",
@@ -196,12 +197,12 @@ const categoryItems = categories.slice(0, 12).map((c: any) => ({
           }}
         >
           <h2 style={{ fontSize: "0.95rem", fontWeight: 700, marginBottom: "0.25rem" }}>
-            年度产出
+            {t("browse.stats.yearly")}
           </h2>
           <BarChart data={yearly} height={120} />
         </section>
 
-        {/* 分类占比 */}
+        {/* Category share */}
         {categoryItems.length > 0 && (
           <section
             style={{
@@ -213,13 +214,13 @@ const categoryItems = categories.slice(0, 12).map((c: any) => ({
             }}
           >
             <h2 style={{ fontSize: "0.95rem", fontWeight: 700, marginBottom: "0.75rem" }}>
-              分类占比
+              {t("browse.stats.categoryShare")}
             </h2>
             <ProgressBars items={categoryItems} />
           </section>
         )}
 
-        {/* 最勤评论者 */}
+        {/* Top commenters */}
         {commenters.length > 0 && (
           <section
             style={{
@@ -231,13 +232,13 @@ const categoryItems = categories.slice(0, 12).map((c: any) => ({
             }}
           >
             <h2 style={{ fontSize: "0.95rem", fontWeight: 700, marginBottom: "0.75rem" }}>
-              最勤评论者
+              {t("browse.stats.topCommenters")}
             </h2>
             <Leaderboard items={commenters} limit={10} />
           </section>
         )}
 
-        {/* 评论者地域分布 */}
+        {/* Commenter locations */}
         {provinces.length + countries.length > 0 && (
           <section
             style={{
@@ -249,9 +250,9 @@ const categoryItems = categories.slice(0, 12).map((c: any) => ({
             }}
           >
             <h2 style={{ fontSize: "0.95rem", fontWeight: 700, marginBottom: "0.25rem" }}>
-              评论者地域分布
+              {t("browse.stats.geo")}
               <span style={{ fontSize: "0.75rem", color: "var(--muted-foreground)", fontWeight: 400, marginLeft: "0.5rem" }}>
-                已定位 {geoResolved.toLocaleString()} / {geoTotal.toLocaleString()} 条评论
+                {t("browse.stats.geoResolved", { resolved: geoResolved.toLocaleString(), total: geoTotal.toLocaleString() })}
               </span>
             </h2>
             <div
@@ -264,20 +265,20 @@ const categoryItems = categories.slice(0, 12).map((c: any) => ({
             >
               <div>
                 <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--muted-foreground)", marginBottom: "0.5rem" }}>
-                  省份榜
+                  {t("browse.stats.provinces")}
                 </div>
                 <Leaderboard items={provinces} limit={12} />
               </div>
               <div>
                 <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--muted-foreground)", marginBottom: "0.5rem" }}>
-                  国家 / 地区榜
+                  {t("browse.stats.countries")}
                 </div>
                 <Leaderboard items={countries} limit={12} />
               </div>
             </div>
             {geoUpdatedAt && (
               <p style={{ fontSize: "0.72rem", color: "var(--muted-foreground)", marginTop: "0.75rem", textAlign: "right" }}>
-                数据更新于 {geoUpdatedAt}
+                {t("browse.stats.updated", { time: geoUpdatedAt })}
               </p>
             )}
           </section>

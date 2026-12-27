@@ -5,6 +5,7 @@ import { Moon, Sun } from "lucide-react";
 import { useStore } from "@nanostores/react";
 import { Button } from "@/components/ui/button";
 import { themeStore, initTheme, toggleTheme } from "@/stores/theme-store";
+import { t } from "@/lib/i18n/chrome";
 
 /**
  * Dark-mode toggle. Shares the module-level theme atom (theme-store) so the
@@ -23,8 +24,8 @@ export default function ThemeToggle() {
   }, []);
 
   const dark = theme === "dark";
-  const label = dark ? "切换到浅色模式" : "切换到深色模式";
-  const title = dark ? "浅色模式" : "深色模式";
+  const label = dark ? t("chrome.themeToLight") : t("chrome.themeToDark");
+  const title = dark ? t("chrome.themeLight") : t("chrome.themeDark");
 
   return (
     <Button
@@ -32,8 +33,8 @@ export default function ThemeToggle() {
       size="icon"
       className="size-8 rounded-xl hover:bg-primary/20 hover:text-primary transition-all duration-200"
       onClick={toggleTheme}
-      aria-label={mounted ? label : "切换主题"}
-      title={mounted ? title : "切换主题"}
+      aria-label={mounted ? label : t("chrome.theme")}
+      title={mounted ? title : t("chrome.theme")}
     >
       {!mounted ? (
         <Moon data-icon="inline-start" className="opacity-0" />

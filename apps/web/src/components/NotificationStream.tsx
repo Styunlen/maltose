@@ -11,6 +11,8 @@ import {
 } from "@/lib/notification-state";
 import { notificationToastTitle } from "@/lib/notification-copy";
 import { markNotifications } from "@/api/web/notifications";
+import { localizedHref } from "@/lib/i18n";
+import { messages as t } from "@/lib/i18n/account";
 
 const POLL_INTERVAL = 30_000;
 
@@ -66,13 +68,13 @@ export default function NotificationStream() {
         type: "info",
         timeout: 8000,
         action: {
-          label: "查看",
+          label: t("account.view"),
           onClick: () => {
             void markNotifications(
               { ids: [payload.id] },
               { keepalive: true, silent: true },
             ).catch(() => undefined);
-            if (payload.url) window.location.href = payload.url;
+            if (payload.url) window.location.href = localizedHref(payload.url);
           },
         },
       });

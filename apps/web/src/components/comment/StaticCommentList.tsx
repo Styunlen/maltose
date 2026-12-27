@@ -1,4 +1,5 @@
 import * as React from "react";
+import { t } from "@/lib/i18n/discussion";
 import { MessageGroup } from "@/components/ui/message";
 import { ChatMessage } from "./ChatMessage";
 import {
@@ -18,7 +19,7 @@ import {
  */
 export function StaticCommentList({
   comments,
-  label = "文章群聊",
+  label = t("groupChat"),
   limit = 20,
 }: {
   comments: FlatComment[];

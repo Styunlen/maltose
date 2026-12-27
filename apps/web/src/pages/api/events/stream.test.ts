@@ -30,6 +30,7 @@ describe("public decorations SSE stream", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/event-stream");
     expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("connection")).toBe("keep-alive");
     expect(response.headers.get("x-accel-buffering")).toBe("no");
     expect(onlineUserCount()).toBe(before + 1);
     const reader = response.body!.getReader();
@@ -68,6 +69,22 @@ describe("public decorations SSE stream", () => {
     expect(response.status).toBe(200);
     expect(onlineUserCount()).toBe(before + 1);
     abort.abort();
+    await Promise.resolve();
+    expect(onlineUserCount()).toBe(before);
+  });
+
+  it("releases subscriptions when the reader cancels the stream", async () => {
+    const before = onlineUserCount();
+    const { context } = makeContext(
+      "http://localhost/api/events/stream?channels=post%3A1591",
+    );
+    const response = await GET(context);
+    expect(response.status).toBe(200);
+    expect(onlineUserCount()).toBe(before + 1);
+    const reader = response.body!.getReader();
+    const chunk = await reader.read();
+    expect(new TextDecoder().decode(chunk.value)).toContain(": connected");
+    await reader.cancel();
     await Promise.resolve();
     expect(onlineUserCount()).toBe(before);
   });

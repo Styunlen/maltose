@@ -20,6 +20,8 @@ import {
   saveNotificationPreferences,
   saveNotificationSubscription,
 } from "@/api/web/notifications";
+import { localizedHref } from "@/lib/i18n";
+import { messages as t } from "@/lib/i18n/account";
 import type {
   NotificationPreferences,
   NotificationSubscription,
@@ -83,7 +85,7 @@ export default function NotificationSettings() {
       .catch((err) => {
         if (!cancelled) {
           setError(
-            err instanceof Error && err.message ? err.message : "读取订阅失败",
+            err instanceof Error && err.message ? err.message : t("account.readSubscriptionsFailed"),
           );
         }
       })
@@ -107,7 +109,7 @@ export default function NotificationSettings() {
           setPrefsError(
             err instanceof Error && err.message
               ? err.message
-              : "读取互动通知偏好失败",
+              : t("account.readInteractionPreferencesFailed"),
           );
         }
       })
@@ -130,14 +132,14 @@ export default function NotificationSettings() {
     try {
       const data = await saveNotificationPreferences({ [field]: value });
       if (!data?.preferences) {
-        throw new Error(data?.error || "保存失败");
+        throw new Error(data?.error || t("account.saveFailed"));
       }
       setPrefs(data.preferences);
-      toast.success("互动通知设置已保存");
+      toast.success(t("account.interactionSettingsSaved"));
     } catch (err) {
       setPrefs(previous);
       if (!(err instanceof BrowserClientError)) {
-        toast.error("保存失败", err instanceof Error ? err.message : undefined);
+        toast.error(t("account.saveFailedTitle"), err instanceof Error ? err.message : undefined);
       }
     } finally {
       setSavingPref(null);
@@ -161,20 +163,20 @@ export default function NotificationSettings() {
         ...fields,
       });
       if (!data?.subscription) {
-        throw new Error(data?.error || "保存失败");
+        throw new Error(data?.error || t("account.saveFailed"));
       }
       setItems((list) =>
         list.map((entry) =>
           entry.postId === item.postId ? data.subscription! : entry,
         ),
       );
-      toast.success("邮件通知设置已保存");
+      toast.success(t("account.emailSettingsSaved"));
     } catch (err) {
       setItems((list) =>
         list.map((entry) => (entry.postId === item.postId ? previous : entry)),
       );
       if (!(err instanceof BrowserClientError)) {
-        toast.error("保存失败", err instanceof Error ? err.message : undefined);
+        toast.error(t("account.saveFailedTitle"), err instanceof Error ? err.message : undefined);
       }
     } finally {
       setSaving(null);
@@ -185,19 +187,19 @@ export default function NotificationSettings() {
     <div className="mx-auto w-full max-w-2xl pb-16">
       <div className="mb-4 flex items-center gap-2">
         <a
-          href="/me"
-          aria-label="返回我的"
+          href={localizedHref("/me")}
+          aria-label={t("account.backToMe")}
           className="hidden size-8 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:flex"
         >
           <ArrowLeft className="size-4" />
         </a>
-        <h1 className="font-display text-xl font-bold">通知设置</h1>
+        <h1 className="font-display text-xl font-bold">{t("account.notificationSettings")}</h1>
         <a
-          href="/me/notifications"
+          href={localizedHref("/me/notifications")}
           className="ml-auto flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Inbox className="size-3.5" />
-          消息中心
+          {t("account.notificationCenter")}
         </a>
       </div>
 
@@ -207,8 +209,7 @@ export default function NotificationSettings() {
             <BellRing className="size-4" />
           </span>
           <div className="min-w-0 text-xs leading-6 text-muted-foreground">
-            站内消息会一直保留，不受这里的开关影响。关闭邮件后仍可在消息中心查看；
-            随时可以在这里或邮件底部重新打开。
+            {t("account.manageEmailIntro")}
           </div>
         </div>
       </div>
@@ -219,15 +220,15 @@ export default function NotificationSettings() {
             <SmilePlus className="size-4" />
           </span>
           <div className="min-w-0">
-            <div className="text-sm font-semibold">互动通知</div>
+            <div className="text-sm font-semibold">{t("account.interactionNotifications")}</div>
             <div className="mt-0.5 text-xs leading-6 text-muted-foreground">
-              有人给文章、评论或说说添加 reaction 时通知你。
+              {t("account.interactionIntro")}
             </div>
           </div>
         </div>
         {prefsLoading ? (
           <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" /> 加载中…
+            <Loader2 className="size-3.5 animate-spin" /> {t("account.loading")}
           </div>
         ) : (
           <div className="space-y-2">
@@ -235,16 +236,16 @@ export default function NotificationSettings() {
               <div className="flex min-w-0 items-center gap-2">
                 <BellRing className="size-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold">站内通知</div>
+                  <div className="text-xs font-semibold">{t("account.inSiteNotifications")}</div>
                   <div className="text-[0.65rem] text-muted-foreground">
-                    有人给我的内容添加反应时发送站内消息
+                    {t("account.inSiteNotificationDetail")}
                   </div>
                 </div>
               </div>
               <Toggle
                 checked={prefs.reactionInSite}
                 disabled={savingPref !== null}
-                label="互动站内通知"
+                label={t("account.interactionInSiteLabel")}
                 onChange={() =>
                   void updatePreference("reactionInSite", !prefs.reactionInSite)
                 }
@@ -254,16 +255,16 @@ export default function NotificationSettings() {
               <div className="flex min-w-0 items-center gap-2">
                 <Mail className="size-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold">邮件通知</div>
+                  <div className="text-xs font-semibold">{t("account.emailNotifications")}</div>
                   <div className="text-[0.65rem] text-muted-foreground">
-                    5 分钟内的多条互动会合并成一封邮件，可随时退订
+                    {t("account.emailNotificationDetail")}
                   </div>
                 </div>
               </div>
               <Toggle
                 checked={prefs.reactionEmail}
                 disabled={savingPref !== null}
-                label="互动邮件通知"
+                label={t("account.interactionEmailLabel")}
                 onChange={() =>
                   void updatePreference("reactionEmail", !prefs.reactionEmail)
                 }
@@ -284,14 +285,14 @@ export default function NotificationSettings() {
 
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-16 text-xs text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> 加载中…
+          <Loader2 className="size-4 animate-spin" /> {t("account.loading")}
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-border/50 bg-card/60 py-16 text-center text-xs text-muted-foreground">
           <MailX className="size-6" />
-          还没有订阅任何文章
+          {t("account.noSubscriptions")}
           <span className="mt-1 text-[0.65rem] text-muted-foreground/70">
-            在文章下发表评论后会自动订阅这篇文章
+            {t("account.autoSubscribeIntro")}
           </span>
         </div>
       ) : (
@@ -305,7 +306,7 @@ export default function NotificationSettings() {
               >
                 <div className="flex items-start gap-2">
                   <a
-                    href={item.postUrl}
+                    href={localizedHref(item.postUrl)}
                     className="min-w-0 flex-1 truncate text-sm font-semibold transition-colors hover:text-primary"
                   >
                     {item.postTitle}
@@ -320,17 +321,17 @@ export default function NotificationSettings() {
                       <MessageSquareReply className="size-4 shrink-0 text-muted-foreground" />
                       <div className="min-w-0">
                         <div className="text-xs font-semibold">
-                          有人回复我时发邮件
+                          {t("account.emailOnReply")}
                         </div>
                         <div className="text-[0.65rem] text-muted-foreground">
-                          你在该文章的评论被回复时发送
+                          {t("account.replyEmailDetail")}
                         </div>
                       </div>
                     </div>
                     <Toggle
                       checked={item.emailReply}
                       disabled={busy}
-                      label={`${item.postTitle}：回复邮件`}
+                      label={`${item.postTitle}: ${t("account.replyEmailLabel")}`}
                       onChange={() =>
                         void update(item, { emailReply: !item.emailReply })
                       }
@@ -341,17 +342,17 @@ export default function NotificationSettings() {
                       <Mail className="size-4 shrink-0 text-muted-foreground" />
                       <div className="min-w-0">
                         <div className="text-xs font-semibold">
-                          这篇文章有新评论时发邮件
+                          {t("account.emailOnNewComment")}
                         </div>
                         <div className="text-[0.65rem] text-muted-foreground">
-                          同一篇文章 5 分钟内的多条评论会合并成一封
+                          {t("account.newCommentsEmailDetail")}
                         </div>
                       </div>
                     </div>
                     <Toggle
                       checked={item.emailPost}
                       disabled={busy}
-                      label={`${item.postTitle}：新评论邮件`}
+                      label={`${item.postTitle}: ${t("account.newCommentsEmailLabel")}`}
                       onChange={() =>
                         void update(item, { emailPost: !item.emailPost })
                       }

@@ -301,6 +301,14 @@ export async function getNodeByURI(
             content
             commentCount
             commentStatus
+            momentTags {
+              nodes {
+                databaseId
+                name
+                slug
+                uri
+              }
+            }
             comments(first: 100, where: { order: DESC }) {
               pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
               nodes {
@@ -720,6 +728,22 @@ export async function siteSearchQuery(search: string, first = 50) {
               sourceUrl
             }
           }
+        }
+      }
+      moments(
+        first: $first
+        where: { search: $search, orderby: { field: DATE, order: DESC } }
+      ) {
+        pageInfo {
+          hasNextPage
+        }
+        nodes {
+          databaseId
+          date
+          uri
+          title
+          content
+          commentCount
         }
       }
       comments(

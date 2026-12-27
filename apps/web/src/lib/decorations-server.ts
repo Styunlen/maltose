@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { feedback } from "./i18n/feedback";
 import {
   buildDecorationSnapshot,
   findDecorationPack,
@@ -264,7 +265,7 @@ export async function getDecorationPreviewSnapshot(
   if (query.pack) {
     const forced = forcedPreviewConfig(config, query.pack);
     if (!forced) {
-      return { status: "invalid-query", details: "指定的预览装饰包不存在" };
+      return { status: "invalid-query", details: feedback("previewPack") };
     }
     config = forced.config;
     forcedPackId = forced.forcedPackId;
@@ -277,11 +278,11 @@ export async function getDecorationPreviewSnapshot(
   if (query.sim) {
     const parsed = parseLocalDateTimeString(query.sim);
     if (!parsed) {
-      return { status: "invalid-query", details: "模拟时间格式无效" };
+      return { status: "invalid-query", details: feedback("previewTime") };
     }
     const epoch = resolveWallToEpoch(timezone, parsed);
     if (epoch === null) {
-      return { status: "invalid-query", details: "模拟时间不在支持范围" };
+      return { status: "invalid-query", details: feedback("previewRange") };
     }
     evaluatedAt = epoch;
     simulated = true;

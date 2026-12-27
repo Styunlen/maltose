@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { t } from "@/lib/i18n/discussion";
 import MemberPanel, {
   MemberAvatar,
   type GroupMember,
@@ -66,9 +67,9 @@ export default function GroupChatHeader({
         <div className="flex flex-col gap-0.5">
           <span className="text-lg font-extrabold tracking-tight">{title}</span>
           <span className="text-xs text-muted-foreground">
-            <b className="font-bold text-foreground">{memberCount}</b> 位成员 ·{" "}
-            <b className="font-bold text-foreground">{messageCount}</b> 条消息
-            {closed && <span className="ml-2">📕 群聊已关闭</span>}
+            <b className="font-bold text-foreground">{memberCount}</b> {t(memberCount === 1 ? "memberSuffixOne" : "memberSuffixMany")} ·{" "}
+            <b className="font-bold text-foreground">{messageCount}</b> {t(messageCount === 1 ? "messageOne" : "messageMany", { count: messageCount })}
+            {closed && <span className="ml-2">{t("groupClosed")}</span>}
           </span>
         </div>
 
@@ -79,13 +80,13 @@ export default function GroupChatHeader({
             onClick={() => setOpen(true)}
             aria-haspopup="dialog"
             aria-expanded={open}
-            aria-label="查看群成员"
-            title="查看成员"
+            aria-label={t("viewMembers")}
+            title={t("viewMember")}
           >
             <span className="flex -space-x-2">
               {self && (
                 <MemberAvatar
-                  name={self.name ?? "我"}
+                  name={self.name ?? t("me")}
                   avatarUrl={self.avatarUrl}
                   size={28}
                   className="border-2 border-card ring-1 ring-border"
@@ -107,7 +108,7 @@ export default function GroupChatHeader({
               )}
             </span>
             <span className="text-[0.72rem] text-muted-foreground transition-colors group-hover:text-primary">
-              查看成员
+              {t("viewMember")}
             </span>
           </button>
         )}

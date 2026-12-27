@@ -1,17 +1,18 @@
 ---
-
+import { localizedHref } from "@/lib/i18n";
+import { translatedNavLabel } from "@/lib/i18n/chrome";
 const {menu, generalSettings} = Astro.props;
 
 ---
 
 <header>
-    <div><a href="/" class='site-name'>{generalSettings.title}</a></div>
+    <div><a href={localizedHref("/")} class='site-name'>{generalSettings.title}</a></div>
     <div class="hamburger">&#9776;</div>
     <nav>
         <ul>
         {menu.menuItems.nodes.map(menuItem => {
             return (<li>
-                        <a href={menuItem.uri || '/'}>{menuItem.label}</a>
+                        <a href={localizedHref(menuItem.uri || '/')}>{translatedNavLabel(menuItem.uri || '/', menuItem.label)}</a>
                     </li>)
             })}
         </ul>

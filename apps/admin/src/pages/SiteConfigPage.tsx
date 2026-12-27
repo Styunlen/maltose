@@ -2,6 +2,7 @@ import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, Card, Field, PageHeader, Switch } from "../components";
 import { toast } from "../lib/toast";
+import { tAdmin as t } from "../lib/i18n";
 import { useSettingsForm } from "../lib/useSettingsForm";
 import type { SocialLink } from "../lib/api";
 
@@ -15,7 +16,7 @@ export function SiteConfigPage() {
 
   if (!form) {
     return (
-      <PageHeader title="站点配置" description="作者卡、页面入口与评论设置" />
+      <PageHeader title={t("站点配置")} description={t("作者卡、页面入口与评论设置")} />
     );
   }
 
@@ -57,8 +58,8 @@ export function SiteConfigPage() {
   return (
     <>
       <PageHeader
-        title="站点配置"
-        description="作者卡、页面入口与评论设置"
+        title={t("站点配置")}
+        description={t("作者卡、页面入口与评论设置")}
         actions={
           <Button
             onClick={() =>
@@ -79,29 +80,30 @@ export function SiteConfigPage() {
             }
             disabled={saving}
           >
-            {saving ? "保存中…" : "保存"}
+            {saving ? t("保存中…") : t("保存")}
           </Button>
         }
       />
 
       <Card className="mb-4">
         <div className="mb-1">
-          <div className="text-sm font-semibold">顶部导航</div>
+          <div className="text-sm font-semibold">{t("顶部导航")}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
-            选择前台顶部导航使用的菜单。默认使用主题的 primary 位置；选择「不显示」或该位置未绑定菜单时，前台不请求菜单。
+
+            {t("选择前台顶部导航使用的菜单。默认使用主题的 primary 位置；选择「不显示」或该位置未绑定菜单时，前台不请求菜单。")}
           </div>
         </div>
         <Field
-          label="导航菜单"
-          description="菜单内容在「外观 → 菜单」中维护；这里只决定使用哪一个。"
+          label={t("导航菜单")}
+          description={t("菜单内容在「外观 → 菜单」中维护；这里只决定使用哪一个。")}
         >
           <div className="flex items-center gap-2">
             <select
               value={navMenu}
               onChange={(e) => set("nav_menu", e.target.value)}
             >
-              <option value="primary">默认（primary 位置）</option>
-              <option value="0">不显示</option>
+              <option value="primary">{t("默认（primary 位置）")}</option>
+              <option value="0">{t("不显示")}</option>
               {(form.nav_menus ?? []).map((menu) => (
                 <option key={menu.id} value={String(menu.id)}>
                   {menu.name}
@@ -114,7 +116,8 @@ export function SiteConfigPage() {
               target="_blank"
               rel="noreferrer"
             >
-              管理菜单
+
+              {t("管理菜单")}
             </a>
           </div>
         </Field>
@@ -122,15 +125,15 @@ export function SiteConfigPage() {
 
       <Card className="mb-4">
         <div className="mb-1">
-          <div className="text-sm font-semibold">HTML 缓存策略</div>
+          <div className="text-sm font-semibold">{t("HTML 缓存策略")}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
-            只影响公开内容页（文章/页面/归档/首页）；/me、/login、/search
-            等用户页始终 no-cache。
+
+            {t("只影响公开内容页（文章/页面/归档/首页）；/me、/login、/search\n            等用户页始终 no-cache。")}
           </div>
         </div>
         <Field
-          label="策略"
-          description="默认短 TTL + SWR，兼顾 CDN 加速与编辑可见性。"
+          label={t("策略")}
+          description={t("默认短 TTL + SWR，兼顾 CDN 加速与编辑可见性。")}
         >
           <select
             value={htmlCacheMode}
@@ -138,14 +141,14 @@ export function SiteConfigPage() {
               set("html_cache_mode", e.target.value as "swr" | "no-cache")
             }
           >
-            <option value="swr">短 TTL + SWR（推荐）</option>
-            <option value="no-cache">no-cache（每次回源）</option>
+            <option value="swr">{t("短 TTL + SWR（推荐）")}</option>
+            <option value="no-cache">{t("no-cache（每次回源）")}</option>
           </select>
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field
-            label="CDN 缓存秒数 (s-maxage)"
-            description="默认 30；范围 1–3600。"
+            label={t("CDN 缓存秒数 (s-maxage)")}
+            description={t("默认 30；范围 1–3600。")}
           >
             <input
               type="number"
@@ -157,8 +160,8 @@ export function SiteConfigPage() {
             />
           </Field>
           <Field
-            label="SWR 秒数"
-            description="默认 120；0 表示不启用；范围 0–86400。"
+            label={t("SWR 秒数")}
+            description={t("默认 120；0 表示不启用；范围 0–86400。")}
           >
             <input
               type="number"
@@ -172,14 +175,10 @@ export function SiteConfigPage() {
         </div>
         <div className="mt-2 rounded-lg border border-border p-3 text-xs text-muted-foreground">
           <p>
-            <b>短 TTL + SWR</b>：CDN 缓存 N 秒；过期后先返回旧页并在后台刷新，最多再旧
-            M 秒。编辑后通常 N 秒 + origin 60s SWR 窗口内可见；流量大时 origin
-            压力最小。
+            <b>{t("短 TTL + SWR")}</b>{t("：CDN 缓存 N 秒；过期后先返回旧页并在后台刷新，最多再旧\n            M 秒。编辑后通常 N 秒 + origin 60s SWR 窗口内可见；流量大时 origin\n            压力最小。")}
           </p>
           <p className="mt-1">
-            <b>no-cache</b>：CDN 可以存但每次使用前必须回源校验；EdgeOne 实测为
-            MISS，编辑相对更及时；origin 每次 SSR（约 300–500ms），且
-            ArticleBundle 仍有 60s SWR 窗口，绝对实时需另加保存失效。
+            <b>no-cache</b>{t("：CDN 可以存但每次使用前必须回源校验；EdgeOne 实测为\n            MISS，编辑相对更及时；origin 每次 SSR（约 300–500ms），且\n            ArticleBundle 仍有 60s SWR 窗口，绝对实时需另加保存失效。")}
           </p>
         </div>
       </Card>
@@ -187,22 +186,23 @@ export function SiteConfigPage() {
       <Card className="mb-4">
         <div className="mb-3 flex items-center justify-between">
           <div>
-            <div className="text-sm font-semibold">社交链接</div>
+            <div className="text-sm font-semibold">{t("社交链接")}</div>
             <div className="mt-0.5 text-xs text-muted-foreground">
-              图标类型选「图片 URL」时填写完整图片地址（https://…，建议正方形约
-              48×48）；选「iconify 代号」时填写 Iconify 图标名（如
-              mdi:github、simple-icons:bilibili），前台将渲染对应矢量图标。
+
+              {t("图标类型选「图片 URL」时填写完整图片地址（https://…，建议正方形约\n              48×48）；选「iconify 代号」时填写 Iconify 图标名（如\n              mdi:github、simple-icons:bilibili），前台将渲染对应矢量图标。")}
             </div>
           </div>
           <Button variant="secondary" onClick={addLink}>
             <Plus className="size-4" />
-            添加
+
+            {t("添加")}
           </Button>
         </div>
 
         {links.length === 0 && (
           <p className="py-4 text-sm text-muted-foreground">
-            还没有社交链接，点击「添加」创建。
+
+            {t("还没有社交链接，点击「添加」创建。")}
           </p>
         )}
 
@@ -213,7 +213,7 @@ export function SiteConfigPage() {
               className="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] items-end gap-2 rounded-lg border border-border p-3"
             >
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">平台名</span>
+                <span className="text-xs text-muted-foreground">{t("平台名")}</span>
                 <input
                   value={link.label}
                   placeholder="GitHub"
@@ -221,7 +221,7 @@ export function SiteConfigPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">链接</span>
+                <span className="text-xs text-muted-foreground">{t("链接")}</span>
                 <input
                   value={link.url}
                   placeholder="https://github.com/you"
@@ -229,7 +229,7 @@ export function SiteConfigPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">图标类型</span>
+                <span className="text-xs text-muted-foreground">{t("图标类型")}</span>
                 <select
                   value={link.iconType}
                   onChange={(e) =>
@@ -238,12 +238,12 @@ export function SiteConfigPage() {
                     })
                   }
                 >
-                  <option value="iconify">iconify 代号</option>
-                  <option value="url">图片 URL</option>
+                  <option value="iconify">{t("iconify 代号")}</option>
+                  <option value="url">{t("图片 URL")}</option>
                 </select>
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">图标值</span>
+                <span className="text-xs text-muted-foreground">{t("图标值")}</span>
                 <input
                   value={link.icon}
                   placeholder={
@@ -257,8 +257,8 @@ export function SiteConfigPage() {
               <Button
                 variant="ghost"
                 onClick={() => removeLink(index)}
-                aria-label={`删除 ${link.label || "该链接"}`}
-                title="删除"
+                aria-label={t("siteConfig.deleteLink", { name: link.label || t("该链接") })}
+                title={t("删除")}
               >
                 <Trash2 className="size-4" />
               </Button>
@@ -269,8 +269,8 @@ export function SiteConfigPage() {
 
       <Card>
         <Field
-          label="博主账号"
-          description="选中的用户将作为站点博主：前台侧栏作者卡展示其头像/昵称/简介，评论中显示「博主」徽章。可多选；也可手动添加 ID（即使该用户当前不存在）。"
+          label={t("博主账号")}
+          description={t("选中的用户将作为站点博主：前台侧栏作者卡展示其头像/昵称/简介，评论中显示「博主」徽章。可多选；也可手动添加 ID（即使该用户当前不存在）。")}
         >
           <div className="flex flex-col gap-3">
             {ownerIds.length > 0 && (
@@ -286,11 +286,11 @@ export function SiteConfigPage() {
                           : "inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-semibold text-destructive"
                       }
                     >
-                      #{id} {name ?? "用户不存在"}
+                      #{id} {name ?? t("用户不存在")}
                       <button
                         type="button"
                         onClick={() => toggleOwner(id, false)}
-                        aria-label={`移除 ${id}`}
+                        aria-label={t("siteConfig.removeUser", { id })}
                         className="cursor-pointer opacity-70 hover:opacity-100"
                       >
                         ×
@@ -303,12 +303,13 @@ export function SiteConfigPage() {
 
             <div className="flex items-end gap-2">
               <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                手动添加用户 ID
+
+                {t("手动添加用户 ID")}
                 <input
                   type="number"
                   min={1}
                   value={manualId}
-                  placeholder="例如 1"
+                  placeholder={t("例如 1")}
                   className="w-32"
                   onChange={(e) => setManualId(e.target.value)}
                 />
@@ -318,14 +319,15 @@ export function SiteConfigPage() {
                 onClick={() => {
                   const id = Number.parseInt(manualId, 10);
                   if (!Number.isFinite(id) || id <= 0) {
-                    toast.error("请输入有效的用户 ID");
+                    toast.error(t("siteConfig.invalidUser"));
                     return;
                   }
                   toggleOwner(id, true);
                   setManualId("");
                 }}
               >
-                添加 ID
+
+                {t("添加 ID")}
               </Button>
             </div>
 
@@ -348,7 +350,8 @@ export function SiteConfigPage() {
               ))}
               {users.length === 0 && (
                 <span className="text-sm text-muted-foreground">
-                  没有可选的用户。
+
+                  {t("没有可选的用户。")}
                 </span>
               )}
             </div>
@@ -358,16 +361,17 @@ export function SiteConfigPage() {
 
       <Card>
         <div className="mb-1">
-          <div className="text-sm font-semibold">页面入口</div>
+          <div className="text-sm font-semibold">{t("页面入口")}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
-            移动端「我的」页的友链 / 关于入口。可填站内路径（以
-            <code>/</code> 开头）或 http(s) 完整地址；留空使用默认
-            <code> /warp-gate</code> 与 <code> /me-comments</code>。
+
+            {t("移动端「我的」页的友链 / 关于入口。可填站内路径（以")}
+            <code>/</code>  {t("开头）或 http(s) 完整地址；留空使用默认")}
+            <code> /warp-gate</code>  {t("与")} <code> /me-comments</code>。
           </div>
         </div>
         <Field
-          label="友链页面地址"
-          description="默认 /warp-gate（友链传送门页面，经 [...uri].astro 渲染）。"
+          label={t("友链页面地址")}
+          description={t("默认 /warp-gate（友链传送门页面，经 [...uri].astro 渲染）。")}
         >
           <input
             value={friendsPageUrl}
@@ -376,8 +380,8 @@ export function SiteConfigPage() {
           />
         </Field>
         <Field
-          label="关于页面地址"
-          description="默认 /me-comments（关于＆留言页面，经 [...uri].astro 渲染）。"
+          label={t("关于页面地址")}
+          description={t("默认 /me-comments（关于＆留言页面，经 [...uri].astro 渲染）。")}
         >
           <input
             value={aboutPageUrl}
@@ -389,20 +393,20 @@ export function SiteConfigPage() {
 
       <Card className="mb-4">
         <div className="mb-3">
-          <div className="text-sm font-semibold">评论区群聊文案</div>
+          <div className="text-sm font-semibold">{t("评论区群聊文案")}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
-            标题 / OTP 副句 / 加入按钮文案均可配置；留空由后端回退默认值。
-            ReadingTools 入口仍使用「评论」文案。
+
+            {t("标题 / OTP 副句 / 加入按钮文案均可配置；留空由后端回退默认值。\n            ReadingTools 入口仍使用「评论」文案。")}
           </div>
         </div>
         <Field
-          label="群聊标题"
-          description="用于群聊头部主标与相关 aria 文案，可从预设中选择或直接输入自定义标题。"
+          label={t("群聊标题")}
+          description={t("用于群聊头部主标与相关 aria 文案，可从预设中选择或直接输入自定义标题。")}
         >
           <input
             value={form.comment_group_title}
             list="comment-group-title-presets"
-            placeholder="群聊"
+            placeholder={t("群聊")}
             onChange={(e) => set("comment_group_title", e.target.value)}
           />
           <datalist id="comment-group-title-presets">
@@ -412,8 +416,8 @@ export function SiteConfigPage() {
           </datalist>
         </Field>
         <Field
-          label="OTP 副句"
-          description="未登录内嵌 OTP 加入卡的副句，默认「用邮箱验证码加入，和大家一起吐槽这篇」。"
+          label={t("OTP 副句")}
+          description={t("未登录内嵌 OTP 加入卡的副句，默认「用邮箱验证码加入，和大家一起吐槽这篇」。")}
         >
           <textarea
             value={form.comment_group_join_copy}
@@ -422,8 +426,8 @@ export function SiteConfigPage() {
           />
         </Field>
         <Field
-          label="加入按钮文案"
-          description="登录未评论时发送按钮文案，默认「加入群聊」。"
+          label={t("加入按钮文案")}
+          description={t("登录未评论时发送按钮文案，默认「加入群聊」。")}
         >
           <input
             value={form.comment_group_join_label}
@@ -431,8 +435,8 @@ export function SiteConfigPage() {
           />
         </Field>
         <Field
-          label="评论嵌套层数"
-          description="来自 WordPress「设置 → 讨论」的 thread_comments_depth；此处只读，修改请到 WP 原生设置。"
+          label={t("评论嵌套层数")}
+          description={t("来自 WordPress「设置 → 讨论」的 thread_comments_depth；此处只读，修改请到 WP 原生设置。")}
         >
           <span className="inline-flex h-9 items-center text-sm text-muted-foreground">
             {form.thread_comments_depth}
@@ -442,13 +446,13 @@ export function SiteConfigPage() {
 
       <Card>
         <Field
-          label="编辑历史默认公开"
-          description="开启后，所有读者都能查看评论的编辑历史；关闭时仅评论作者与博主/管理员可见。评论作者仍可在自己的历史弹窗中逐条覆盖此默认值（跟随站点 / 公开 / 私密）。"
+          label={t("编辑历史默认公开")}
+          description={t("开启后，所有读者都能查看评论的编辑历史；关闭时仅评论作者与博主/管理员可见。评论作者仍可在自己的历史弹窗中逐条覆盖此默认值（跟随站点 / 公开 / 私密）。")}
         >
           <Switch
             checked={commentHistoryPublic}
             onChange={(v) => set("comment_history_public", v ? 1 : 0)}
-            label="编辑历史默认公开"
+            label={t("编辑历史默认公开")}
           />
         </Field>
       </Card>

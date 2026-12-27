@@ -74,8 +74,14 @@ class MaltoseAdminSettings {
             // ADR-0044: the uninstall wizard now lives in the top-level admin app.
             $url = admin_url('admin.php?page=maltose');
             echo '<div class="notice notice-warning"><p>'
-                . '你已离开 Maltose 主题，但仍有主题数据留在数据库中。'
-                . '请在 <a href="' . esc_url($url) . '">Maltose 后台 → 卸载向导</a> 页面导出或清理。'
+                . esc_html__('你已离开 Maltose 主题，但仍有主题数据留在数据库中。', 'maltose')
+                . ' ' . sprintf(
+                    wp_kses(
+                        __('请在 <a href="%s">Maltose 后台 → 卸载向导</a> 页面导出或清理。', 'maltose'),
+                        ['a' => ['href' => []]]
+                    ),
+                    esc_url($url)
+                )
                 . '</p></div>';
         });
     }

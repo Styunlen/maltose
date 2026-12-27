@@ -3,6 +3,8 @@ import "@/styles/tailwind.css";
 import "@/styles/global.scss";
 import { getFriends } from "@lib/friends";
 import FriendCard from "@/components/FriendCard";
+import { t } from "@/lib/i18n/browse";
+import { getLang } from "@/lib/i18n";
 
 // This page is meant to be embedded inside the wrap-gate WordPress page via
 // an <iframe> (CoreHtml block). It deliberately renders WITHOUT MainLayout /
@@ -11,17 +13,17 @@ import FriendCard from "@/components/FriendCard";
 // pattern as MaintenancePage.astro) because there is no layout importing them.
 const { active, unknown, dead, lastCheckAt } = await getFriends();
 const total = active.length + unknown.length + dead.length;
-const checkedTime = new Date(lastCheckAt).toLocaleString("zh-CN");
+const checkedTime = new Date(lastCheckAt).toLocaleString(getLang() === "en" ? "en" : "zh-CN");
 ---
 
   <div style="margin-top: 1.5rem; max-width: 800px; margin-inline: auto;">
     <h1 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.25rem;">
-      🌐 友情链接
+      {t("browse.friends.title")}
     </h1>
     <p
       style="font-size: 0.85rem; color: var(--muted-foreground); margin-bottom: 1rem;"
     >
-      共 {total} 个站点 · 上次检查 {checkedTime}
+      {t("browse.friends.summary", { count: total, time: checkedTime })}
     </p>
 
     {
@@ -29,7 +31,7 @@ const checkedTime = new Date(lastCheckAt).toLocaleString("zh-CN");
         <>
           <h2 style="font-size: 1rem; font-weight: 700; margin-bottom: 0.6rem; display: flex; align-items: center; gap: 0.4rem;">
             <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e;" />
-            活跃中 ({active.length})
+            {t("browse.friends.active", { count: active.length })}
           </h2>
           <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.75rem; margin-bottom: 2rem;">
             {active.map((f, i) => (
@@ -45,7 +47,7 @@ const checkedTime = new Date(lastCheckAt).toLocaleString("zh-CN");
         <>
           <h2 style="font-size: 1rem; font-weight: 700; margin-bottom: 0.6rem; display: flex; align-items: center; gap: 0.4rem;">
             <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #eab308;" />
-            网络波动待确认 ({unknown.length})
+            {t("browse.friends.unknown", { count: unknown.length })}
           </h2>
           <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.75rem; margin-bottom: 2rem;">
             {unknown.map((f, i) => (
@@ -61,7 +63,7 @@ const checkedTime = new Date(lastCheckAt).toLocaleString("zh-CN");
         <>
           <h2 style="font-size: 1rem; font-weight: 700; margin-bottom: 0.6rem; display: flex; align-items: center; gap: 0.4rem;">
             <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #a0a0a0;" />
-            暂时失联 ({dead.length})
+            {t("browse.friends.dead", { count: dead.length })}
           </h2>
           <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.75rem; margin-bottom: 2rem;">
             {dead.map((f, i) => (
@@ -78,7 +80,7 @@ const checkedTime = new Date(lastCheckAt).toLocaleString("zh-CN");
       <p
         style="font-size: 0.85rem; color: var(--muted-foreground); margin-bottom: 0.6rem;"
       >
-        想要交换友情链接？请先在网站上添加本站链接，然后在 WordPress 后台申请。
+        {t("browse.friends.invite")}
       </p>
       <a
         href="https://styunlen.cn/wp-admin"
@@ -86,7 +88,7 @@ const checkedTime = new Date(lastCheckAt).toLocaleString("zh-CN");
         rel="noopener noreferrer"
         style="display: inline-block; padding: 0.4rem 1.2rem; font-size: 0.85rem; font-weight: 700; color: #000; background: var(--primary); border-radius: 9999px; text-decoration: none;"
       >
-        申请友链
+        {t("browse.friends.apply")}
       </a>
     </div>
   </div>

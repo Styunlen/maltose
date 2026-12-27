@@ -9,6 +9,17 @@
 defined('ABSPATH') || exit;
 
 /**
+ * Load the Maltose admin dictionary only for an explicit English admin request.
+ * This does not modify the WordPress locale or affect other text domains.
+ */
+if (is_admin() && isset($_COOKIE['maltose_lang']) && $_COOKIE['maltose_lang'] === 'en') {
+    $maltose_en_translations = require __DIR__ . '/includes/i18n/en.php';
+    add_filter('gettext_maltose', static function (string $translation, string $text, string $domain) use ($maltose_en_translations): string {
+        return $domain === 'maltose' ? ($maltose_en_translations[$text] ?? $translation) : $translation;
+    }, 10, 3);
+}
+
+/**
  * Theme setup. The public front end is rendered by Astro; this theme only
  * needs the standard WordPress features used by the headless backend.
  */
@@ -33,7 +44,6 @@ add_action('after_setup_theme', static function (): void {
 
     register_nav_menus([
         'primary' => __('主菜单', 'maltose'),
-        'footer' => __('页脚菜单', 'maltose'),
     ]);
 });
 
@@ -68,6 +78,7 @@ require_once $theme_dir . '/includes/class-reaction-packs.php';
 require_once $theme_dir . '/includes/class-reactions.php';
 require_once $theme_dir . '/includes/class-reaction-notifications.php';
 require_once $theme_dir . '/includes/class-moments.php';
+require_once $theme_dir . '/includes/class-moment-tags.php';
 require_once $theme_dir . '/includes/class-announcements.php';
 require_once $theme_dir . '/includes/class-site-config.php';
 require_once $theme_dir . '/includes/class-customization.php';
@@ -134,6 +145,7 @@ add_action('rest_api_init', [MaltoseRestController::class, 'registerRoutes']);
 add_action('template_redirect', [MaltoseDocumentSlots::class, 'maybeServeDocument'], 0);
 add_action('init', [MaltoseDataRegistry::class, 'init']);
 add_action('init', [MaltoseMoments::class, 'init']);
+add_action('init', [MaltoseMomentTags::class, 'init']);
 add_action('init', [MaltoseAnnouncements::class, 'init']);
 add_action('admin_init', [MaltoseSiteConfig::class, 'init']);
 // OTP 账号改密后重分类为正常用户（ADR-0036 P2）：移除标记，卸载时不再列为候选删除。

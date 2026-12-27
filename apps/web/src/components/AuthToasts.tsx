@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "@/lib/toast";
+import { messages as t } from "@/lib/i18n/account";
 
 /**
  * Replaces the old custom AuthErrorToast with the shared animate-ui toast.
@@ -32,7 +33,7 @@ export default function AuthToasts() {
         error?: string;
         hint?: string;
       };
-      show(detail.error || "登录已失效，请重新登录", detail.hint);
+      show(detail.error || t("account.sessionExpired"), detail.hint);
     };
     window.addEventListener("maltose:auth-error", onAuthError);
     return () => window.removeEventListener("maltose:auth-error", onAuthError);

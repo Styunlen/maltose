@@ -1,4 +1,5 @@
 import { browserClient } from "@/api/web/client";
+import { feedback } from "@/lib/i18n/feedback";
 import type {
   ReactionEmojiPack,
   ReactionObjectType,
@@ -10,6 +11,7 @@ const CUSTOM_EMOJI_FIELDS = `
   key
   name
   url
+  originalUrl
   enabled
 `;
 
@@ -47,6 +49,7 @@ const EMOJI_PACKS_QUERY = `
       name
       sortOrder
       pickerScale
+      pickerSizePx
       emojis {
         id
         packId
@@ -56,6 +59,7 @@ const EMOJI_PACKS_QUERY = `
         name
         keywords
         url
+        originalUrl
         enabled
         sortOrder
       }
@@ -103,7 +107,7 @@ export async function toggleReactionRequest(
   );
   const result = data?.toggleReaction;
   if (!result?.summary || result.error) {
-    throw new Error(result?.error || "表情操作失败");
+    throw new Error(result?.error || feedback("reaction"));
   }
   return { summary: result.summary, postId: result.postId };
 }

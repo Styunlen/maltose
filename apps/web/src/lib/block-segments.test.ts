@@ -90,6 +90,17 @@ describe("segmentUnsupportedHtml", () => {
     expect(segmentUnsupportedHtml(html, "m1").anchors).toEqual(result.anchors);
   });
 
+  it("preserves raw plugin scripts and styles while segmenting", () => {
+    const raw =
+      '<style>.note{color:red}</style><script>window.__ngg_test=1;</script><div class="note"><p>第一段</p><p>第二段</p></div>';
+    const result = segmentUnsupportedHtml(raw, "m-script");
+    expect(result.segmented).toBe(true);
+    expect(result.anchors).toHaveLength(2);
+    expect(result.html).toContain("<style>.note{color:red}</style>");
+    expect(result.html).toContain("<script>window.__ngg_test=1;</script>");
+    expect(result.html).toContain("第一段");
+  });
+
   it("keeps single-segment or mixed-structure blocks as whole blocks", () => {
     const single = "<p>只有一段</p>";
     expect(segmentUnsupportedHtml(single, "m2").segmented).toBe(false);

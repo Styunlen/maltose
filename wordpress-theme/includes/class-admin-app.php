@@ -24,7 +24,7 @@ class MaltoseAdminApp {
 
     public static function addAdminMenu(): void {
         add_menu_page(
-            'Maltose 主题后台',
+            __('Maltose 主题后台', 'maltose'),
             'Maltose',
             'manage_options',
             self::MENU_SLUG,
@@ -80,7 +80,7 @@ class MaltoseAdminApp {
 
     public static function renderAdminPage(): void {
         if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('你没有权限访问此页面。'));
+            wp_die(esc_html__('你没有权限访问此页面。', 'maltose'));
         }
         // The React app mounts here; the bundle and styles are enqueued above.
         echo '<div id="maltose-admin-root"></div>';

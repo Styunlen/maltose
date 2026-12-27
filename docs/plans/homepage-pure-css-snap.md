@@ -1,6 +1,6 @@
 # 首页分页改为纯 CSS Scroll Snap（无 JS 守卫）
 
-- 状态：done（本地实现与 Chromium 验证完成；未提交、未推送、未部署）
+- 状态：done（已提交并部署 dev，Chromium 验证通过）
 - 计划批准：2026-12-27（用户审核批准）
 - 关联：ADR-0041；上一版 JS 守卫方案已回滚。
 
@@ -59,7 +59,8 @@
   - 断点/路由：767px `snap=none`、`lenis=true`、Hero 隐藏；768px `snap=y mandatory`、`lenis=false`；移动 390×844（isMobile/hasTouch）`snap=none`、`lenis=false`；`/page/2` 与文章页 `data-home-snap=false`、`snap=none`、`lenis=true`；`prefers-reduced-motion: reduce` 下保留 `y mandatory` 且无 Lenis；`?lang=en` 无错误。
   - ClientRouter：首页 → 文章 → 返回首页，属性/snap/Lenis 正确切换，返回后 `scrollY=900` 且无错误。
   - 设置面板嵌套滚动：页面保持 900、面板内部 0→100，不被 root snap 干扰。
-- 未执行：WebKit / Firefox 与真实桌面浏览器验收，待 dev/实际环境复核。
+- **部署（2026-12-27）**：提交 `621b158` 随 `develop@c3eb244` 推送；Deploy Staging `52070354077` 成功，`dev.styunlen.cn/api/health` 指向 `c3eb244`。dev 桌面首页实测 `data-home-snap=true`、`scroll-snap-type: y mandatory`、`window.__lenis=null`、内容壳顶部 900。
+- 未执行：WebKit / Firefox 与真实桌面浏览器验收，待实际环境复核。
 
 ## 变更日志
 

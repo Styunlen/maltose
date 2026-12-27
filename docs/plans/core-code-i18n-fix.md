@@ -1,6 +1,6 @@
 # 修复文章详情页 CoreCode SSR 崩溃并补真实渲染回归测试
 
-- 状态：done（本地实现与验证完成；未提交、推送或部署）
+- 状态：done（已提交并部署 dev，验证通过）
 - 计划批准：2026-12-24（用户审核批准；按反馈将范围扩大为全部 `wp-blocks` 真实 SSR 测试）
 - 关联：阶段 2 i18n 提交 `c1a214e`；dev 站点当前运行 `df1a563`。
 
@@ -56,7 +56,7 @@
   - `bunx tsc --noEmit -p apps/web/tsconfig.json`：exit 2，41 条既有基线（无新增）；`git diff --check` 通过。
 - **同类审计**：全部 `messages as content` 使用点中，`StickyCarousel.tsx` 仅 `firstImageFromContent(content?: string)` 参数同名（helper 内未使用 `.t`），无第二处组件作用域遮蔽；其余组件不再有局部 `content` 冲突。
 - **后续测试策略**：保留静态 `coverage.test.ts`，新增真实 SSR 表驱动测试作为渲染期崩溃护栏；未来新增 `wp-blocks` 组件必须同步加入 fixture 列表（测试会强制导出一致），并补充交互/浏览器场景验证。
-- **未做**：未提交、未推送、未部署；工作树中既有 changelog RC 改动与未跟踪研究文档未纳入。
+- **部署（2026-12-27）**：提交 `d4d3f6a` 随 `develop@c3eb244` 推送；Deploy Staging `52070354077` 成功，`dev.styunlen.cn/api/health` 指向 `c3eb244`。dev 实测 `/archives/post-1562.html` HTTP 200、响应完整、无 `Internal server error`，包含 `shiki-code-block` 与 `title="复制代码"`。
 
 ## 变更日志
 

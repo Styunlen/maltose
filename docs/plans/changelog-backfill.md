@@ -1,6 +1,6 @@
 # 补充最近所有版本的版本日志
 
-- 状态：done（补录 `v1.0.0-rc.1` 与预发布排序本地完成，待审批推送；上一批版本日志已部署 dev）
+- 状态：done（已完成 `v1.0.0-rc.1` 补录并部署 dev）
 - 计划批准：2026-12-24（经用户审核批准；补录计划同日批准）
 - 范围：`content/changelog/` 新增近期已发布版本日志，并补录预发布 tag；不改配置、数据或发布状态。
 
@@ -52,4 +52,4 @@
   - 本地构建 + mock WordPress：`/changelog` HTTP 200；Playwright 确认 11 张卡片按 `v1.5.0`、`v1.4.1`、`v1.4.0`、`v1.3.1`、`v1.3.0`、`v1.2.2`、`v1.2.1`、`v1.2.0`、`v1.1.0`、`v1.0.0`、`v1.0.0-rc.1` 倒序可见；RC 日期 `2026年9月1日`、标题与正文正常；无页面错误。抓取页 `.omo/tmp/changelog-rc-page.html`，临时服务已停止。
   - 全部 10 个 Git tag 均有对应 `content/changelog/<version>.md`（检查无 `MISSING`）；既有 `1.4.1.md`、`in-progress.md` 与其余日志未改动。
   - `git diff --check` 通过；工作树改动限于上述源文件、测试、RC 日志、本计划，及既有未跟踪研究文档。
-- **状态**：本地实现与验证 done；尚未提交、推送或部署，按 Release gate 另行审批。
+- **部署（2026-12-27）**：提交 `052e0a1` 随 `develop@c3eb244` 推送；Deploy Staging `52070354077` 成功，`dev.styunlen.cn/api/health` 指向 `c3eb244`。dev 实测 `/changelog` HTTP 200，Playwright 确认 11 个版本按 `v1.5.0` → … → `v1.0.0` → `v1.0.0-rc.1` 渲染、无页面错误。

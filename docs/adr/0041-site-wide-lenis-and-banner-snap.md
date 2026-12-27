@@ -98,3 +98,48 @@ rewrite. Implementation: `switchTarget()` in `src/lib/banner-snap.ts`, speed
 tracking in `src/scripts/banner-snap.ts`; `?snapvelocity=` and `?snapfeel=` are
 temporary tuning switches.
 
+## Update — 2026-12-27: pure CSS Scroll Snap on desktop homepage
+
+The owner asked for a native pagination implementation to remove the manual
+snap jank. A first attempt (CSS Scroll Snap + a wheel/keyboard guard that
+called `scrollTo({ behavior: "smooth" })`) was rejected on review because tiny
+reverse wheel input cancelled the switch and bounced from page 2 back to page
+1, and the JS interception + CSS mandatory snap felt janky. That attempt was
+rolled back completely.
+
+The accepted replacement is **pure native CSS Scroll Snap with no JS guard**:
+
+- **Scope**: only desktop (`min-width: 768px`) homepage page 1
+  (`data-home-snap` on `<html>`). Mobile (`≤767px`), `/page/2+`, and every other
+  route keep existing behavior; Lenis remains site-wide except desktop
+  homepage page 1 (skipped/destroyed via `smooth-scroll.ts`). Browsers without
+  CSS Scroll Snap fall back to plain native scrolling; no JS guard and no
+  Lenis on desktop homepage page 1.
+- **Snap model**: `html[data-home-snap] { scroll-snap-type: y mandatory }`;
+  `.homepage-intro` (Hero, `0`) and `[data-slot="sidebar-wrapper"]` (content
+  top, `H`) use `scroll-snap-align: start; scroll-snap-stop: always`. Content
+  below `H` scrolls freely.
+- **No JS interception**: the old `scripts/banner-snap.ts`/`lib/banner-snap.ts`
+  controller and its tests are removed. No wheel/keyboard listeners, no
+  programmatic page `scrollTo`, no reverse cancellation/absorb clamp/lock.
+  Keyboard behavior is browser-native.
+- **Accepted behavior differences**: only two rest points exist (slow scrolling
+  no longer stops mid-Hero); a large wheel can land inside the content instead
+  of exactly `H`; deep-content upward momentum with a large delta can pass into
+  the Hero instead of being strictly absorbed at `H`.
+- **Compatibility**: CSS Scroll Snap is supported by Chrome/Android Chrome
+  69+ (2018), Edge 79+ (2020), Firefox 68+ (2019), Safari/iOS Safari 11+
+  (2017), Opera 64+ and Samsung Internet 10.1+; old EdgeHTML/IE/Safari 9–10
+  only have the older/partial spec and degrade to plain scrolling.
+  `scroll-snap-stop` is progressive enhancement. The existing site already
+  relies on `oklch()`/`color-mix()`/`100dvh` (≈Chrome/Edge 111+, Safari 16.2+,
+  Firefox 113+), so browsers that fully render the current design all support
+  CSS Scroll Snap. View Transitions API support is newer (Chrome/Edge 111+,
+  Safari 18+, Firefox 144+).
+- **Visuals**: Hero fade, SiteHeader/RailChromeBridge fade and ScrollProgress
+  continue to read `window.scrollY`; visual behavior is unchanged.
+- **Consequences**: the earlier “CSS scroll-snap rejected” note is superseded
+  on desktop homepage page 1 now that Lenis is skipped there;
+  `docs/glossary/welcome-banner.md`, `DESIGN.md`, `CONTEXT.md` and
+  `docs/plans/homepage-pure-css-snap.md` record the current model.
+

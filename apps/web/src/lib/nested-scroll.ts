@@ -1,13 +1,11 @@
 /**
- * Nested scroll ownership helpers shared by the site-wide Lenis setup and the
- * home-hero banner-snap controller.
+ * Nested scroll ownership helpers shared by the site-wide Lenis setup.
  *
  * Lenis has its own internal `hasNestedScroll` check (enabled by
- * `allowNestedScroll: true`), but banner-snap runs as an independent wheel
- * listener and as Lenis's `virtualScroll` hook (which Lenis calls *before* its
- * own nested-scroll check). It must therefore run the same decision itself so
- * wheel events aimed at inner scrollables (emoji picker, notification list,
- * dialogs, horizontal chip rows) are never intercepted or rewritten.
+ * `allowNestedScroll: true`), but its `virtualScroll` hook runs before that
+ * check; the hook must run the same decision itself so wheel events aimed at
+ * inner scrollables (emoji picker, notification list, dialogs, horizontal chip
+ * rows) are never intercepted or rewritten.
  */
 
 export interface ScrollRegionMetrics {

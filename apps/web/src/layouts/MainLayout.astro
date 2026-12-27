@@ -144,7 +144,7 @@ const bodyOpenHtml = documentSlots?.document.bodyOpenHtml
   : "";
 ---
 
-<html lang={Astro.locals.lang === "en" ? "en" : "zh-CN"} data-decoration-hint={decorationPreview ? undefined : `maltose:palette-v1:${decorationEnv}`}>
+<html lang={Astro.locals.lang === "en" ? "en" : "zh-CN"} data-decoration-hint={decorationPreview ? undefined : `maltose:palette-v1:${decorationEnv}`} data-home-snap={sidebarStartsAfterIntro ? "true" : undefined}>
   <head>
     <meta charset="utf-8" />
     {!decorationPreview && <script is:inline set:html={decorationBoot} />}
@@ -479,6 +479,16 @@ const bodyOpenHtml = documentSlots?.document.bodyOpenHtml
   .homepage-intro {
     position: relative;
     width: 100%;
+  }
+  @media (min-width: 768px) {
+    :global(html[data-home-snap]) {
+      scroll-snap-type: y mandatory;
+    }
+    :global(html[data-home-snap] .homepage-intro),
+    :global(html[data-home-snap] [data-slot="sidebar-wrapper"]) {
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
   }
   /* Mobile WebApp: the full-viewport banner is desktop-only. */
   @media (max-width: 767px) {

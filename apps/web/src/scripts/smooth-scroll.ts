@@ -1,7 +1,6 @@
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import type { VirtualScrollData } from "lenis";
-import { handleSnapVirtualScroll, mountBannerSnap } from "./banner-snap";
 import { registerLenisKicker } from "../lib/scroll";
 import { eventHitsNestedScroll } from "../lib/nested-scroll";
 import {
@@ -17,6 +16,7 @@ import {
 
 let instance: Lenis | null = null;
 let motionPreference: MediaQueryList | null = null;
+let desktopPreference: MediaQueryList | null = null;
 let rafId = 0;
 // Reader-configurable frame cap (Reading settings → 滚动帧率). Default "auto"
 // follows the display refresh rate; 60/30 keep 120Hz displays from running
@@ -240,9 +240,22 @@ function onIframePointerOver(event: PointerEvent): void {
   handoffLenisToInner();
 }
 
+function isHomeSnapPage(): boolean {
+  return (
+    document.documentElement.hasAttribute("data-home-snap") &&
+    (desktopPreference?.matches ?? false)
+  );
+}
+
+function shouldUseLenis(): boolean {
+  return (
+    !motionPreference?.matches && !isPureTouch() && !isHomeSnapPage()
+  );
+}
+
 function createInstance(): void {
   if (instance) return;
-  if (motionPreference?.matches || isPureTouch()) {
+  if (!shouldUseLenis()) {
     window.__lenis = null;
     return;
   }
@@ -266,7 +279,7 @@ function createInstance(): void {
           settleUntil = 0;
         }
       }
-      return handleSnapVirtualScroll(data);
+      return true;
     },
   });
   window.__lenis = instance;
@@ -306,24 +319,26 @@ export function initSmoothScroll(): void {
   applyScrollFrameRate(readReadingScrollFps());
   window.addEventListener(SCROLL_FPS_EVENT, onScrollFpsChange);
   motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+  desktopPreference = window.matchMedia("(min-width: 768px)");
 
   const sync = (): void => {
-    if (motionPreference?.matches || isPureTouch()) destroyInstance();
+    if (!shouldUseLenis()) destroyInstance();
     else createInstance();
   };
 
   sync();
   motionPreference.addEventListener("change", sync);
-
-  mountBannerSnap();
+  desktopPreference.addEventListener("change", sync);
 
   document.addEventListener("astro:before-swap", () => instance?.stop());
   document.addEventListener("astro:after-swap", () => {
+    sync();
     instance?.start();
     instance?.resize();
     kickLenisRaf();
   });
   document.addEventListener("astro:page-load", () => {
+    sync();
     instance?.resize();
     kickLenisRaf();
   });

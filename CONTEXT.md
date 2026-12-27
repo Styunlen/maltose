@@ -39,14 +39,18 @@ Headless WordPress blog built with Astro 7 (SSR, Node adapter) + React + Tailwin
 - **Homepage entry sequence**: The first homepage page lands directly on the
   brand banner — no welcome gate, no entry click. Scrolling down dissolves the
   banner into the content shell (`progress = scrollY / innerHeight` drives
-  backdrop opacity/blur); scrolling back to the top restores it. A fast wheel
-  gesture (speed threshold, default 1200px/s over a ~250ms window) switches a
-  whole page between banner and content; slow scrolling stays completely free
-  and may rest mid-screen. Gestures that start in the content never switch;
-  deep upward momentum is absorbed at the content top ("到顶后再滑")
-  (speed-threshold page switch, ADR-0041).
+  backdrop opacity); scrolling back to the top restores it. On desktop
+  (`min-width: 768px`) page 1, Lenis and the old manual snap controller are
+  disabled and native CSS Scroll Snap makes `0` (Hero) and `H` (content top)
+  the two rest points; no JS wheel/keyboard interception or programmatic page
+  scroll is used, so the browser owns snapping (slow scrolling no longer rests
+  mid-Hero; a large wheel may overshoot `H`, and deep-content upward momentum
+  may pass into the Hero). Content below `H` scrolls freely; mobile `≤767px`
+  and `/page/2+` keep existing behavior; browsers without CSS Scroll Snap fall
+  back to plain native scrolling (ADR-0041 update, 2026-12-27).
 - **Site-wide smooth scrolling**: Lenis (reference-site feel, `duration: 1.2`)
-  smooths wheel scrolling on every route; touch keeps native scrolling and
+  smooths wheel scrolling on every route except desktop homepage page 1, which
+  uses native CSS Scroll Snap and skips Lenis; touch keeps native scrolling and
   `prefers-reduced-motion` skips Lenis entirely. The instance is exposed as
   `window.__lenis`; programmatic scrolls go through `src/lib/scroll.ts`, and
   inner scrollables are marked `data-lenis-prevent` / `-horizontal` (ADR-0041).

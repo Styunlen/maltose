@@ -126,29 +126,33 @@ mechanics rather than new spacing tokens.
   split layout and mobile stack; carousel auto-rotates (~5.5s/slide, 1.2s
   crossfade), pauses while the tab is hidden or the banner is scrolled out,
   and stays static under reduced motion.
-- **States**: at rest; dissolving with scroll (`opacity: 1 - progress`,
-  `blur(20px × progress)`); hidden past one viewport of scroll; restored on
-  scroll-up; release-to-snap completes a gesture ending in the transition
-  zone to `0` or `H` (ADR-0041).
+- **States**: at rest; dissolving with scroll (`opacity: 1 - progress`);
+  hidden past one viewport of scroll; restored on scroll-up; native CSS Scroll
+  Snap makes `0` and `H` the rest points on desktop homepage page 1 with no JS
+  guard or programmatic page scroll (ADR-0041 update, 2026-12-27).
 - **Accessibility**: labelled region with a programmatic-only focus target;
   the backdrop, cue, and carousel are `aria-hidden` and receive no pointer
   events; the content shell is never inert (there is no gate).
-- **Motion**: the scroll-linked dissolve, the carousel crossfade, and the
-  snap completion are the only banner motions; no entrance keyframes, no
+- **Motion**: the scroll-linked dissolve, the carousel crossfade, and native
+  CSS Scroll Snap are the only banner motions; no entrance keyframes, no
   independent ambient loops beyond the approved Aceternity effects; the cue
-  bounce and carousel rotation are removed under reduced motion.
+  bounce and carousel rotation are removed under reduced motion, while native
+  snap remains browser-owned.
 - **Layout**: `cover`-like first viewport in normal document flow; backdrop is
   `position: fixed; z-index: -1`; the document owns scroll.
 
 ### Site-Wide Smooth Scrolling (Lenis)
 
 - **Structure**: one Lenis instance per full page load
-  (`src/scripts/smooth-scroll.ts`), exposed as `window.__lenis`; the snap
-  controller (`src/scripts/banner-snap.ts`) plugs into its `virtualScroll`
-  hook; programmatic scrolls prefer it via `src/lib/scroll.ts`.
+  (`src/scripts/smooth-scroll.ts`), exposed as `window.__lenis`, on every route
+  except desktop homepage page 1 (which uses native CSS Scroll Snap and no JS
+  guard/controller); programmatic scrolls prefer Lenis via `src/lib/scroll.ts`
+  where present.
 - **Variants**: desktop wheel smoothing (`duration: 1.2`, reference feel),
-  native touch (`syncTouch: false`), and a no-instance mode under reduced
-  motion (native scrolling, instant snap completion).
+  native touch (`syncTouch: false`), a native-snap/no-Lenis mode on desktop
+  homepage page 1, and a no-instance mode under reduced motion (native
+  scrolling). Unsupported CSS Scroll Snap falls back to plain native scrolling
+  on the homepage.
 - **Accessibility**: honors `prefers-reduced-motion` live (destroy/create on
   media change); inner scrollables (`data-lenis-prevent*`) keep native
   scrolling.
@@ -251,8 +255,8 @@ mechanics rather than new spacing tokens.
 | Micro           | 100-200ms                | ease-out                      | Existing controls and focus feedback              |
 | Standard        | 200-300ms                | ease-in-out                   | Existing panels and route affordances             |
 | Banner dissolve | scroll-linked (no timer) | rAF-throttled linear progress | Backdrop opacity/blur through the first viewport  |
-| Snap completion | 1.2s (0.35s small steps) | default Lenis easing          | Banner ↔ content full-screen completions          |
-| Lenis wheel     | 1.2s                     | default Lenis easing          | Site-wide wheel smoothing                         |
+| Snap switch     | browser-owned            | browser-owned                 | Desktop homepage page 1 Hero ↔ content switch (pure CSS Scroll Snap) |
+| Lenis wheel     | 1.2s                     | default Lenis easing          | Wheel smoothing on non-homepage-page-1 routes     |
 | Carousel slide  | 1.2s crossfade           | ease                          | Backdrop image crossfade (5.5s per slide)         |
 | Splash          | 2s hold + 500ms fade     | linear                        | Launch overlay; removed immediately under reduced motion |
 | Sheet slide     | 300ms                    | ease-out                      | Mobile announcement sheet                         |

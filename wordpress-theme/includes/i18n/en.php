@@ -76,6 +76,6 @@ return [
     '没有说说标签' => 'No moment tags',
     '说说标签列表导航' => 'Moment tags list navigation',
     '说说标签列表' => 'Moment tags list',
-    '说说标签迁移' => 'Migrate moment tags',
-    '扫描现有说说正文底部话题标签并写入 moment_tag 词条，写入同步快照，不改写正文、不调用全局缓存 flush。' => 'Scan existing moment bodies for trailing hashtags and assign moment_tag terms with sync snapshots. Post content is not rewritten and no global cache flush is called.',
+    '1.6.0 数据升级' => '1.6.0 data upgrade',
+    '合并 1.6.0 开发期迁移为一次幂等升级：扫描现有说说正文底部话题标签并写入 moment_tag 词条与同步快照，不改写正文、不调用全局缓存 flush。' => 'Consolidate 1.6.0 development migrations into one idempotent upgrade: scan existing moment bodies for trailing hashtags, assign moment_tag terms and write sync snapshots without rewriting post content or flushing the global cache.',
 ];

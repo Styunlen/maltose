@@ -2,7 +2,7 @@
 
 - 状态：执行中（in progress）
 - 计划批准：2026-12-21（经用户审核批准）
-- 最近同步：2026-12-23
+- 最近同步：2026-12-28
 - 验收/发版约定：各阶段先合入 `develop` 并部署 `dev.styunlen.cn` 验收；全部阶段经用户本人验收审核批准后，统一发版到生产。
 
 ## 进度总览
@@ -14,12 +14,12 @@
 | 阶段 2：i18n 一期（中文默认 + 英文） | done（本地/dev 验收通过，待统一发版） | 用户于 2026-12-23 确认验收通过（「验证通过」）。提交 `c1a214e` 合并 `develop@40b8795` 并推送，Deploy Staging `51257765711` 成功；共享 WordPress 已备份并同步。生产 Web 仍为 `v1.5.0`，最终统一发版及 EdgeOne 实测另审。详见 §3。 |
 | 阶段 3：顶栏/左侧栏自定义编辑与实时预览 | done（dev/用户验收通过，待统一发版） | 用户于 2026-12-23 确认「验收完毕, 没有问题」。提交 `49c2bd5` 合并 `develop@64486b4` 并推送，共享 WordPress 主题文件已备份同步；真实 Customizer 预览经临时上传 develop Web 验证（标题/排序/隐藏即时更新），随后已恢复生产 Web `v1.5.0`（`eab1dca`）。详见 §4。 |
 | 阶段 4：说说独立标签、归档页与搜索 | done（用户验收通过，待统一发版） | 用户于 2026-12-24 确认阶段 4 本地验收通过；提交 `7754f88`/`a4bb8a3`/`eaf1a32` 合并 `develop@a412c76` 并部署 dev；共享 WordPress 已备份同步，`moment-tags@1` 已执行（2 个说说均无底部标签，0 词条）；说说详情灯箱补充修复 `acf974f` 已随阶段 5 合并 `develop@32fb0a4` 部署 dev 并验证。详见 §5。 |
-| 阶段 5：SSE 稳定性修复 | in progress（dev 已部署并更新 dev nginx，待验收） | 提交 `acf974f`/`f039ec2` 合并 `develop@32fb0a4` 并部署 dev；dev nginx 已备份 `/home/styunlen/nginx.conf.bak-20261224-023519`、`nginx -t` 通过并 reload；dev 185s 双频道 SSE 均 18 次 10s 心跳无中断，`/api/internal/events` 公网 403。待你验收；生产 nginx 留待统一发版。详见 §6。 |
+| 阶段 5：SSE 稳定性修复 | in progress（dev 已部署并更新 dev nginx；本地构建验收通过，待生产 nginx/最终确认） | 提交 `acf974f`/`f039ec2` 合并 `develop@32fb0a4` 并部署 dev；dev nginx 已备份 `/home/styunlen/nginx.conf.bak-20261224-023519`、`nginx -t` 通过并 reload；dev 185s 双频道 SSE 均 18 次 10s 心跳无中断，`/api/internal/events` 公网 403。2026-12-28 本地构建双 WebKit 上下文 SSE/30s 轮询/10s 心跳验收通过（签名内部事件模拟，未写共享生产 WordPress）；生产 nginx 与真实评论写入留待最终发版/另行授权。详见 §6 与 `docs/plans/release-1.6.0.md`。 |
 | 追加批次 A（2026-12-22）：dev nginx 仅域名访问 | done | 已备份并写回 dev nginx（备份 `~/nginx.conf.bak-20261222-221058`），经 ops tmux root reload；域名 200、IP 无 SNI 握手拒绝、SNI 域名+伪造 Host 返回 444 |
 | 追加批次 B（2026-12-22）：`/分页测试` 插件区块修复 | done | 已合并 `develop`（`9d6471e`）并部署 `dev.styunlen.cn`；Playwright 直接/ClientRouter/重复进入验证通过（NextGEN 幻灯片 500px/11 slides；Kadence Posts 3 个 `.loop-entry`、缩略图 219×146）；待你本人验收后统一发版 |
 | 追加批次 C（2026-12-22）：表情包尺寸设置与原图查看 | done | 已合并 `develop`（`9d6471e`、`4d7e572`）并部署 dev；WP 主题已同步并执行迁移（备份 `/root/maltose-size-backup-20261222-221259/`）；dev Playwright 验证尺寸/原图/长按/Escape 保留选择器；待你本人验收后统一发版 |
 | 独立加急功能（2026-12-23）：节日限定装饰「冰雪」 | done（生产） | `v1.5.0`，PR #17 → `main@eab1dca`，生产部署及冒烟验证通过。正式站手动冰雪已生效；未捆绑待验收的其他 Web 功能，未执行迁移。 |
-| 跨阶段：dev 验收、用户审核、统一发版 | pending | 等待后续阶段完成 |
+| 跨阶段：dev 验收、用户审核、统一发版 | in progress | `release/1.6.0` 本地发版准备中（版本号、三端 1.6.0 日志、发版文档、单一发布迁移 `release-1-6@1`）；待阶段 5 完整验收与逐项发布审批 |
 
 ### 历史工作区快照（2026-12-22）
 
@@ -37,10 +37,11 @@
 - 阶段 0 说说 1593：生产已执行 `moments-cache@1`（`checked=2, deleted=1`，重复执行 `already=true`）；`get_post(1593)` 返回 `moment`，REST/GraphQL/详情页/`/moments` 均恢复。
 - 生产主题备份：`/root/maltose-bugfix-backup-20261221173335/`。
 - 阶段 1：`dev.styunlen.cn` 的 Astro 使用生产 WordPress（`WORDPRESS_API_URL=https://styunlen.cn`），dev 服务器无独立 WordPress；阶段 0 的 WordPress 侧修复已验证于生产 WordPress。
-- 2026-12-22 线上「自定义表情加载失败」为事故排查记录（只读）：爬虫 `45.115.26.203` 高频抓取 SSR 页面导致 PHP-FPM 打满、WPGraphQL 慢查询和 EdgeOne 554；停止后已恢复，未修改配置/数据，根因治理（WAF/限流、重页面保护）待单独审批。proxy 缓存评估见 `docs/research/graphql-proxy-cache-evaluation.md`，暂不实施。
+- 2026-12-22 线上「自定义表情加载失败」为事故排查记录（只读）：爬虫 `<redacted>` 高频抓取 SSR 页面导致 PHP-FPM 打满、WPGraphQL 慢查询和 EdgeOne 554；停止后已恢复，未修改配置/数据，根因治理（WAF/限流、重页面保护）待单独审批。proxy 缓存评估见 `docs/research/graphql-proxy-cache-evaluation.md`，暂不实施。
 
 ## 执行记录 / 变更日志
 
+- 2026-12-28：在 `release/1.6.0` 准备 1.6.0 本地发版内容：根版本号 `1.6.0`、三端 1.6.0 用户版本日志（清理 Web `in-progress.md`）、`docs/releases/1.6.0.md`、以上一正式版 `v1.5.0` 数据为迁移前参考的唯一发布迁移 `release-1-6@1`（替代开发期 `moment-tags@1`）；未提交、未推送、未部署。详见 `docs/plans/release-1.6.0.md`。
 - 2026-12-23：冰雪独立发布 `v1.5.0`，含最新文章配色与首屏修复。`main → develop` 保留 dev 提示、版本日志和原有待验功能。另批清理生产单个超大 PM2 输出文件并启用每 5 分钟检查、每路 50 MiB × 7 份的轮转（见 `holiday-decoration.md`）。此前“不清理日志”约束仅对本次明确授权范围解除。后续阶段 2–5、统一验收和 WP 迁移整合仍按原计划。
 
 - 2026-12-21：批准本阶段方案。
@@ -259,7 +260,7 @@
 
 ## 8. 追加批次（2026-12-22 批准）：dev nginx 域名限制 + `/分页测试` 插件区块修复 + 表情包尺寸/原图查看
 
-**状态**：in progress（本地实现中；远程变更/部署均待单独审批）
+**状态**：done（已合并部署 dev 并完成 WP 同步；生产统一发版随 1.6.0，逐项审批）
 **批准日期**：2026-12-22
 
 ### 范围与决策
